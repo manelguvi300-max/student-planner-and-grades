@@ -138,7 +138,7 @@ function Today() {
 export function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <span className="grad grid size-10 shrink-0 place-items-center rounded-2xl shadow-lg shadow-black/20"><GraduationCap className="size-5" /></span>
+      <span className="brand-fill grid size-10 shrink-0 place-items-center rounded-2xl"><GraduationCap className="size-5" /></span>
       <div>
         <p className="font-semibold leading-tight">Mi semestre</p>
         <p className="text-xs text-muted-foreground">Planner universitario</p>

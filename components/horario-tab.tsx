@@ -455,7 +455,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
           {/* toda la tarjeta abre el armado (el botón principal la cubre); «Empezar de cero» queda encima, como acción aparte */}
           <div className="group relative animate-scale-in overflow-hidden rounded-2xl border bg-card p-6 text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-(--card-shadow)">
             <div aria-hidden className="absolute -top-16 -right-16 size-48 rounded-full bg-brand/10 blur-2xl transition-transform duration-700 group-hover:scale-125" />
-            <div className="grad relative mb-4 grid size-12 place-items-center rounded-xl shadow-lg shadow-black/15"><Sparkles className="size-5" /></div>
+            <div className="brand-fill relative mb-4 grid size-12 place-items-center rounded-xl"><Sparkles className="size-5" /></div>
             <h3 className="relative text-lg font-semibold">{plan?.courses.length ? "Sigue armando tu horario" : "Ármalo desde el PDF de la U"}</h3>
             <p className="relative mt-1 max-w-sm text-sm text-muted-foreground">
               {plan?.courses.length

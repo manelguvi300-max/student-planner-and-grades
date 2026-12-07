@@ -374,7 +374,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
 
         {!chosen.length ? (
           <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
-            <div className="grad mx-auto mb-4 grid size-12 place-items-center rounded-xl"><Sparkles className="size-5" /></div>
+            <div className="brand-fill mx-auto mb-4 grid size-12 place-items-center rounded-xl"><Sparkles className="size-5" /></div>
             <h3 className="font-semibold">Marca las materias que vas a ver</h3>
             <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">Hay {courses.length} en la oferta. En cuanto elijas, aquí aparece tu mejor semana.</p>
           </div>

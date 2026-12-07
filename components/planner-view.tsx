@@ -172,7 +172,7 @@ export function PlannerView({ initial, userName, userEmail, userImage }: { initi
       {/* Escritorio: barra lateral con resaltado deslizante */}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-2 border-r p-5 lg:flex">
         <div className="mb-4 flex items-center gap-3 px-2">
-          <div className="grad grid size-10 place-items-center rounded-xl shadow-lg shadow-black/20">
+          <div className="brand-fill grid size-10 place-items-center rounded-xl">
             <GraduationCap className="size-5" />
           </div>
           <div>
@@ -219,7 +219,7 @@ export function PlannerView({ initial, userName, userEmail, userImage }: { initi
           <div className="flex h-14 items-center gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2.5 md:hidden">
-                <div className="grad grid size-8 shrink-0 place-items-center rounded-lg">
+                <div className="brand-fill grid size-8 shrink-0 place-items-center rounded-lg">
                   <GraduationCap className="size-[17px]" />
                 </div>
                 <p className="truncate text-[15px] font-semibold">Mi semestre</p>
@@ -360,7 +360,7 @@ export function PlannerView({ initial, userName, userEmail, userImage }: { initi
 
       {/* Tablet: riel lateral con icono y etiqueta */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[4.5rem] flex-col items-center gap-1 border-r bg-background py-4 md:flex lg:hidden">
-        <div className="grad mb-4 grid size-10 place-items-center rounded-xl">
+        <div className="brand-fill mb-4 grid size-10 place-items-center rounded-xl">
           <GraduationCap className="size-5" />
         </div>
         {MOBILE_ITEMS.map((item) => {
@@ -368,7 +368,7 @@ export function PlannerView({ initial, userName, userEmail, userImage }: { initi
           if (item.value === "enfoque") return (
             <button key={item.value} type="button" onClick={() => setTab("enfoque")} aria-current={active ? "page" : undefined} aria-label="Enfoque"
               className="my-1 flex w-16 flex-col items-center gap-1 text-[11px] font-medium text-muted-foreground transition active:scale-95">
-              <span className={cn("grad grid size-12 place-items-center rounded-2xl shadow-lg shadow-black/25 transition", active && "ring-2 ring-brand ring-offset-2 ring-offset-background")}>
+              <span className={cn("brand-fill grid size-12 place-items-center rounded-2xl transition", active && "ring-2 ring-brand ring-offset-2 ring-offset-background")}>
                 <FocusNavBadge focus={focus} size={44} />
               </span>
               <span className={cn(active && "text-foreground")}>Enfoque</span>
@@ -400,7 +400,7 @@ export function PlannerView({ initial, userName, userEmail, userImage }: { initi
             if (item.value === "enfoque") return (
               <button key={item.value} type="button" onClick={() => setTab("enfoque")} aria-current={active ? "page" : undefined} aria-label={focus.run ? `Enfoque: quedan ${clock(focus.remaining)}` : "Enfoque"}
                 className="flex flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 text-[11px] font-medium transition active:scale-95">
-                <span className={cn("grad -mt-6 grid size-14 place-items-center rounded-full shadow-lg shadow-black/30 ring-4 ring-background transition-transform duration-300", active && "scale-105")}>
+                <span className={cn("brand-fill -mt-6 grid size-14 place-items-center rounded-full ring-4 ring-background transition-transform duration-300", active && "scale-105")}>
                   <FocusNavBadge focus={focus} />
                 </span>
                 <span className={active ? "text-foreground" : "text-muted-foreground"}>Enfoque</span>

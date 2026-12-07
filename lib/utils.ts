@@ -7,3 +7,16 @@ export function cn(...inputs: ClassValue[]) {
 
 // Dominio público (canonical, sitemap, robots). Si cambia, actualizar también next.config.mjs y los .html de public/.
 export const SITE_URL = 'https://gestion-universitaria-fikx.vercel.app'
+
+/** Cifra con coma decimal, como se escribe en Colombia: fmt(3.456) → "3,5"; fmt(12, 0) → "12". */
+export const fmt = (n: number, decimals = 1) =>
+  n.toLocaleString('es-CO', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+
+/** Fecha corta, igual en toda la app: "lun 3 nov". */
+export const fmtDate = (d: Date) =>
+  d.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]/g, '').replace(/ de /g, ' ')
+
+/** ¿Pidió menos movimiento el sistema o el ajuste de la app? (para animaciones hechas con JS) */
+export const reducedMotion = () =>
+  typeof window !== 'undefined' &&
+  (document.documentElement.dataset.motion === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches)

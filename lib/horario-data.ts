@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import type { SavedPlan } from "@/lib/schedule-planner"
 
 /** Un horario de asesoría de un profesor: un día de la semana y una franja (minutos desde medianoche). */
@@ -143,9 +144,10 @@ export type Exam = {
  * Las personalizadas se guardan en subjectConfigs[KINDS_KEY]; se comparten entre semestres. */
 export const KINDS_KEY = "__kinds"
 
+// Colores de categoría: variables CSS con un tono por tema (globals.css), legibles como texto y como punto.
 export const KIND_COLORS = {
-  rose: "#f43f5e", orange: "#f97316", amber: "#f59e0b", emerald: "#10b981",
-  sky: "#0ea5e9", indigo: "#6366f1", violet: "#8b5cf6", slate: "#64748b",
+  rose: "var(--k-rose)", orange: "var(--k-orange)", amber: "var(--k-amber)", emerald: "var(--k-emerald)",
+  sky: "var(--k-sky)", indigo: "var(--k-indigo)", violet: "var(--k-violet)", slate: "var(--k-slate)",
 } as const
 export type KindColor = keyof typeof KIND_COLORS
 
@@ -249,7 +251,7 @@ export function goalPlan(grades: Grade[], goal: number) {
   return { state, needed, points, remaining, maxPossible }
 }
 
-export const DAYS = ["Lunes", "Martes", "Miercoles", "Jueves", "Viernes"]
+export const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"]
 
 // Hora mínima por defecto: 6:00 (360 min), máxima por defecto: 20:00 (1200 min)
 export const DEFAULT_START_HOUR = 6
@@ -299,7 +301,16 @@ export const COLORS_PALETTE: ColorSwatch[] = [
   { bg: "#b8dca5", border: "#74b258" }, // verde
   { bg: "#d8caf5", border: "#987cdd" }, // lila
   { bg: "#f6c3d9", border: "#df80ac" }, // rosa
+  { bg: "#a9e0d6", border: "#3fa894" }, // menta
+  { bg: "#dce8a8", border: "#97ad3a" }, // lima
+  { bg: "#e8d5bf", border: "#b08a5f" }, // arena
+  { bg: "#cfd6e2", border: "#7c8aa0" }, // pizarra
 ]
+
+/** Variables CSS para pintar algo con el color de una materia; se usa con la clase "subject-fill" (globals.css),
+ *  que en tema oscuro cambia el pastel por un tinte con borde saturado y texto claro. */
+export const subjectVars = (s: Pick<Subject, "bg" | "border"> | undefined): CSSProperties =>
+  ({ "--sbg": s?.bg ?? "var(--muted)", "--sb": s?.border ?? "var(--border)" }) as CSSProperties
 
 /** Paletas anteriores, en el mismo orden (pastel original y la versión más viva que hubo un momento):
  *  las materias que las usan pasan al tono equivalente de la paleta actual. */

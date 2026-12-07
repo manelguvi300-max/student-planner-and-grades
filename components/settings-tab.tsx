@@ -114,7 +114,7 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
             // eslint-disable-next-line @next/next/no-img-element
             <img src={userImage} alt="" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} className="size-14 shrink-0 rounded-xl object-cover shadow-lg shadow-black/20 lg:mx-auto lg:size-16" />
           ) : (
-            <span className="grad grid size-14 shrink-0 place-items-center rounded-xl text-xl font-semibold shadow-lg shadow-black/20 lg:mx-auto lg:size-16 lg:text-2xl">{initial}</span>
+            <span className="brand-fill grid size-14 shrink-0 place-items-center rounded-xl text-xl font-semibold lg:mx-auto lg:size-16 lg:text-2xl">{initial}</span>
           )}
           <div className="min-w-0 lg:mt-3">
             <p className="truncate font-semibold">{userName || "Tu cuenta"}</p>
