@@ -13,12 +13,13 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog"
 import { SubjectPicker } from "@/components/subject-picker"
+import { TimeSelect } from "@/components/ui/time-select"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { Fab } from "@/components/fab"
 import { cn, fmtDate, revealFromUrl } from "@/lib/utils"
 import { useToast } from "@/components/toast"
 import { CountUp } from "@/components/ui/count-up"
-import { getSubject, subjectVars, resolveDone, minutesToLabel, timeToMinutes, allKinds, findKind, KIND_COLORS, type KindColor, type EventKind, type Subject, type Exam } from "@/lib/horario-data"
+import { getSubject, subjectVars, resolveDone, minutesToLabel, minutesToTime, timeToMinutes, allKinds, findKind, KIND_COLORS, type KindColor, type EventKind, type Subject, type Exam } from "@/lib/horario-data"
 import { useSettings } from "@/lib/settings"
 import { downloadIcs, googleCalendarUrl, type IcsEvent } from "@/lib/ics"
 
@@ -229,6 +230,7 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, onSave, onCancel, 
   const [weight, setWeight] = useState(initial?.weight ? String(initial.weight) : "")
   const [notes, setNotes] = useState(initial?.notes ?? "")
   const [tried, setTried] = useState(false)
+  const { settings } = useSettings()
   // modalidad, cuánto vale y notas: abiertos solo si el evento ya tiene algo ahí
   const [more, setMore] = useState(Boolean(initial && (initial.group === "grupal" || initial.weight > 0 || initial.notes?.trim())))
 
@@ -252,61 +254,74 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, onSave, onCancel, 
     })
   }
 
+  const when = date ? dayTitle(date) : null
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-5">
+      {/* 1. Qué es */}
+      <KindPicker value={kind} onChange={setKind} api={kindsApi} />
+
+      {/* 2. De qué materia */}
+      <div className="space-y-1.5">
+        <Label htmlFor="exam-subject">Materia <span className="font-normal text-muted-foreground">(opcional)</span></Label>
+        <SubjectPicker id="exam-subject" subjects={subjects} value={subjectId} onChange={setSubjectId} invalid={tried && subjectBad} noneLabel="Sin materia" />
+      </div>
+
+      {/* 3. Cuándo */}
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="exam-date">Fecha</Label>
+            <Input id="exam-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && dateBad} aria-describedby="exam-date-hint" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="exam-time">Hora <span className="font-normal text-muted-foreground">(opcional)</span></Label>
+            <TimeSelect id="exam-time" value={time ? timeToMinutes(time) : null} onChange={(m) => setTime(m === null ? "" : minutesToTime(m))}
+              label={(m) => minutesToLabel(m, settings.timeFormat)} from={6 * 60} to={23 * 60 + 59} empty="Sin hora" />
+          </div>
+        </div>
+        <p id="exam-date-hint" className={cn("text-sm", tried && dateBad ? "text-destructive" : "text-muted-foreground")}>
+          {when ? `${when.title} · ${when.sub}` : "Elige una fecha."}
+        </p>
+      </div>
+
+      {/* 4. Nombre propio, si hace falta */}
       <div className="space-y-1.5">
         <Label htmlFor="exam-title">Título <span className="font-normal text-muted-foreground">(opcional)</span></Label>
         <Input id="exam-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ej.: Parcial 1, Taller 3, Reunión de grupo" maxLength={60} />
       </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="exam-date">Fecha</Label>
-          <Input id="exam-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && dateBad} aria-describedby={tried && dateBad ? "exam-date-error" : undefined} />
-          {tried && dateBad && <p id="exam-date-error" className="text-sm text-destructive">Elige una fecha.</p>}
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="exam-time">Hora <span className="font-normal text-muted-foreground">(opcional)</span></Label>
-          <Input id="exam-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-        </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label>Materia <span className="font-normal text-muted-foreground">(opcional)</span></Label>
-        <SubjectPicker subjects={subjects} value={subjectId} onChange={setSubjectId} invalid={tried && subjectBad} noneLabel="Sin materia" />
-      </div>
-
-      <KindPicker value={kind} onChange={setKind} api={kindsApi} />
 
       <div className="rounded-lg border">
         <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} aria-controls="exam-more"
           className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-muted/50">
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Más detalles</span>
-            {!more && <span className="block text-sm text-muted-foreground">Individual o en grupo, cuánto vale y notas</span>}
+            {!more && <span className="block text-sm text-muted-foreground">{kind === "reunion" ? "Individual o en grupo y notas" : "Individual o en grupo, cuánto vale y notas"}</span>}
           </span>
           <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", more && "rotate-180")} />
         </button>
         {more && (
-          <div id="exam-more" className="space-y-4 border-t p-3">
-            <div className={cn("grid gap-3", kind === "reunion" ? "grid-cols-1" : "grid-cols-2")}>
+          <div id="exam-more" className="animate-fade-in space-y-4 border-t p-3">
+            <div className="space-y-1.5">
+              <Label>Se hace</Label>
+              <Seg label="Se hace" value={group} onChange={setGroup} options={[
+                { value: "individual", label: "Individual", icon: User },
+                { value: "grupal", label: "En grupo", icon: Users },
+              ]} />
+            </div>
+            {kind !== "reunion" && (
               <div className="space-y-1.5">
-                <Label>Modalidad</Label>
-                <Seg label="Modalidad" value={group} onChange={setGroup} options={[
-                  { value: "individual", label: "Individual", icon: User },
-                  { value: "grupal", label: "En grupo", icon: Users },
-                ]} />
-              </div>
-              {kind !== "reunion" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="exam-weight">Vale (%)</Label>
-                  <Input id="exam-weight" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="Ej.: 25" inputMode="decimal" aria-invalid={tried && weightBad} aria-describedby="exam-weight-hint" />
+                <Label htmlFor="exam-weight">Cuánto vale</Label>
+                <div className="flex items-center gap-3">
+                  <span className="relative w-28 shrink-0">
+                    <Input id="exam-weight" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="25" inputMode="decimal" aria-invalid={tried && weightBad} aria-describedby="exam-weight-hint" className="pr-8 tabular-nums" />
+                    <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground">%</span>
+                  </span>
                   <p id="exam-weight-hint" className={cn("text-sm", tried && weightBad ? "text-destructive" : "text-muted-foreground")}>
-                    {tried && weightBad ? "Un número entre 0 y 100." : "Para recordarlo; la nota va en Notas."}
+                    {tried && weightBad ? "Un número entre 0 y 100." : "De la nota final. Solo para recordarlo."}
                   </p>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="exam-note">Notas o temas</Label>
               <textarea id="exam-note" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
@@ -965,7 +980,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{dialog.editing ? "Editar evento" : "Nuevo evento"}</DialogTitle>
-            <DialogDescription>{dialog.editing ? "Cambia lo que necesites y guarda." : "Lo único obligatorio es la fecha."}</DialogDescription>
+            <DialogDescription>{dialog.editing ? "Cambia lo que necesites y guarda." : "Qué es, de qué materia y cuándo. Lo demás es opcional."}</DialogDescription>
           </DialogHeader>
           <ExamForm key={dialog.editing?.id ?? `new-${dialog.date ?? ""}`} subjects={subjects} kindsApi={kindsApi} initial={dialog.editing} defaultDate={dialog.date} onSave={save} onCancel={closeDialog}
             calendarUrl={dialog.editing && !dialog.editing.done ? googleCalendarUrl(toEvent(dialog.editing)) : undefined}

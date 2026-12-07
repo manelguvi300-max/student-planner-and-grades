@@ -21,6 +21,7 @@ export function TimeSelect({ id, value, onChange, label, from = 5 * 60, to = 23 
 }) {
   const opts: number[] = []
   for (let m = from; m <= to; m += 15) opts.push(m)
+  if (opts.at(-1) !== to) opts.push(to) // p. ej. 23:59, la hora típica de una entrega
   if (value !== null && !opts.includes(value)) opts.push(value) // una hora fuera de la lista (p. ej. 6:50) no se pierde
   opts.sort((a, b) => a - b)
   return (
