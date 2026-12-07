@@ -42,8 +42,8 @@ const NAV_ITEMS = [
   { value: "ajustes", label: "Ajustes", icon: Settings },
 ] as const
 const TAB_KEYS: string[] = NAV_ITEMS.map((n) => n.value)
-// Móvil y tablet: cinco destinos iguales, en el orden de uso; Faltas vive junto a Notas (selector arriba de la vista).
-const MOBILE_ITEMS = (["hoy", "horario", "examenes", "notas", "enfoque"] as const).map((v) => NAV_ITEMS.find((n) => n.value === v)!)
+// Móvil y tablet: cinco destinos con Enfoque al centro (como el original); Faltas vive junto a Notas (selector arriba de la vista).
+const MOBILE_ITEMS = (["hoy", "horario", "enfoque", "notas", "examenes"] as const).map((v) => NAV_ITEMS.find((n) => n.value === v)!)
 const NOTAS_GROUP = ["notas", "faltas"]
 const tabFromUrl = () => {
   const t = new URLSearchParams(window.location.search).get("tab")
@@ -210,6 +210,8 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
   const navButton = (item: (typeof NAV_ITEMS)[number], compact: boolean) => {
     const active = compact ? isActive(item.value) : item.value === tab
     const running = item.value === "enfoque" && focus.run
+    // Como en el diseño original: Enfoque es el botón central, en relieve sobre la barra (móvil) o en un mosaico (tablet).
+    const hero = compact && item.value === "enfoque"
     return (
       <button
         key={item.value}
@@ -221,13 +223,18 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
           compact
             ? "flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors md:w-[4.5rem] md:flex-none md:py-2"
             : "group flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+          hero && "max-md:justify-end max-md:pb-1.5",
           active ? (compact ? "text-brand" : "bg-brand/10 text-brand") : "text-muted-foreground hover:text-foreground",
           !compact && !active && "hover:bg-muted"
         )}
       >
-        {compact ? (
-          <span className={cn("grid h-8 w-14 place-items-center rounded-lg transition-colors", active && "bg-brand/10")}>
-            {running ? <FocusNavBadge focus={focus} size={32} /> : <item.icon className="size-[22px]" />}
+        {hero ? (
+          <span className={cn("brand-fill grid size-14 place-items-center rounded-full shadow-lg shadow-black/25 ring-4 ring-background transition-transform duration-300 max-md:-mt-7 md:size-12 md:rounded-2xl md:ring-0", active && "scale-105")}>
+            {running ? <FocusNavBadge focus={focus} size={44} /> : <item.icon className="size-6" />}
+          </span>
+        ) : compact ? (
+          <span className={cn("grid h-8 w-14 place-items-center rounded-lg transition-[background-color,scale] duration-200", active ? "bg-brand/10" : "scale-95")}>
+            <item.icon className="size-[22px]" />
           </span>
         ) : <item.icon className="size-5" />}
         {compact ? item.label : <span className="flex-1 text-left">{item.label}</span>}

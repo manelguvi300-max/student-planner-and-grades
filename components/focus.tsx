@@ -380,10 +380,6 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={isBreak ? "Descanso" : "Sesión de enfoque"}
       className="fixed inset-0 z-[60] flex animate-fade-in flex-col overflow-hidden bg-background pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
-      {/* Fondo vivo con el color de la materia (degradados, sin desenfoque: barato en móvil) */}
-      <span aria-hidden className="drift-a pointer-events-none absolute -left-1/3 -top-1/4 size-[120vmax] rounded-full opacity-30" style={{ background: `radial-gradient(circle, ${color} 0%, transparent 55%)` }} />
-      <span aria-hidden className="drift-b pointer-events-none absolute -bottom-1/2 -right-1/3 size-[110vmax] rounded-full opacity-20" style={{ background: `radial-gradient(circle, ${color} 0%, transparent 55%)` }} />
-
       <div className="relative flex h-14 items-center justify-between px-3">
         <button type="button" onClick={close} aria-label="Minimizar" className="grid size-11 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/10 hover:text-foreground active:scale-90">
           <ChevronDown className="size-6" />

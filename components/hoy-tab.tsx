@@ -1,7 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { AlertTriangle, ArrowRight, Check, ChevronRight, CircleAlert, FileUp, Play, Plus } from "lucide-react"
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, ChevronRight, CircleAlert, ClipboardList, FileUp, Flame, GraduationCap, Play, Plus, Timer, UserX } from "lucide-react"
+import { Ring } from "@/components/ui/ring"
+import { CountUp } from "@/components/ui/count-up"
 import { dailyGoalOf, focusStats, fmtMin } from "@/components/focus"
 import { cn, fmt, fmtDate } from "@/lib/utils"
 import { useSettings } from "@/lib/settings"
@@ -47,6 +49,8 @@ type Props = {
 const fmtDur = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`)
 const dateOf = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d) }
 const dayName = (i: number) => (DAYS[i] ?? "").toLowerCase()
+/** Lo que se necesita se redondea hacia arriba (mostrar 2,9 cuando hace falta 2,93 haría perder la materia) */
+const up = (n: number) => Math.ceil(n * 10 - 1e-6) / 10
 
 /** Fecha/hora actual, refrescada cada 30 s. null hasta montar (evita diferencias servidor/cliente). */
 function useNow() {
@@ -59,23 +63,25 @@ function useNow() {
   return now
 }
 
-/** Título de cada bloque, con un enlace opcional a la vista completa */
-function Heading({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+/** Título de cada bloque, con un enlace discreto a la vista completa */
+function Heading({ id, title, action, onAction }: { id: string; title: string; action?: string; onAction?: () => void }) {
   return (
     <div className="mb-2 flex min-h-11 items-center justify-between gap-3 px-1">
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 id={id} className="font-semibold">{title}</h2>
       {action && (
-        <button type="button" onClick={onAction} className="flex h-11 items-center gap-1 rounded-md text-sm font-medium text-brand underline-offset-4 hover:underline">
+        <button type="button" onClick={onAction} className="group flex h-11 items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
           {action}
-          <ArrowRight className="size-4" />
+          <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" />
         </button>
       )}
     </div>
   )
 }
 
-const card = "overflow-hidden rounded-xl border bg-card"
-const row = "lift flex w-full items-center gap-3 px-4 py-3 text-left"
+const card = "surface overflow-hidden rounded-xl border bg-card"
+// relative: los textos solo para lector de pantalla (sr-only) quedan dentro de la fila y no ensanchan la página
+const row = "lift relative flex w-full items-center gap-3 px-4 py-3 text-left"
+const tile = "surface lift min-w-0 rounded-xl border bg-card p-4 text-left"
 
 export function HoyTab({ subjects, classes, grades, exams: savedExams, absences, subjectConfigs, hiddenNotas, onNavigate, onFocus, onPlan }: Props) {
   const { settings } = useSettings()
@@ -115,25 +121,27 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const upcoming = exams.filter((e) => !e.done && daysUntil(e.date) >= 0).sort(byDate)
   const overdue = exams.filter((e) => !e.done && daysUntil(e.date) < 0).sort(byDate)
   const dueLabel = (n: number) => (n === 0 ? "Hoy" : n === 1 ? "Mañana" : `En ${n} días`)
+  const tmin = (t?: string) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : undefined)
+  const eventName = (e: Exam) => e.title || getSubject(subjects, e.subjectId)?.name || findKind(kinds, e.kind).name
+  const eventColor = (e: Exam) => getSubject(subjects, e.subjectId)?.border ?? KIND_COLORS[findKind(kinds, e.kind).color]
 
   // notas: promedio de lo calificado (cifra principal) y acumulado, sin contar las materias ocultas en Notas
   const notas = averageOf(subjects.filter((s) => !hiddenNotas.includes(s.id)), grades)
 
-  // Para atender: lo atrasado de la agenda, faltas y notas. Siempre con etiqueta de texto, no solo color.
-  type Alert = { id: string; level: "bad" | "warn"; tag: string; title: string; text: string; tab: string; ver: string }
+  // Para atender: lo atrasado de la agenda, faltas y notas. Siempre con una etiqueta de texto, no solo color.
+  type Alert = { id: string; level: "bad" | "warn"; tag: string; title: string; text?: string; tab: string; ver: string }
   const alerts: Alert[] = []
   for (const e of overdue) {
-    const s = getSubject(subjects, e.subjectId)
-    alerts.push({ id: `e${e.id}`, level: "bad", tag: "Atrasado", title: e.title || s?.name || findKind(kinds, e.kind).name, text: `Venció el ${fmtDate(dateOf(e.date))}. Márcalo como hecho o cambia la fecha.`, tab: "examenes", ver: e.id })
+    alerts.push({ id: `e${e.id}`, level: "bad", tag: "Atrasado", title: eventName(e), text: `venció el ${fmtDate(dateOf(e.date))}`, tab: "examenes", ver: e.id })
   }
   let absRisk = 0, absLost = 0, gradeRisk = 0
   for (const s of subjects) {
     const st = absenceStatus(subjectConfigs[s.id], subjectConfigs[GLOBAL_CONFIG_KEY], absences.filter((a) => a.subjectId === s.id))
     if (st.remaining !== null) {
-      if (st.cancelled) { absLost++; alerts.push({ id: `f${s.id}`, level: "bad", tag: "Perdida por faltas", title: s.name, text: "Superaste el máximo de faltas permitido.", tab: "faltas", ver: s.id }) }
+      if (st.cancelled) { absLost++; alerts.push({ id: `f${s.id}`, level: "bad", tag: "Perdida por faltas", title: s.name, tab: "faltas", ver: s.id }) }
       else if (st.atRisk) {
         absRisk++
-        const text = st.unit === "hours" ? `Te quedan ${fmt(st.remaining, st.remaining % 1 ? 1 : 0)} h de faltas.` : st.remaining === 0 ? "Ya no te quedan faltas: la próxima la pierdes." : "Te queda 1 falta."
+        const text = st.unit === "hours" ? `te quedan ${fmt(st.remaining, st.remaining % 1 ? 1 : 0)} h` : st.remaining === 0 ? "ya no te quedan" : "te queda 1"
         alerts.push({ id: `f${s.id}`, level: "warn", tag: "Faltas", title: s.name, text, tab: "faltas", ver: s.id })
       }
     }
@@ -141,8 +149,8 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
     const g = grades[s.id] ?? []
     if (coveredWeight(g) > 0) {
       const plan = goalPlan(g, PASSING_GRADE)
-      if (plan.state === "out" || plan.state === "lost") { gradeRisk++; alerts.push({ id: `n${s.id}`, level: "bad", tag: "Notas", title: s.name, text: `Con lo que falta ya no alcanzas el ${fmt(PASSING_GRADE)}.`, tab: "notas", ver: s.id }) }
-      else if (plan.state === "open" && plan.needed >= 4) { gradeRisk++; alerts.push({ id: `n${s.id}`, level: "warn", tag: "Notas", title: s.name, text: `Necesitas ${fmt(plan.needed)} de promedio en el ${plan.remaining} % que falta.`, tab: "notas", ver: s.id }) }
+      if (plan.state === "out" || plan.state === "lost") { gradeRisk++; alerts.push({ id: `n${s.id}`, level: "bad", tag: "Notas", title: s.name, text: `ya no alcanzas el ${fmt(PASSING_GRADE)}`, tab: "notas", ver: s.id }) }
+      else if (plan.state === "open" && plan.needed >= 4) { gradeRisk++; alerts.push({ id: `n${s.id}`, level: "warn", tag: "Notas", title: s.name, text: `necesitas ${fmt(up(plan.needed))} en el ${plan.remaining} % que falta`, tab: "notas", ver: s.id }) }
     }
   }
   alerts.sort((a, b) => (a.level === b.level ? 0 : a.level === "bad" ? -1 : 1))
@@ -150,14 +158,14 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
 
   if (subjects.length === 0 && classes.length === 0) {
     return (
-      <section className="rounded-xl border bg-card px-6 py-12 text-center">
+      <section className={cn(card, "animate-rise px-6 py-12 text-center")}>
         <h2 className="text-xl font-semibold">Empieza por tu horario</h2>
         <p className="mx-auto mt-2 max-w-md text-muted-foreground">
           Con tu horario, aquí verás cada día qué clase sigue, lo que se acerca en la agenda y los avisos de notas y faltas.
         </p>
         <div className="mx-auto mt-6 flex max-w-xs flex-col gap-2 sm:max-w-none sm:flex-row sm:justify-center">
           <button type="button" onClick={onPlan}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground transition-[filter] hover:brightness-110">
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground transition-opacity hover:opacity-90">
             <FileUp className="size-5" /> Armar con el PDF
           </button>
           <button type="button" onClick={() => onNavigate("horario")}
@@ -177,73 +185,72 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const heroLabel = current ? "Ahora" : next ? "Sigue" : later ? (later.off === 1 ? "Mañana" : `El ${dayName(later.day)}`) : todays.length ? "Por hoy terminaste las clases" : "Hoy no tienes clases"
   const heroClash = heroCls ? clashes.get(heroCls.id) : undefined
 
-  // lo que queda del día después de la clase de arriba (línea de tiempo con los huecos libres)
-  const rest = todays.filter((c) => c !== heroCls && c.endTime > nowMin)
-  const tmin = (t?: string) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : undefined)
-  const todayEvents = exams.filter((e) => daysUntil(e.date) === 0).sort(byDate)
+  // ── El día: hoy completo (lo que ya pasó, atenuado); si hoy no hay nada, el siguiente día con clases ──
+  const todayEvents = exams.filter((e) => daysUntil(e.date) === 0)
+  const showNext = todays.length === 0 && todayEvents.length === 0 && later !== null
+  const dayClasses = showNext ? live.filter((c) => c.day === later!.day).sort(byStart) : todays
+  const dayEvents = showNext ? upcoming.filter((e) => daysUntil(e.date) === later!.off) : todayEvents
   type Item = { at: number; cls?: ClassSession; ev?: Exam }
-  const byAt = (a: Item, b: Item) => a.at - b.at
-  const todayLine: Item[] = [
-    ...rest.map((c) => ({ at: c.startTime, cls: c })),
-    ...todayEvents.map((e) => ({ at: tmin(e.time) ?? 24 * 60, ev: e })),
-  ].sort(byAt)
-  // si hoy ya no queda nada, la línea de tiempo muestra el siguiente día con clases (la primera ya está arriba)
-  const showNext = todayLine.length === 0 && later !== null
-  const nextDayEvents = showNext ? upcoming.filter((e) => daysUntil(e.date) === later!.off) : []
-  const timeline: Item[] = showNext
-    ? [
-        ...live.filter((c) => c.day === later!.day && c !== later!.cls).map((c) => ({ at: c.startTime, cls: c })),
-        ...nextDayEvents.map((e) => ({ at: tmin(e.time) ?? 24 * 60, ev: e })),
-      ].sort(byAt)
-    : todayLine
-  const lineTitle = showNext ? (later!.off === 1 ? "Mañana" : `El ${dayName(later!.day)}`) : "Resto del día"
-  // la agenda de abajo no repite lo que ya está en la línea de tiempo
-  const agenda = upcoming.filter((e) => !todayEvents.includes(e) && !nextDayEvents.includes(e))
+  const dayLine: Item[] = [
+    ...dayClasses.map((c) => ({ at: c.startTime, cls: c })),
+    ...dayEvents.map((e) => ({ at: tmin(e.time) ?? 24 * 60, ev: e })),
+  ].sort((a, b) => a.at - b.at)
+  const dayTitle = showNext ? (later!.off === 1 ? "Mañana" : `Tu ${dayName(later!.day)}`) : `Tu ${dayName(todayIdx)}`
+  // la agenda de al lado no repite lo que ya está en el día
+  const agenda = upcoming.filter((e) => !dayEvents.includes(e))
+  const teaser = agenda[0]
 
   // estudio de hoy (Enfoque)
   const { today: studied, streak } = focusStats(studyFromConfigs(subjectConfigs), now)
   const studyGoal = dailyGoalOf(subjectConfigs)
   const goalMet = studied >= studyGoal
 
+  const faltasTone = absLost ? "bad" : absRisk ? "warn" : "ok"
+  const faltasText = absLost || absRisk
+    ? [absLost ? `${absLost} perdida${absLost === 1 ? "" : "s"}` : "", absRisk ? `${absRisk} en riesgo` : ""].filter(Boolean).join(" · ")
+    : absences.length ? "Todo en orden" : "Sin faltas"
+  const FaltasIcon = faltasTone === "bad" ? CircleAlert : faltasTone === "warn" ? AlertTriangle : CheckCircle2
+  const faltasInk = faltasTone === "bad" ? "text-destructive" : faltasTone === "warn" ? "text-warning" : "text-muted-foreground"
+
   const hero = (
-    <section id="ahora" className={card}>
+    <section aria-labelledby="h-ahora" className={card}>
       <div className="p-4 sm:p-6">
-        <p className={cn("flex items-center gap-2 text-sm font-medium", current ? "text-now" : "text-muted-foreground")}>
-          {current && <span aria-hidden className="size-2 rounded-full bg-now animate-glow" />}
+        <p className={cn("flex items-center gap-2 text-sm font-medium", current ? "text-foreground" : "text-muted-foreground")}>
+          {current && heroSubject && (
+            <span aria-hidden className="relative flex size-2.5">
+              <span className="absolute inset-0 animate-ping rounded-full opacity-60" style={{ background: heroSubject.border }} />
+              <span className="relative size-2.5 rounded-full" style={{ background: heroSubject.border }} />
+            </span>
+          )}
           {heroLabel}
         </p>
         {heroCls && heroSubject ? (
           <>
-            <h2 className="mt-1 flex items-start gap-2.5 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-              <span aria-hidden className="mt-2.5 size-3 shrink-0 rounded-full sm:mt-3.5" style={{ background: heroSubject.border }} />
-              {heroSubject.name}
-            </h2>
+            <h2 id="h-ahora" className="mt-1 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">{heroSubject.name}</h2>
             <p className="mt-1 text-muted-foreground">
               <span className="num">{label(heroCls.startTime)} – {label(heroCls.endTime)}</span>
               {heroCls.room && ` · ${heroCls.room}`}
             </p>
             {heroClash && (
-              <p className="mt-2 flex items-center gap-2 text-sm font-medium text-warning">
-                <AlertTriangle className="size-4 shrink-0" />
+              <p className="mt-2 flex items-start gap-2 text-sm font-medium text-warning">
+                <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
                 Se cruza con {heroClash.map((c) => getSubject(subjects, c.subjectId)?.name).filter(Boolean).join(" y ")}
               </p>
             )}
             {current ? (
               <div className="mt-4">
-                <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Avance de la clase" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="h-full rounded-full" style={{ width: `${pct}%`, background: heroSubject.border }} />
+                <div className="h-2 overflow-hidden rounded-full bg-foreground/10" role="progressbar" aria-label="Avance de la clase" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="bar-fill h-full rounded-full transition-[width] duration-1000" style={{ width: `${pct}%`, background: heroSubject.border }} />
                 </div>
-                <p className="mt-2 text-sm">Termina en {fmtDur(current.endTime - nowMin)}</p>
+                <p className="mt-2 text-sm">Termina en <span className="whitespace-nowrap font-semibold">{fmtDur(current.endTime - nowMin)}</span></p>
               </div>
             ) : next ? (
-              <p className="mt-3 text-sm font-medium">Empieza en {fmtDur(next.startTime - nowMin)}</p>
+              <p className="mt-3 text-sm">Empieza en <span className="whitespace-nowrap font-semibold">{fmtDur(next.startTime - nowMin)}</span></p>
             ) : null}
           </>
         ) : (
           <div className="mt-1">
-            <p className="text-muted-foreground">
-              {live.length === 0 ? "Todavía no hay clases en tu horario." : "Nada más por hoy."}
-            </p>
+            <p id="h-ahora" className="text-muted-foreground">{live.length === 0 ? "Todavía no hay clases en tu horario." : "Nada más por hoy."}</p>
             {live.length === 0 && (
               <button type="button" onClick={() => onNavigate("horario")} className="mt-3 inline-flex h-11 items-center gap-2 rounded-lg border border-input px-4 font-medium transition-colors hover:bg-muted">
                 <Plus className="size-4" /> Agregar clases
@@ -252,25 +259,120 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           </div>
         )}
       </div>
+
+      {/* En el teléfono, lo próximo de la agenda en la misma tarjeta */}
+      {teaser && (() => {
+        const n = daysUntil(teaser.date)
+        return (
+          <button type="button" onClick={() => onNavigate("examenes", teaser.id)} className="lift relative flex min-h-12 w-full items-center gap-3 border-t px-4 py-3 text-left lg:hidden">
+            <ClipboardList aria-hidden className="size-4 shrink-0 text-muted-foreground" /><span className="sr-only">Agenda: </span>
+            <span className={cn("shrink-0 text-sm font-semibold", n <= 1 && "text-warning")}>{dueLabel(n)}</span>
+            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: eventColor(teaser) }} />
+            <span className="min-w-0 flex-1 truncate text-sm">{eventName(teaser)}</span>
+            {agenda.length > 1 && <span className="num shrink-0 text-xs text-muted-foreground"><span className="sr-only">y </span>+{agenda.length - 1}</span>}
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        )
+      })()}
     </section>
+  )
+
+  // ── Cifras del semestre: estudio, promedio y faltas ──
+  const studyText = goalMet ? "Meta cumplida" : `Te faltan ${fmtMin(studyGoal - studied)}`
+  const stats = (
+    <div>
+      {/* Teléfono: un bloque. Arriba el estudio de hoy con acceso directo a Enfoque; abajo promedio y faltas */}
+      <section aria-label="Tu semestre" className={cn(card, "md:hidden")}>
+        <button type="button" onClick={onFocus} aria-label={`Estudiar ahora. Hoy llevas ${fmtMin(studied)} de ${fmtMin(studyGoal)}`} className="lift flex w-full items-center gap-4 p-4 text-left">
+          <Ring value={studied / studyGoal} size={56} stroke={5} className={goalMet ? "text-success" : "text-brand"}>
+            <Timer aria-hidden className={cn("size-5", goalMet ? "text-success" : "text-brand")} />
+          </Ring>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm text-muted-foreground">Estudio de hoy</span>
+            <span className="block text-xl font-semibold leading-tight">
+              <span className="whitespace-nowrap">{fmtMin(studied)}</span>
+              <span className="whitespace-nowrap text-sm font-normal text-muted-foreground"> de {fmtMin(studyGoal)}</span>
+            </span>
+            <span className="flex flex-wrap items-center gap-x-2.5 text-xs text-muted-foreground">
+              <span>{studyText}</span>
+              {streak > 1 && <span className="inline-flex items-center gap-0.5"><Flame aria-hidden className="size-3.5 text-warning" />{streak} días seguidos</span>}
+            </span>
+          </span>
+          <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground">
+            <Play className="size-5 translate-x-px fill-current" />
+          </span>
+        </button>
+        <div className="grid grid-cols-2 divide-x border-t">
+          <button type="button" onClick={() => onNavigate("notas")} className="lift flex min-w-0 items-center gap-3 px-4 py-3.5 text-left">
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground"><GraduationCap className="size-5" /></span>
+            <span className="min-w-0">
+              {notas.graded === null
+                ? <span className="block font-semibold leading-tight">Sin notas</span>
+                : <CountUp value={notas.graded} decimals={2} className="block text-xl font-semibold leading-tight" />}
+              <span className="block text-xs text-muted-foreground">{notas.graded === null ? "Agrega la primera" : "Promedio"}</span>
+              {gradeRisk > 0 && <span className="block text-xs font-medium text-warning">{gradeRisk} en riesgo</span>}
+            </span>
+          </button>
+          <button type="button" onClick={() => onNavigate("faltas")} className="lift flex min-w-0 items-center gap-3 px-4 py-3.5 text-left">
+            <span aria-hidden className={cn("grid size-10 shrink-0 place-items-center rounded-xl", faltasTone === "bad" ? "bg-destructive/12 text-destructive" : faltasTone === "warn" ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground")}><UserX className="size-5" /></span>
+            <span className="min-w-0">
+              <span className="block text-xl font-semibold leading-tight"><CountUp value={absences.length} /> <span className="text-sm font-normal text-muted-foreground">{absences.length === 1 ? "falta" : "faltas"}</span></span>
+              <span className={cn("block text-xs", faltasTone !== "ok" ? cn("font-medium", faltasInk) : "text-muted-foreground")}>{faltasText}</span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      {/* Tablet y PC: tres mosaicos */}
+      <div className="hidden grid-cols-3 gap-3 md:grid">
+        <button type="button" onClick={() => onNavigate("notas")} className={tile}>
+          <span className="flex items-center justify-between text-sm text-muted-foreground">Promedio <GraduationCap aria-hidden className="size-4" /></span>
+          {notas.graded === null
+            ? <span className="mt-1 block text-2xl font-semibold">—</span>
+            : <CountUp value={notas.graded} decimals={2} className="mt-1 block text-2xl font-semibold" />}
+          <span className="block text-xs text-muted-foreground">
+            {notas.graded === null ? "Aún sin notas" : `De lo calificado · acumulado ${fmt(notas.avg!, 2)}`}
+          </span>
+          {gradeRisk > 0 && <span className="mt-1 flex items-center gap-1 text-xs font-medium text-warning"><AlertTriangle aria-hidden className="size-3.5" />{gradeRisk} {gradeRisk === 1 ? "materia" : "materias"} en riesgo</span>}
+        </button>
+        <button type="button" onClick={onFocus} aria-label={`Estudio de hoy: ${fmtMin(studied)} de ${fmtMin(studyGoal)}. Abrir Enfoque`} className={tile}>
+          <span className="flex items-center justify-between text-sm text-muted-foreground">Estudio de hoy <Timer aria-hidden className="size-4 text-brand" /></span>
+          <span className="mt-1 flex items-center gap-2.5">
+            <Ring value={studied / studyGoal} size={30} stroke={4} className={goalMet ? "text-success" : "text-brand"} />
+            <span className="whitespace-nowrap text-2xl font-semibold">{fmtMin(studied)}</span>
+          </span>
+          <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+            {goalMet ? "Meta cumplida" : `Meta: ${fmtMin(studyGoal)}`}
+            {streak > 1 && <> · <Flame aria-hidden className="size-3.5 text-warning" />{streak} días</>}
+          </span>
+        </button>
+        <button type="button" onClick={() => onNavigate("faltas")} className={tile}>
+          <span className="flex items-center justify-between text-sm text-muted-foreground">Faltas <UserX aria-hidden className="size-4" /></span>
+          <span className="mt-1 block text-2xl font-semibold"><CountUp value={absences.length} /></span>
+          <span className={cn("flex items-center gap-1 text-xs", faltasTone !== "ok" ? cn("font-medium", faltasInk) : "text-muted-foreground")}>
+            <FaltasIcon aria-hidden className={cn("size-3.5 shrink-0", faltasTone === "ok" && "text-success")} />{faltasText}
+          </span>
+        </button>
+      </div>
+    </div>
   )
 
   const alertList = alerts.length > 0 && (
     <section aria-labelledby="h-atender">
-      <div className="mb-2 flex min-h-11 items-center px-1"><h2 id="h-atender" className="text-lg font-semibold">Para atender</h2></div>
+      <Heading id="h-atender" title="Para atender" />
       <ul className={cn(card, "divide-y")}>
         {shownAlerts.map((a) => {
           const Icon = a.level === "bad" ? CircleAlert : AlertTriangle
           return (
             <li key={a.id}>
               <button type="button" onClick={() => onNavigate(a.tab, a.ver)} className={cn(row, "items-start")}>
-                <Icon aria-hidden className={cn("mt-0.5 size-5 shrink-0", a.level === "bad" ? "text-destructive" : "text-warning")} />
+                <Icon aria-hidden className={cn("mt-0.5 size-[18px] shrink-0", a.level === "bad" ? "text-destructive" : "text-warning")} />
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-semibold">{a.title}</span>
-                    <span className={cn("text-xs font-semibold", a.level === "bad" ? "text-destructive" : "text-warning")}>{a.tag}</span>
+                  <span className="block truncate font-medium">{a.title}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    <span className={cn("font-medium", a.level === "bad" ? "text-destructive" : "text-warning")}>{a.tag}</span>
+                    {a.text && ` · ${a.text}`}
                   </span>
-                  <span className="block text-sm">{a.text}</span>
                 </span>
                 <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               </button>
@@ -279,7 +381,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
         })}
         {alerts.length > 3 && (
           <li>
-            <button type="button" onClick={() => setAllAlerts((v) => !v)} aria-expanded={allAlerts} className="h-12 w-full text-sm font-semibold text-brand hover:bg-muted">
+            <button type="button" onClick={() => setAllAlerts((v) => !v)} aria-expanded={allAlerts} className="lift h-12 w-full text-sm font-medium text-muted-foreground hover:text-foreground">
               {allAlerts ? "Ver menos" : `Ver ${alerts.length - 3} más`}
             </button>
           </li>
@@ -288,13 +390,82 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
     </section>
   )
 
+  // ── El día como lista: hora, barra del color de la materia, y lo que está en curso marcado con texto ──
+  const dayList = (
+    <section aria-labelledby="h-dia">
+      <Heading id="h-dia" title={dayTitle} action="Ver horario" onAction={() => onNavigate("horario")} />
+      {dayLine.length === 0 ? (
+        <p className={cn(card, "px-4 py-6 text-center text-muted-foreground")}>Sin clases hoy. Un buen día para ponerte al día.</p>
+      ) : (
+        <ol className={cn(card, "divide-y")}>
+          {dayLine.map((it, i) => {
+            const prev = dayLine[i - 1]
+            // «Libre» solo entre dos clases seguidas
+            const gap = it.cls && prev?.cls ? it.cls.startTime - prev.cls.endTime : 0
+            if (it.ev) {
+              const e = it.ev
+              const s = getSubject(subjects, e.subjectId)
+              const k = findKind(kinds, e.kind)
+              return (
+                <li key={e.id}>
+                  <button type="button" onClick={() => onNavigate("examenes", e.id)} className={cn(row, "min-h-16")}>
+                    <span className={cn("num w-12 shrink-0 text-sm", e.done ? "text-muted-foreground" : "font-semibold")}>{e.time ? label(tmin(e.time)!) : "—"}</span>
+                    <span aria-hidden className={cn("size-2.5 shrink-0 rotate-45 rounded-[3px]", e.done && "opacity-40")} style={{ background: eventColor(e) }} />
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block truncate font-medium", e.done && "text-muted-foreground line-through")}>{eventName(e)}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{[k.name, e.title ? s?.name : "", e.weight > 0 ? `${e.weight} %` : ""].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    {e.done
+                      ? <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-success"><Check aria-hidden className="size-4 animate-pop" />Hecho</span>
+                      : <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+                  </button>
+                </li>
+              )
+            }
+            const c = it.cls!
+            const s = getSubject(subjects, c.subjectId)!
+            const state = showNext ? "next" : c.endTime <= nowMin ? "done" : c.startTime <= nowMin ? "now" : "next"
+            const clash = clashes.get(c.id)
+            return (
+              <li key={c.id}>
+                {gap >= 30 && <p className="bg-muted/40 px-4 py-1.5 pl-[4.75rem] text-xs text-muted-foreground">Libre · {fmtDur(gap)}</p>}
+                <button type="button" onClick={() => onNavigate("horario", c.id)} className={cn(row, "min-h-16", state === "now" && "bg-foreground/[0.04]")}>
+                  <span className={cn("num w-12 shrink-0 text-sm", state === "done" ? "text-muted-foreground" : "font-semibold")}>{label(c.startTime)}</span>
+                  <span aria-hidden className={cn("h-10 w-1 shrink-0 rounded-full", state === "done" && "opacity-40")} style={{ background: s.border }} />
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block truncate font-medium", state === "done" && "text-muted-foreground")}>
+                      {s.name}{state === "done" && <span className="sr-only"> (terminó)</span>}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      hasta <span className="num">{label(c.endTime)}</span>{c.room && ` · ${c.room}`}
+                    </span>
+                    {clash && (
+                      <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-warning">
+                        <AlertTriangle aria-hidden className="size-3.5 shrink-0" />Se cruza con {clash.map((o) => getSubject(subjects, o.subjectId)?.name).filter(Boolean).join(" y ")}
+                      </span>
+                    )}
+                  </span>
+                  {state === "now" && (
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-success">
+                      <span aria-hidden className="size-1.5 animate-glow rounded-full bg-success" />En curso
+                    </span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </section>
+  )
+
   const agendaList = (
     <section aria-labelledby="h-agenda">
-      <Heading title="Lo que viene" action="Ver agenda" onAction={() => onNavigate("examenes")} />
+      <Heading id="h-agenda" title="Tu agenda" action="Ver agenda" onAction={() => onNavigate("examenes")} />
       {agenda.length === 0 ? (
         <div className={cn(card, "px-4 py-5 text-center")}>
           <p className="text-muted-foreground">Nada programado por ahora.</p>
-          <button type="button" onClick={() => onNavigate("examenes")} className="mt-2 inline-flex h-11 items-center gap-1.5 font-semibold text-brand underline-offset-4 hover:underline">
+          <button type="button" onClick={() => onNavigate("examenes")} className="mt-2 inline-flex h-11 items-center gap-1.5 font-semibold underline-offset-4 hover:underline">
             <Plus className="size-4" /> Agregar un examen o entrega
           </button>
         </div>
@@ -308,13 +479,13 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
             return (
               <li key={e.id}>
                 <button type="button" onClick={() => onNavigate("examenes", e.id)} className={row}>
-                  <span className="w-11 shrink-0 text-center leading-none">
+                  <span className="w-10 shrink-0 text-center leading-none">
                     <span className="num block text-lg font-semibold">{d.getDate()}</span>
                     <span className="block text-xs text-muted-foreground">{d.toLocaleDateString("es-CO", { month: "short" }).replace(".", "")}</span>
                   </span>
-                  <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: s ? s.border : KIND_COLORS[k.color] }} />
+                  <span aria-hidden className="h-10 w-1 shrink-0 rounded-full" style={{ background: eventColor(e) }} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{e.title || s?.name || k.name}</span>
+                    <span className="block truncate font-medium">{eventName(e)}</span>
                     <span className="block truncate text-xs text-muted-foreground">{[k.name, e.title ? s?.name : "", e.weight > 0 ? `${e.weight} %` : ""].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className={cn("shrink-0 text-sm", n <= 1 ? "font-semibold text-warning" : "text-muted-foreground")}>{dueLabel(n)}</span>
@@ -327,146 +498,18 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
     </section>
   )
 
-  // Resumen del semestre: filas con texto (no mosaicos), cada una lleva a su vista
-  const summary = (where: string) => (
-    <section aria-labelledby={`h-resumen-${where}`}>
-      <div className="mb-2 flex min-h-11 items-center px-1"><h2 id={`h-resumen-${where}`} className="text-lg font-semibold">Tu semestre</h2></div>
-      <ul className={cn(card, "divide-y")}>
-        <li>
-          <button type="button" onClick={() => onNavigate("notas")} className={row}>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm text-muted-foreground">Notas</span>
-              {notas.graded === null ? (
-                <span className="block font-medium">Aún sin notas registradas</span>
-              ) : (
-                <>
-                  <span className="block font-medium">Vas con <span className="text-lg font-semibold tabular-nums">{fmt(notas.graded)}</span> en lo calificado</span>
-                  <span className="block text-xs text-muted-foreground">
-                    Acumulado {fmt(notas.avg!)} de 5{gradeRisk ? ` · ${gradeRisk} ${gradeRisk === 1 ? "materia" : "materias"} en riesgo` : ""}
-                  </span>
-                </>
-              )}
-            </span>
-            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-        </li>
-        <li>
-          <button type="button" onClick={() => onNavigate("faltas")} className={row}>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm text-muted-foreground">Faltas</span>
-              <span className="block font-medium">
-                {absLost || absRisk
-                  ? [absLost ? `${absLost} perdida${absLost === 1 ? "" : "s"} por faltas` : "", absRisk ? `${absRisk} en riesgo` : ""].filter(Boolean).join(" · ")
-                  : absences.length ? "Ninguna materia en riesgo" : "Sin faltas registradas"}
-              </span>
-            </span>
-            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-        </li>
-        <li className="flex items-center gap-3 px-4 py-3">
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm text-muted-foreground">Estudio de hoy</span>
-            <span className="block font-medium">
-              {goalMet ? <><Check className="mr-1 inline size-4 text-success" />Meta cumplida: {fmtMin(studied)}</> : `${fmtMin(studied)} de ${fmtMin(studyGoal)}`}
-            </span>
-            {streak > 1 && <span className="block text-xs text-muted-foreground">Racha de {streak} días seguidos</span>}
-          </span>
-          <button type="button" onClick={onFocus} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg border border-input px-3.5 font-medium transition-colors hover:bg-muted">
-            <Play className="size-4 fill-current" /> Estudiar
-          </button>
-        </li>
-      </ul>
-    </section>
-  )
-
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div className="stagger space-y-6">
+      {hero}
+      {stats}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          {hero}
           <div className="lg:hidden">{alertList}</div>
-
-          {/* La línea del día: clases (con los huecos libres) y lo de la agenda de ese día */}
-          <section aria-labelledby="h-dia">
-            <Heading title={lineTitle} action="Ver horario" onAction={() => onNavigate("horario")} />
-            {timeline.length === 0 ? (
-              <p className={cn(card, "px-4 py-5 text-center text-muted-foreground")}>
-                {showNext ? "Ese día solo tienes la clase de arriba." : todays.length ? "No te queda nada más por hoy." : "Hoy no tienes clases ni pendientes en la agenda."}
-              </p>
-            ) : (
-              <ol className={cn(card, "px-4 py-2")}>
-                {timeline.map((it, i) => {
-                  const prev = i === 0 ? (heroCls ? { cls: heroCls } : undefined) : timeline[i - 1]
-                  // "Libre" solo entre dos clases seguidas
-                  const gap = it.cls && prev?.cls ? it.cls.startTime - prev.cls.endTime : 0
-                  const first = i === 0 && gap < 30
-                  const last = i === timeline.length - 1
-                  const line = <span className={cn("absolute w-px bg-border", first ? "top-1/2" : "top-0", last ? "bottom-1/2" : "bottom-0")} />
-                  if (it.ev) {
-                    const e = it.ev
-                    const es = getSubject(subjects, e.subjectId)
-                    const k = findKind(kinds, e.kind)
-                    return (
-                      <li key={e.id}>
-                        <button type="button" onClick={() => onNavigate("examenes", e.id)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
-                          <span className={cn("num w-12 shrink-0 text-sm font-semibold", (!e.time || e.done) && "font-medium text-muted-foreground")}>{e.time ? label(tmin(e.time)!) : "—"}</span>
-                          <span aria-hidden className="relative flex w-3 shrink-0 items-center justify-center self-stretch">
-                            {line}
-                            <span className={cn("relative size-2.5 rotate-45 rounded-[3px] ring-4 ring-card", e.done && "opacity-40")} style={{ background: es ? es.border : KIND_COLORS[k.color] }} />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className={cn("block truncate font-medium", e.done && "text-muted-foreground line-through")}>{e.title || es?.name || k.name}</span>
-                            <span className="block truncate text-xs text-muted-foreground">{[k.name, e.title ? es?.name : "", e.weight > 0 ? `${e.weight} %` : "", e.done ? "Hecho" : ""].filter(Boolean).join(" · ")}</span>
-                          </span>
-                          {e.done ? <Check aria-hidden className="size-4 shrink-0 text-success" /> : <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
-                        </button>
-                      </li>
-                    )
-                  }
-                  const c = it.cls!
-                  const cs = getSubject(subjects, c.subjectId)!
-                  const clash = clashes.get(c.id)
-                  return (
-                    <li key={c.id}>
-                      {gap >= 30 && (
-                        <div className="flex items-center gap-3">
-                          <span className="w-12 shrink-0" />
-                          <span aria-hidden className={cn("flex w-3 shrink-0 justify-center self-stretch", i === 0 && "pt-3")}><span className="border-l border-dashed border-foreground/25" /></span>
-                          <span className="py-2 text-xs text-muted-foreground">Libre · {fmtDur(gap)}</span>
-                        </div>
-                      )}
-                      <button type="button" onClick={() => onNavigate("horario", c.id)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
-                        <span className="num w-12 shrink-0 text-sm font-semibold">{label(c.startTime)}</span>
-                        <span aria-hidden className="relative flex w-3 shrink-0 items-center justify-center self-stretch">
-                          {line}
-                          <span className="relative size-3 rounded-full ring-4 ring-card" style={{ background: cs.border }} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{cs.name}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {[c.room, `hasta ${label(c.endTime)}`].filter(Boolean).join(" · ")}
-                          </span>
-                          {clash && (
-                            <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-warning">
-                              <AlertTriangle className="size-3.5" />Se cruza con {clash.map((o) => getSubject(subjects, o.subjectId)?.name).filter(Boolean).join(" y ")}
-                            </span>
-                          )}
-                        </span>
-                        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                      </button>
-                    </li>
-                  )
-                })}
-              </ol>
-            )}
-          </section>
-          <div className="max-lg:hidden">{summary("pc")}</div>
+          {dayList}
         </div>
-
         <div className="min-w-0 space-y-6">
           <div className="max-lg:hidden">{alertList}</div>
           {agendaList}
-          <div className="lg:hidden">{summary("movil")}</div>
         </div>
       </div>
     </div>
