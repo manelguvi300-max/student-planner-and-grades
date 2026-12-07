@@ -13,7 +13,7 @@ type Opt<T extends string> = { value: T; label: string; icon?: typeof Sun }
 /** Selector segmentado compacto: la opción activa se rellena. */
 function Seg<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: Opt<T>[]; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex w-fit gap-0.5 rounded-lg bg-muted p-0.5">
+    <div role="radiogroup" aria-label={label} className="flex w-fit max-w-full gap-0.5 rounded-lg bg-muted p-0.5">
       {options.map((o) => {
         const on = o.value === value
         return (
@@ -25,7 +25,7 @@ function Seg<T extends string>({ value, onChange, options, label }: { value: T; 
             aria-label={o.label}
             onClick={() => onChange(o.value)}
             className={cn(
-              "flex h-8 items-center justify-center gap-1.5 rounded-[0.65rem] px-3 text-[13px] font-medium transition duration-200 active:scale-95",
+              "flex h-9 items-center justify-center gap-1.5 rounded-[0.65rem] px-3 text-sm font-medium transition duration-200 active:scale-95 pointer-coarse:h-11",
               on ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -42,8 +42,8 @@ function Row({ title, note, children }: { title: string; note?: string; children
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5">
       <div className="min-w-0">
-        <p className="text-sm font-medium">{title}</p>
-        {note && <p className="num mt-0.5 text-xs text-muted-foreground">{note}</p>}
+        <p className="font-medium">{title}</p>
+        {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
       </div>
       {children}
     </div>
@@ -53,7 +53,7 @@ function Row({ title, note, children }: { title: string; note?: string; children
 function Group({ title, delay, children }: { title: string; delay: number; children: React.ReactNode }) {
   return (
     <section className="animate-rise" style={{ animationDelay: `${delay}ms` }}>
-      <h2 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{title}</h2>
+      <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{title}</h2>
       <div className="divide-y overflow-hidden rounded-xl border bg-card shadow-(--card-shadow)">{children}</div>
     </section>
   )
@@ -92,7 +92,7 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
         type="button"
         onClick={logout}
         disabled={leaving}
-        className="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-lg border lg:mt-5 text-sm font-medium transition hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive active:scale-[0.97] disabled:opacity-60"
+        className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg border lg:mt-5 font-medium transition hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive active:scale-[0.97] disabled:opacity-60"
       >
         {leaving ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />}
         {leaving ? "Saliendo…" : "Cerrar sesión"}
@@ -128,7 +128,7 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
 
       <div className="space-y-6">
         <Group title="Horario" delay={60}>
-          <Row title="Formato de hora" note={`14:30 → ${t(14 * 60 + 30)}`}>
+          <Row title="Formato de hora" note={`Así se ven: ${t(14 * 60 + 30)}`}>
             <Seg label="Formato de hora" value={settings.timeFormat} onChange={(v) => set("timeFormat", v)} options={[{ value: "24h", label: "24 h" }, { value: "12h", label: "12 h" }]} />
           </Row>
           <Row title="Altura de las filas">
@@ -140,8 +140,12 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
         </Group>
 
         <Group title="Agenda" delay={90}>
-          <Row title="Al pasar la hora de un evento" note={settings.eventDone === "auto" ? "Se marca como hecho; puedes desmarcarlo" : "Lo marcas tú cuando lo hagas"}>
-            <Seg label="Marcar eventos como hechos" value={settings.eventDone} onChange={(v) => set("eventDone", v)} options={[{ value: "auto", label: "Automático" }, { value: "manual", label: "Manual" }]} />
+          <Row title="Al pasar su hora, se marcan como hechos" note={{
+            auto: "Todos los eventos. Si algo no lo hiciste, lo desmarcas.",
+            eventos: "Exámenes, reuniones y demás. Las tareas y entregas las marcas tú al entregarlas.",
+            manual: "Ninguno: tú marcas cada evento cuando lo hagas.",
+          }[settings.eventDone]}>
+            <Seg label="Qué eventos se marcan solos" value={settings.eventDone} onChange={(v) => set("eventDone", v)} options={[{ value: "auto", label: "Todos" }, { value: "eventos", label: "Exámenes" }, { value: "manual", label: "Ninguno" }]} />
           </Row>
         </Group>
 
@@ -167,30 +171,30 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
           </Row>
         </Group>
 
-        <Group title="Más" delay={180}>
+        <Group title="Otras opciones" delay={180}>
           <Row title="Materias ocultas" note={hiddenCount ? `${hiddenCount} en Notas, Agenda o Faltas` : "Ninguna"}>
             <button
               type="button"
               onClick={onShowHidden}
               disabled={!hiddenCount}
-              className="h-8 rounded-lg border px-3 text-[13px] font-medium transition hover:bg-accent active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+              className="h-9 rounded-lg border px-3 text-sm font-medium transition hover:bg-accent active:scale-95 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11"
             >
               Mostrar todas
             </button>
           </Row>
-          <Row title="Restablecer ajustes" note="No borra tus datos">
+          <Row title="Volver a los ajustes de fábrica" note="Tus materias, notas y eventos no se tocan">
             <button
               type="button"
               onClick={reset}
               disabled={!changed}
-              className="h-8 rounded-lg border px-3 text-[13px] font-medium transition hover:bg-accent active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+              className="h-9 rounded-lg border px-3 text-sm font-medium transition hover:bg-accent active:scale-95 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11"
             >
               Restablecer
             </button>
           </Row>
         </Group>
 
-        <p className="px-1 text-center text-xs text-muted-foreground lg:text-left">Los ajustes se guardan en este dispositivo.</p>
+        <p className="px-1 text-center text-sm text-muted-foreground lg:text-left">Estos ajustes son de este dispositivo: en otro teléfono o computador puedes elegir otros.</p>
 
         <section className="rounded-xl border bg-card p-4 pt-0 lg:hidden">{account}</section>
       </div>

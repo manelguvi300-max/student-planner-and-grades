@@ -11,8 +11,9 @@ export type Settings = {
   rowHeight: "compact" | "normal" | "roomy"
   weekStart: "mon" | "sun"
   startTab: TabKey
-  /** Eventos de la agenda: "auto" = cuentan como hechos al pasar su hora (salvo que los desmarques); "manual" = solo al marcarlos */
-  eventDone: "auto" | "manual"
+  /** Eventos de la agenda que cuentan como hechos al pasar su hora (salvo que los desmarques): "auto" = todos;
+   *  "eventos" = exámenes, reuniones y demás, pero no tareas ni entregas; "manual" = solo al marcarlos */
+  eventDone: "auto" | "eventos" | "manual"
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -22,7 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rowHeight: "normal",
   weekStart: "mon",
   startTab: "hoy",
-  eventDone: "auto",
+  eventDone: "eventos",
 }
 
 export const SETTINGS_KEY = "planner.settings"

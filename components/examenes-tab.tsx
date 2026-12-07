@@ -633,7 +633,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
   // con el modo automático, lo que ya pasó cuenta como hecho (sin cambiar lo guardado)
   const { settings } = useSettings()
   const toast = useToast()
-  const exams = resolveDone(savedExams, settings.eventDone === "auto", new Date())
+  const exams = resolveDone(savedExams, settings.eventDone, new Date())
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list")
   const [selSubjects, setSelSubjects] = useState<string[]>([])
   const [selKinds, setSelKinds] = useState<string[]>([])

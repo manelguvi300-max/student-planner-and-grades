@@ -328,7 +328,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
               {inSettings ? "Ajustes" : firstName ? `Hola, ${firstName}` : "Mi semestre"}
             </h1>
             <p className="mt-0.5 min-h-5 text-sm text-muted-foreground first-letter:uppercase">
-              {inSettings ? "Personaliza la app y administra tu cuenta" : today}
+              {inSettings ? "Preferencias de la app y tu sesión" : today}
             </p>
           </header>
         )}

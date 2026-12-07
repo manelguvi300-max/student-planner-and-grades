@@ -111,7 +111,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   }
 
   // con el modo automático, lo de la agenda que ya pasó cuenta como hecho (sin cambiar lo guardado)
-  const exams = resolveDone(savedExams, settings.eventDone === "auto", now)
+  const exams = resolveDone(savedExams, settings.eventDone, now)
     .filter((e) => e.subjectId === "" || getSubject(subjects, e.subjectId))
   const kinds = kindsFromConfigs(subjectConfigs)
 
