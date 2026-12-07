@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react"
 import { Check, ChevronsUpDown, Plus, Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { BARE } from "@/components/ui/field-group"
 import { cn } from "@/lib/utils"
 import type { Subject } from "@/lib/horario-data"
 
@@ -15,7 +16,7 @@ const Dot = ({ s }: { s?: Subject }) => s
  * Materia: un campo normal donde se escribe; la lista aparece debajo mientras se busca (flechas + Enter, o tocar).
  * Sin materia elegida, la lista se muestra de entrada.
  */
-export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, noneLabel, onCreate }: {
+export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, noneLabel, onCreate, bare }: {
   /** Para un <Label htmlFor>; sin él, el campo se llama «Materia» */
   id?: string
   subjects: Subject[]
@@ -28,6 +29,8 @@ export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, no
   noneLabel?: string
   /** Si se da, al final de la lista está «Crear «lo escrito»» */
   onCreate?: (name: string) => void
+  /** Dentro de una fila de FieldGroup: sin borde ni icono propio (la fila ya lo tiene) */
+  bare?: boolean
 }) {
   const selected = subjects.find((s) => s.id === value)
   const none = noneLabel !== undefined && value === ""
@@ -65,7 +68,7 @@ export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, no
   return (
     <div className="space-y-2">
       <div className="relative">
-        {selected && !open
+        {bare ? null : selected && !open
           ? <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 rounded-full" style={{ backgroundColor: selected.bg, boxShadow: `0 0 0 1.5px ${selected.border}` }} />
           : <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />}
         <Input ref={field} id={id} aria-label={id ? undefined : "Materia"} role="combobox" aria-expanded={open} aria-controls={`${uid}-list`} aria-autocomplete="list"
@@ -82,13 +85,13 @@ export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, no
             else if (e.key === "Enter" && open) { e.preventDefault(); if (count) pickAt(act) }
             else if (e.key === "Escape" && open && (selected || none)) { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); close(); field.current?.blur() }
           }}
-          className={cn("pl-9", selected && !open && "pr-9 font-medium")} />
+          className={cn(bare ? BARE : "pl-9", selected && !open && "pr-9 font-medium", invalid && bare && "text-destructive placeholder:text-destructive")} />
         {selected && !open && <ChevronsUpDown aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />}
       </div>
 
       {open && (
         // tocar la lista no le quita el foco al campo (así no se cierra antes de elegir)
-        <div className="animate-fade-in overflow-hidden rounded-lg border bg-card" onMouseDown={(e) => e.preventDefault()}>
+        <div className={cn("animate-fade-in overflow-hidden rounded-lg border bg-card", bare && "mb-3")} onMouseDown={(e) => e.preventDefault()}>
           <ul id={`${uid}-list`} role="listbox" aria-label="Materias" className="max-h-56 overflow-y-auto p-1">
             {showNone && (
               <li><button id={optId(0)} type="button" role="option" aria-selected={none} tabIndex={-1} onClick={() => choose("")} className={cn(row(0, none), "text-muted-foreground")}>

@@ -4,15 +4,15 @@ import { useEffect, useRef, useState } from "react"
 import {
   Plus, Trash2, Users, User, FileText, Presentation, Handshake, Puzzle, ListChecks, PackageCheck, Tag, StickyNote, ChevronDown,
   ChevronLeft, ChevronRight, Eye, Pencil, Check, CircleAlert,
-  ClipboardList, SlidersHorizontal, X, CalendarPlus,
+  ClipboardList, SlidersHorizontal, X, CalendarPlus, CalendarDays, Clock, BookOpen, Type, Percent,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog"
 import { SubjectPicker } from "@/components/subject-picker"
+import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
 import { TimeSelect } from "@/components/ui/time-select"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { Fab } from "@/components/fab"
@@ -44,6 +44,10 @@ const tint = (c: KindColor, pct = 14) => `color-mix(in oklab, ${KIND_COLORS[c]} 
 const ink = (c: KindColor) => `color-mix(in oklab, ${KIND_COLORS[c]} 75%, var(--foreground))`
 
 const NONE = "__none" // en los filtros: eventos sin materia
+/** Ejemplo de título según el tipo elegido */
+const TITLE_EXAMPLE: Record<string, string> = {
+  examen: "Parcial 1", presentacion: "Exposición del tema 2", tarea: "Taller 3", entrega: "Proyecto final", reunion: "Reunión de grupo", actividad: "Salida de campo",
+}
 
 /** Colores de un evento: los de su materia o, si no tiene, los de su categoría. */
 /** Color de un evento: el de su materia; sin materia, un pastel del color del tipo (mismo estilo que las materias). */
@@ -255,81 +259,65 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, onSave, onCancel, 
   }
 
   const when = date ? dayTitle(date) : null
+  const sub = getSubject(subjects, subjectId)
   return (
-    <form onSubmit={submit} className="space-y-5">
-      {/* 1. Qué es */}
+    <form onSubmit={submit} className="space-y-4">
       <KindPicker value={kind} onChange={setKind} api={kindsApi} />
 
-      {/* 2. De qué materia */}
-      <div className="space-y-1.5">
-        <Label htmlFor="exam-subject">Materia <span className="font-normal text-muted-foreground">(opcional)</span></Label>
-        <SubjectPicker id="exam-subject" subjects={subjects} value={subjectId} onChange={setSubjectId} invalid={tried && subjectBad} noneLabel="Sin materia" />
-      </div>
+      {/* Lo esencial, en una sola tarjeta: qué, de qué materia y cuándo */}
+      <FieldGroup>
+        <FieldRow icon={<Type />}>
+          <Input id="exam-title" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Título" placeholder={`Título, p. ej. «${TITLE_EXAMPLE[kind] ?? findKind(kindsApi.kinds, kind).name}»`} maxLength={60} className={BARE} />
+        </FieldRow>
+        <FieldRow icon={sub ? <span className="size-3.5 rounded-full" style={{ backgroundColor: sub.bg, boxShadow: `0 0 0 1.5px ${sub.border}` }} /> : <BookOpen />}>
+          <SubjectPicker bare id="exam-subject" subjects={subjects} value={subjectId} onChange={setSubjectId} invalid={tried && subjectBad} noneLabel="Sin materia" />
+        </FieldRow>
+        {/* La fecha se ve en palabras («Viernes · 11 dic»); tocar la fila abre el calendario del sistema */}
+        <FieldRow icon={<CalendarDays />} label="Fecha" htmlFor="exam-date" className="cursor-pointer">
+          <span className={cn("block truncate text-right font-medium", tried && dateBad && "text-destructive")}>{when ? `${when.title} · ${when.sub}` : "Elige una fecha"}</span>
+          <input id="exam-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && dateBad}
+            onClick={(e) => { try { e.currentTarget.showPicker() } catch { /* navegador sin showPicker: abre con el teclado */ } }}
+            className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
+        </FieldRow>
+        <FieldRow icon={<Clock />} label="Hora" htmlFor="exam-time">
+          <TimeSelect bare id="exam-time" value={time ? timeToMinutes(time) : null} onChange={(m) => setTime(m === null ? "" : minutesToTime(m))}
+            label={(m) => minutesToLabel(m, settings.timeFormat)} from={6 * 60} to={23 * 60 + 59} empty="Sin hora" />
+        </FieldRow>
+      </FieldGroup>
 
-      {/* 3. Cuándo */}
-      <div className="space-y-1.5">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="exam-date">Fecha</Label>
-            <Input id="exam-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={tried && dateBad} aria-describedby="exam-date-hint" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="exam-time">Hora <span className="font-normal text-muted-foreground">(opcional)</span></Label>
-            <TimeSelect id="exam-time" value={time ? timeToMinutes(time) : null} onChange={(m) => setTime(m === null ? "" : minutesToTime(m))}
-              label={(m) => minutesToLabel(m, settings.timeFormat)} from={6 * 60} to={23 * 60 + 59} empty="Sin hora" />
-          </div>
-        </div>
-        <p id="exam-date-hint" className={cn("text-sm", tried && dateBad ? "text-destructive" : "text-muted-foreground")}>
-          {when ? `${when.title} · ${when.sub}` : "Elige una fecha."}
-        </p>
-      </div>
-
-      {/* 4. Nombre propio, si hace falta */}
-      <div className="space-y-1.5">
-        <Label htmlFor="exam-title">Título <span className="font-normal text-muted-foreground">(opcional)</span></Label>
-        <Input id="exam-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ej.: Parcial 1, Taller 3, Reunión de grupo" maxLength={60} />
-      </div>
-
-      <div className="rounded-lg border">
-        <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} aria-controls="exam-more"
-          className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-muted/50">
-          <span className="min-w-0 flex-1">
-            <span className="block font-medium">Más detalles</span>
-            {!more && <span className="block text-sm text-muted-foreground">{kind === "reunion" ? "Individual o en grupo y notas" : "Individual o en grupo, cuánto vale y notas"}</span>}
-          </span>
-          <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", more && "rotate-180")} />
+      {/* Lo demás, plegado hasta que haga falta */}
+      {more ? (
+        <FieldGroup className="animate-fade-in">
+          <FieldRow icon={group === "grupal" ? <Users /> : <User />} label="Se hace">
+            <Seg label="Se hace" value={group} onChange={setGroup} options={[
+              { value: "individual", label: "Solo", icon: User },
+              { value: "grupal", label: "En grupo", icon: Users },
+            ]} />
+          </FieldRow>
+          {kind !== "reunion" && (
+            <FieldRow icon={<Percent />} label="Vale" htmlFor="exam-weight">
+              <span className="flex items-center gap-1.5">
+                <Input id="exam-weight" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="0" inputMode="decimal" aria-invalid={tried && weightBad} aria-describedby="exam-weight-hint"
+                  className={cn(BARE, "w-12 text-right font-medium tabular-nums")} />
+                <span className="font-medium">%</span>
+                <span id="exam-weight-hint" className={cn("ml-auto truncate text-sm", tried && weightBad ? "text-destructive" : "text-muted-foreground")}>
+                  {tried && weightBad ? "De 0 a 100" : "de la nota final"}
+                </span>
+              </span>
+            </FieldRow>
+          )}
+          <FieldRow icon={<StickyNote />} className="items-start [&>span:first-child]:mt-4">
+            <textarea id="exam-note" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} aria-label="Notas o temas"
+              placeholder="Notas: temas, materiales, salón, enlace…" className="w-full resize-none bg-transparent py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:shadow-none" />
+          </FieldRow>
+        </FieldGroup>
+      ) : (
+        <button type="button" onClick={() => setMore(true)} aria-expanded={false}
+          className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-left text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground">
+          <Plus aria-hidden className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">{kind === "reunion" ? "Solo o en grupo, y notas" : "Solo o en grupo, cuánto vale y notas"}</span>
         </button>
-        {more && (
-          <div id="exam-more" className="animate-fade-in space-y-4 border-t p-3">
-            <div className="space-y-1.5">
-              <Label>Se hace</Label>
-              <Seg label="Se hace" value={group} onChange={setGroup} options={[
-                { value: "individual", label: "Individual", icon: User },
-                { value: "grupal", label: "En grupo", icon: Users },
-              ]} />
-            </div>
-            {kind !== "reunion" && (
-              <div className="space-y-1.5">
-                <Label htmlFor="exam-weight">Cuánto vale</Label>
-                <div className="flex items-center gap-3">
-                  <span className="relative w-28 shrink-0">
-                    <Input id="exam-weight" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="25" inputMode="decimal" aria-invalid={tried && weightBad} aria-describedby="exam-weight-hint" className="pr-8 tabular-nums" />
-                    <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground">%</span>
-                  </span>
-                  <p id="exam-weight-hint" className={cn("text-sm", tried && weightBad ? "text-destructive" : "text-muted-foreground")}>
-                    {tried && weightBad ? "Un número entre 0 y 100." : "De la nota final. Solo para recordarlo."}
-                  </p>
-                </div>
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <Label htmlFor="exam-note">Notas o temas</Label>
-              <textarea id="exam-note" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
-                placeholder="Temas, materiales, salón, enlace…" className={TEXTAREA} />
-            </div>
-          </div>
-        )}
-      </div>
+      )}
 
       {calendarUrl && (
         <a href={calendarUrl} target="_blank" rel="noopener noreferrer"
@@ -980,7 +968,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{dialog.editing ? "Editar evento" : "Nuevo evento"}</DialogTitle>
-            <DialogDescription>{dialog.editing ? "Cambia lo que necesites y guarda." : "Qué es, de qué materia y cuándo. Lo demás es opcional."}</DialogDescription>
+            <DialogDescription>{dialog.editing ? "Cambia lo que necesites y guarda." : "Lo único obligatorio es la fecha."}</DialogDescription>
           </DialogHeader>
           <ExamForm key={dialog.editing?.id ?? `new-${dialog.date ?? ""}`} subjects={subjects} kindsApi={kindsApi} initial={dialog.editing} defaultDate={dialog.date} onSave={save} onCancel={closeDialog}
             calendarUrl={dialog.editing && !dialog.editing.done ? googleCalendarUrl(toEvent(dialog.editing)) : undefined}

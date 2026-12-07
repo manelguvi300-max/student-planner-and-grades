@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useRef, useEffect, useId } from "react"
+import { useState, useRef, useEffect } from "react"
 import { Plus, Mail, Phone, MapPin, Copy, Check, X, UserRound } from "lucide-react"
 import { MultiPicker } from "./multi-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
 import { TimeSelect } from "@/components/ui/time-select"
 import { cn } from "@/lib/utils"
 import {
@@ -100,7 +100,6 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
   startOpen?: boolean
 }) {
   const [open, setOpen] = useState(!!startOpen)
-  const uid = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!startOpen) return
@@ -152,15 +151,10 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
               )
             })}
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label htmlFor={`${uid}-from`} className="text-sm font-normal text-muted-foreground">Desde</Label>
-              <TimeSelect id={`${uid}-from`} value={start} label={timeLabel} from={6 * 60} to={22 * 60} onChange={(m) => m !== null && changeStart(m)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`${uid}-to`} className="text-sm font-normal text-muted-foreground">Hasta</Label>
-              <TimeSelect id={`${uid}-to`} value={Math.min(end, 23 * 60 + 45)} label={timeLabel} from={6 * 60} to={23 * 60} onChange={(m) => m !== null && setEnd(m)} />
-            </div>
+          <div className="flex items-center gap-2">
+            <TimeSelect aria-label="Desde" value={start} label={timeLabel} from={6 * 60} to={22 * 60} onChange={(m) => m !== null && changeStart(m)} className="flex-1" />
+            <span className="text-muted-foreground">a</span>
+            <TimeSelect aria-label="Hasta" value={Math.min(end, 23 * 60 + 45)} label={timeLabel} from={6 * 60} to={23 * 60} onChange={(m) => m !== null && setEnd(m)} className="flex-1" />
           </div>
           {end <= start && <p className="text-sm text-destructive">La hora de fin debe ser después de la de inicio.</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -176,10 +170,7 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
           <Plus className="size-4" />{slots.length ? "Agregar otro horario" : "Agregar horario de asesoría"}
         </button>
       )}
-      <div className="space-y-1">
-        <Label htmlFor="t-hours" className="text-sm font-normal text-muted-foreground">Nota</Label>
-        <Input id="t-hours" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: previa cita por correo" />
-      </div>
+      <Input id="t-hours" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota (opcional): previa cita por correo…" aria-label="Nota de asesorías" />
     </div>
   )
 }
@@ -220,27 +211,20 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
     onSave({ name: name.trim(), role: clean(role), email: clean(email), phone: clean(phone), office: clean(office), hours: clean(hours), slots: all.length ? all : undefined }, subjectIds)
   }
 
-  const H = ({ children }: { children: React.ReactNode }) => <h3 className="font-semibold">{children} <span className="font-normal text-muted-foreground">(opcional)</span></h3>
-  const lbl = "gap-1.5 text-sm font-normal text-muted-foreground"
-  const chip = (on: boolean) => cn("inline-flex h-10 items-center rounded-full border px-3.5 text-sm font-medium transition-colors pointer-coarse:h-11", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")
+  const H = ({ children }: { children: React.ReactNode }) => <h3 className="text-sm font-semibold text-muted-foreground">{children}</h3>
+  const chip = (on: boolean) => cn("inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium transition-colors pointer-coarse:h-10", on ? "border-foreground bg-foreground text-background" : "border-input text-muted-foreground hover:text-foreground")
 
   // Misma estructura que la ficha del profesor: cabecera → contacto → asesorías → materias
   return (
-    <form onSubmit={submit} className="animate-fade-in space-y-6">
-      <div className="space-y-4">
-        <div className="flex items-end gap-3 pr-6">
-          {name.trim()
-            ? <Avatar name={name} color={subjects.find((s) => s.id === subjectIds[0]) ?? { bg: "#e5e7eb", border: "#9ca3af" }} size="size-11" />
-            : <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><UserRound className="size-5" /></span>}
-          <div className="min-w-0 flex-1 space-y-1">
-            <Label htmlFor="t-name" className="font-semibold">Nombre</Label>
-            <Input id="t-name" autoFocus={!focus} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej.: Ana Gómez" aria-invalid={tried && !nameOk} aria-describedby={tried && !nameOk ? "t-name-error" : undefined} className="h-11 font-semibold placeholder:font-normal" />
-          </div>
-        </div>
-        {tried && !nameOk && <p id="t-name-error" className="-mt-2 text-sm text-destructive">Escribe el nombre del profesor.</p>}
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm text-muted-foreground">Rol (opcional)</legend>
-          <div className="flex flex-wrap gap-2">
+    <form onSubmit={submit} className="animate-fade-in space-y-5">
+      <div className="flex items-start gap-3">
+        {name.trim()
+          ? <Avatar name={name} color={subjects.find((s) => s.id === subjectIds[0]) ?? { bg: "#e5e7eb", border: "#9ca3af" }} size="size-12" />
+          : <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><UserRound className="size-5" /></span>}
+        <div className="min-w-0 flex-1 space-y-2.5 pr-6">
+          <Input id="t-name" aria-label="Nombre" autoFocus={!focus} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del profesor" aria-invalid={tried && !nameOk} aria-describedby={tried && !nameOk ? "t-name-error" : undefined} className="h-12 text-lg font-semibold placeholder:font-normal" />
+          {tried && !nameOk && <p id="t-name-error" className="-mt-1 text-sm text-destructive">Escribe el nombre del profesor.</p>}
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rol">
             {TEACHER_ROLES.map((r) => (
               <button key={r} type="button" onClick={() => { setRole(role === r ? "" : r); setCustomRole(false) }} aria-pressed={role === r && !customRole} className={chip(role === r && !customRole)}>
                 {r}
@@ -250,28 +234,24 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
               Otro…
             </button>
           </div>
-          {customRole && <Input autoFocus value={role} onChange={(e) => setRole(e.target.value)} placeholder="Ej.: Asistente, Invitado" maxLength={30} aria-label="Rol" />}
-        </fieldset>
+          {customRole && <Input autoFocus value={role} onChange={(e) => setRole(e.target.value)} placeholder="Ej.: Asistente, Invitado…" maxLength={30} aria-label="Rol" />}
+        </div>
       </div>
 
-      <section className="space-y-3">
-        <H>Contacto</H>
-        <div className="space-y-1">
-          <Label htmlFor="t-email" className={lbl}><Mail aria-hidden className="size-3.5" />Correo</Label>
-          <Input id="t-email" type="email" inputMode="email" autoComplete="off" autoFocus={focus === "contact"} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@universidad.edu.co" aria-invalid={tried && !emailOk} aria-describedby={tried && !emailOk ? "t-email-error" : undefined} />
-          {tried && !emailOk && <p id="t-email-error" className="text-sm text-destructive">Revisa el correo: le falta algo como «@» o «.co».</p>}
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <Label htmlFor="t-phone" className={lbl}><Phone aria-hidden className="size-3.5" />Teléfono</Label>
-            <Input id="t-phone" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Ej.: 300 123 4567" />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="t-office" className={lbl}><MapPin aria-hidden className="size-3.5" />Oficina</Label>
-            <Input id="t-office" value={office} onChange={(e) => setOffice(e.target.value)} placeholder="Ej.: B-305" />
-          </div>
-        </div>
-      </section>
+      <div className="space-y-1.5">
+        <FieldGroup>
+          <FieldRow icon={<Mail />}>
+            <Input id="t-email" type="email" inputMode="email" autoComplete="off" aria-label="Correo" autoFocus={focus === "contact"} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo" aria-invalid={tried && !emailOk} aria-describedby={tried && !emailOk ? "t-email-error" : undefined} className={cn(BARE, tried && !emailOk && "text-destructive")} />
+          </FieldRow>
+          <FieldRow icon={<Phone />}>
+            <Input id="t-phone" type="tel" inputMode="tel" autoComplete="off" aria-label="Teléfono" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Teléfono" className={BARE} />
+          </FieldRow>
+          <FieldRow icon={<MapPin />}>
+            <Input id="t-office" aria-label="Oficina" value={office} onChange={(e) => setOffice(e.target.value)} placeholder="Oficina (ej.: Bloque B, 305)" className={BARE} />
+          </FieldRow>
+        </FieldGroup>
+        {tried && !emailOk && <p id="t-email-error" className="text-sm text-destructive">Revisa el correo: le falta algo como «@» o «.co».</p>}
+      </div>
 
       <section className="space-y-2">
         <H>Asesorías</H>
