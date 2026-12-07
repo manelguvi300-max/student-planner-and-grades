@@ -490,8 +490,8 @@ export function calcAbsenceLimit(directHours: number, blockHours: number, percen
   return unit === "hours" ? Math.round(hours * 100) / 100 : Math.floor(hours / blockHours + 1e-9)
 }
 
-/** 9.6 → "9.6", 2 → "2" */
-export const fmtHours = (n: number) => String(Math.round(n * 100) / 100)
+/** 9.6 → "9,6", 2 → "2" (coma decimal, como se escribe en Colombia) */
+export const fmtHours = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits: 2 })
 
 /** ¿Tiene la materia su propia regla? (los datos con `mode` y sin `custom` vienen de cuando cada materia se configuraba sola). */
 export const hasOwnRule = (cfg?: SubjectConfig) => cfg?.custom ?? cfg?.mode !== undefined

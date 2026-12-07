@@ -11,7 +11,8 @@ export function Ring({ value, size = 64, stroke = 6, className, children }: { va
   const c = 2 * Math.PI * r
   const v = mounted ? Math.max(0, Math.min(1, value)) : 0
   return (
-    <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+    // span (no div) para poder ir dentro de botones
+    <span className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-foreground/10" />
         <circle
@@ -27,7 +28,7 @@ export function Ring({ value, size = 64, stroke = 6, className, children }: { va
           className={cn("text-foreground transition-[stroke-dashoffset] duration-1000 ease-out", className)}
         />
       </svg>
-      <div className="absolute inset-0 grid place-items-center">{children}</div>
-    </div>
+      <span className="absolute inset-0 grid place-items-center">{children}</span>
+    </span>
   )
 }
