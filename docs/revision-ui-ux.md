@@ -490,3 +490,44 @@ En `docs/capturas/antes/`, con nombres `<cuenta>-<pestaña>-<ancho>-<tema>.png`:
 - **PC (1280 px):** `llena-hoy` (claro y oscuro), `llena-horario` (claro y oscuro), `llena-notas`, `llena-examenes`, `llena-faltas`, `llena-enfoque`, `llena-ajustes`, `publico-acceso`.
 
 Las capturas de página completa muestran la barra inferior fija a media altura y el indicador "N" de Next.js abajo a la izquierda. Las dos cosas vienen de la herramienta de captura y del modo de desarrollo; no son errores de la app.
+
+---
+
+## 11. Lo que cambió (fase 3)
+
+Rama `mejora-ui-ux`, un commit por sección. Capturas nuevas en `docs/capturas/despues/` con los mismos nombres que las de `antes/` (`<cuenta>-<pestaña>-<ancho>-<tema>.png`), a 375 px y 1280 px, en claro y oscuro, cuenta llena y vacía. En las 20 capturas: sin errores de consola y sin desborde horizontal.
+
+### Decisiones que tomaste durante el trabajo
+
+- **Gris y negro, no azul.** El acento índigo queda solo para lo activo y el foco; el resto es neutro, como la versión original. El tema claro también es gris neutro.
+- **Sin degradados en tarjetas** (se sentían "hechos por IA"). La vida viene del movimiento: entradas en cascada, anillos y barras que se llenan, el "hecho" que aparece con un pequeño salto.
+- **Bloques de materia en oscuro:** translúcidos con el borde del color de la materia ("así sí estaban bien"). En claro, pastel como el original.
+- **Inicio:** vuelve el formato del original (lo de ahora arriba, tu día y tu agenda lado a lado), con más vida.
+- **Formularios:** nada de una etiqueta encima de cada campo con "(opcional)" por todas partes. Los datos van **agrupados en filas de una sola tarjeta** (como Contactos o Calendario del teléfono), con icono y, cuando hace falta, el nombre corto a la izquierda. La materia nueva se escribe **sobre su propia tarjeta de color**.
+
+### Por sección
+
+| Sección | Qué cambió |
+|---|---|
+| Sistema | Letra de 16 px, nada importante por debajo de 13 px, foco visible, objetivos táctiles de 44 px, "Deshacer" en lo que se borra, guardado sin conexión que se reenvía al volver la red (D2), navegación con historial del navegador. |
+| Navegación | Barra inferior con Enfoque al centro (como el original, sin degradado); Faltas vive dentro de Notas en el teléfono (D8). |
+| Acceso | Etiquetas visibles, un solo botón principal, errores en español, vitrina con el horario de ejemplo en pastel. |
+| Hoy | Formato original con más vida; "Tu agenda" alineada con "Tu día"; promedio de lo calificado como cifra principal (D6). |
+| Horario | Sábado y domingo solo si hay clases (D4); cruces a la vista; Armar horario con "Deshacer". En el teléfono, **Día** o **Semana**: la semana entera en pequeño, con todas las horas. |
+| Clase (formulario) | La materia se busca escribiendo en un campo normal (o se crea ahí mismo); horas en el formato de la app (24 h o 12 h) en vez del reloj del navegador; salón y grupo con etiqueta. |
+| Agenda | Lo de esta semana primero, atrasados claros, exportar al calendario desde el teléfono. Formulario: tipo arriba y luego una tarjeta con título, materia, fecha (en palabras: "Viernes · 11 dic") y hora; lo demás plegado. El ejemplo del título cambia según el tipo. |
+| Notas | Primero las evaluaciones; la meta queda en una línea que abre el simulador cuando lo quieres usar. |
+| Faltas | Tarjeta general con menos texto; "¿Faltaste hoy?" en un toque y con "Deshacer"; las reglas de cada materia salen de la tarjeta y viven en su ventana. |
+| Enfoque | Cabe en el teléfono; la ventana de sesión atrapa el foco y se cierra con Esc; la gráfica se puede leer con lector de pantalla. |
+| Materias | Tarjetas con el color arriba, el nombre completo, los días de clase de un vistazo (L M X J V S), horas por semana y profesor. Formulario: el nombre se escribe sobre la tarjeta de color, 12 colores con nombre, créditos con − / +. |
+| Profesores | Formulario como antes (nombre, rol, los 3 datos de contacto agrupados) con asesorías en el formato de hora de la app; eliminar un profesor se puede deshacer (H22). |
+| Ajustes | Qué eventos se marcan solos al pasar su hora: **Todos / Exámenes / Ninguno** (D7; por defecto Exámenes: tareas y entregas las marcas tú). Textos sin jerga, botones de 44 px en el teléfono. Subtítulo honesto: "Preferencias de la app y tu sesión" (D9). |
+| Guías | `docs/guia-recuperar-contrasena.md` (D3) y `docs/guia-opciones-de-cuenta.md` (D9). |
+
+### Lo que quedó pendiente
+
+- **Enfoque:** descartar una sesión al detenerla toca la lógica de datos (pide tu visto bueno); explicar qué es Enfoque la primera vez; pedir permiso de notificaciones en el momento en que se usan.
+- **Avisar antes de cerrar una ventana con cambios sin guardar** (hoy se descartan sin preguntar).
+- **D5:** al aplicar Armar horario, conservar profesor y salón de las materias que siguen.
+- **`npm run lint`** no corre: eslint no está instalado en el proyecto (agregarlo es una dependencia nueva).
+- **Captura de la página de presentación y del acceso:** mientras esté activa la entrada local sin iniciar sesión, `/` y `/sign-in` llevan directo a la app.
