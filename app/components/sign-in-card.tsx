@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { GraduationCap, Loader2 } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
@@ -61,7 +62,7 @@ function useNow() {
 }
 
 /** Horario semanal de ejemplo, dentro de una tarjeta (vitrina de PC). */
-function Week() {
+export function Week() {
   const now = useNow()
   return (
     <div className="overflow-hidden rounded-2xl border bg-card shadow-(--card-shadow)">
@@ -134,7 +135,7 @@ function Today() {
   )
 }
 
-function Brand() {
+export function Brand() {
   return (
     <div className="flex items-center gap-3">
       <span className="grad grid size-10 shrink-0 place-items-center rounded-2xl shadow-lg shadow-black/20"><GraduationCap className="size-5" /></span>
@@ -160,8 +161,8 @@ function GoogleIcon() {
 const field =
   "h-12 w-full rounded-xl border bg-card px-3.5 text-base outline-none transition placeholder:text-muted-foreground/70 focus:border-brand/60 focus:ring-4 focus:ring-brand/15"
 
-export function SignInCard() {
-  const [mode, setMode] = useState<"in" | "up">("in")
+export function SignInCard({ initialMode = "in" }: { initialMode?: "in" | "up" }) {
+  const [mode, setMode] = useState<"in" | "up">(initialMode)
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -215,7 +216,7 @@ export function SignInCard() {
       {/* Acceso */}
       <section className="flex items-center justify-center px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))] sm:px-8">
         <div className="w-full max-w-sm animate-rise">
-          <div className="mb-8 lg:hidden"><Brand /></div>
+          <Link href="/" className="mb-8 block w-fit lg:hidden"><Brand /></Link>
           <Today />
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{mode === "in" ? "Hola de nuevo" : "Arma tu semestre"}</h1>
           <p className="mt-2 text-sm text-muted-foreground">

@@ -4,16 +4,26 @@ import { Sora, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import { SettingsProvider } from '@/lib/settings'
 import { SwRegister } from '@/components/sw-register'
+import { SITE_URL } from '@/lib/utils'
 
 const THEME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("planner.settings")||"{}"),t=s.theme||"system",d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.dataset.motion=s.motion||"full"}catch(e){}`
 
 const sora = Sora({ variable: '--font-sora', subsets: ['latin'] })
 const mono = JetBrains_Mono({ variable: '--font-jb', subsets: ['latin'] })
 
+const TITLE = 'Mi semestre — Planificador de horario, notas y faltas'
+const DESCRIPTION =
+  'Planificador universitario gratis: arma tu horario sin cruces, calcula la nota que necesitas para pasar y lleva tus exámenes y faltas al día.'
+
 export const metadata: Metadata = {
-  title: 'Mi semestre — Horario, notas y exámenes',
-  description: 'Organiza tu horario de clases, lleva el seguimiento de tus notas y registra las fechas de tus exámenes.',
-  generator: 'v0.app',
+  metadataBase: new URL(SITE_URL),
+  title: { default: TITLE, template: '%s — Mi semestre' },
+  description: DESCRIPTION,
+  applicationName: 'Mi semestre',
+  category: 'education',
+  robots: { index: true, follow: true, googleBot: { 'max-image-preview': 'large', 'max-snippet': -1 } },
+  // Código de la etiqueta HTML de Google Search Console (variable de entorno en Vercel)
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
   icons: {
     icon: [
       {
@@ -33,20 +43,19 @@ export const metadata: Metadata = {
     ],
   },
   appleWebApp: { capable: true, title: 'Mi semestre', statusBarStyle: 'black-translucent' },
-  metadataBase: new URL('https://gestion-universitaria-fikx.vercel.app'),
   openGraph: {
     type: 'website',
     locale: 'es_CO',
     siteName: 'Mi semestre',
-    title: 'Mi semestre — Horario, notas y exámenes',
-    description: 'Arma tu horario sin cruces, calcula la nota que necesitas y lleva tus faltas y exámenes en un solo lugar.',
+    title: TITLE,
+    description: DESCRIPTION,
     url: '/',
     images: [{ url: '/og-image.png', width: 1200, height: 627, alt: 'Mi semestre, planner universitario' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Mi semestre — Horario, notas y exámenes',
-    description: 'Arma tu horario sin cruces, calcula la nota que necesitas y lleva tus faltas y exámenes en un solo lugar.',
+    title: TITLE,
+    description: DESCRIPTION,
     images: ['/og-image.png'],
   },
 }

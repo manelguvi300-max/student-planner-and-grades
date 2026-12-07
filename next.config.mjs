@@ -6,6 +6,17 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // Vercel marca el alias *.vercel.app con "X-Robots-Tag: noindex"; solo el dominio público (SITE_URL en lib/utils.ts)
+  // pide ser indexado. Las URLs de cada despliegue y las previews conservan el noindex de Vercel.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'gestion-universitaria-fikx.vercel.app' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'index, follow' }],
+      },
+    ]
+  },
 }
 
 export default nextConfig

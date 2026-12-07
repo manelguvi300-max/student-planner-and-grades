@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'Semestre',
     description: 'Horario, notas, agenda y faltas en un solo lugar',
     lang: 'es',
-    start_url: '/',
+    start_url: '/?pwa=1', // sin sesión, la app instalada va directo al acceso (no a la página de presentación)
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
