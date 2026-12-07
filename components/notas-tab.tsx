@@ -252,6 +252,16 @@ function SubjectGrades({
   const tone = TONE[verdict.tone]
   const avg = gradedAverage(grades)
 
+  // La meta, en una línea; el simulador completo solo se abre si lo pides
+  const [goalOpen, setGoalOpen] = useState(false)
+  const plan = grades.length > 0 ? goalPlan(grades, goal) : null
+  const goalLine = !plan ? ""
+    : plan.state === "open" ? `Meta ${fmtGoal(goal)}: necesitas ${fmt(up(plan.needed))} en el ${pctN(plan.remaining)} % que falta`
+    : plan.state === "secured" ? `Meta ${fmtGoal(goal)}: ya la tienes asegurada`
+    : plan.state === "out" ? `Meta ${fmtGoal(goal)}: ya no alcanza (lo máximo es ${fmt(plan.maxPossible)})`
+    : plan.state === "done" ? `Terminaste en ${fmt(plan.points)}: cumpliste tu meta`
+    : `Terminaste en ${fmt(plan.points)}, por debajo de tu meta`
+
   return (
     <div className="surface overflow-hidden rounded-xl border bg-card">
       <h3>
@@ -292,12 +302,9 @@ function SubjectGrades({
               </p>
             )}
 
-            {/* Lo importante primero: cuánto necesitas y qué pasaría si… */}
-            {grades.length > 0 && <GoalPanel grades={grades} goal={goal} onGoal={onGoal} />}
-
-            {/* Evaluaciones: tocar una fila la edita; agregar abre la misma hoja */}
-            <section className={cn(grades.length > 0 && "border-t pt-3")}>
-              <h4 className="mb-1 font-semibold">Evaluaciones</h4>
+            {/* Evaluaciones primero (es lo del día a día): tocar una fila la edita; agregar abre la misma hoja */}
+            <section>
+              <h4 className="mb-1 text-sm font-semibold">Evaluaciones</h4>
               {grades.length > 0 && (
                 <ul className="divide-y divide-border/60">
                   {grades.map((g) => (
@@ -343,6 +350,24 @@ function SubjectGrades({
                 </button>
               )}
             </section>
+
+            {/* Meta: una línea; «Probar» abre el simulador */}
+            {plan && (
+              <section className="rounded-lg border">
+                <button type="button" onClick={() => setGoalOpen((o) => !o)} aria-expanded={goalOpen} aria-controls={`${bodyId}-goal`}
+                  className="lift flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-left">
+                  <Target aria-hidden className="size-4 shrink-0 text-brand" />
+                  <span className="min-w-0 flex-1 text-sm">{goalOpen ? <b className="font-semibold">Meta y simulador</b> : goalLine}</span>
+                  <span className="shrink-0 text-sm font-medium text-muted-foreground">{goalOpen ? "Cerrar" : "Probar"}</span>
+                  <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-300", goalOpen && "rotate-180")} />
+                </button>
+                {goalOpen && (
+                  <div id={`${bodyId}-goal`} className="animate-fade-in border-t p-3">
+                    <GoalPanel grades={grades} goal={goal} onGoal={onGoal} />
+                  </div>
+                )}
+              </section>
+            )}
 
             <button type="button" onClick={onToggleHidden} className="-ml-1 flex h-11 items-center gap-2 px-1 text-sm text-muted-foreground transition hover:text-foreground">
               <EyeOff aria-hidden className="size-4" />Ocultar de esta vista
@@ -554,7 +579,7 @@ function GoalPanel({ grades, goal, onGoal }: { grades: Grade[]; goal: number; on
   return (
     <section aria-label="Meta de nota" className="space-y-2.5">
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor={inputId} className="flex items-center gap-2 font-semibold"><Target aria-hidden className="size-4 text-brand" />Mi meta</label>
+        <label htmlFor={inputId} className="font-medium">Nota que quieres sacar</label>
         <input id={inputId} type="text" inputMode="decimal" enterKeyHint="done" maxLength={4} placeholder="3,0" aria-describedby={`${inputId}-h`}
           value={draft ?? fmtGoal(goal)}
           onFocus={(e) => e.currentTarget.select()}
