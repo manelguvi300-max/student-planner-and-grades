@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { Check, ChevronDown, Coffee, Flame, Minus, Pause, Play, Plus, Square, Timer } from "lucide-react"
+import { Bell, Check, ChevronDown, Coffee, Flame, Minus, Pause, Play, Plus, Square, Timer } from "lucide-react"
 import { Ring } from "@/components/ui/ring"
 import { Button } from "@/components/ui/button"
 import { SubjectPicker } from "@/components/subject-picker"
-import { useSheetBack } from "@/lib/use-sheet-back"
+import { dirtyGuards, useSheetBack } from "@/lib/use-sheet-back"
 import { cn } from "@/lib/utils"
 import { studyFromConfigs, STUDY_KEY, type StudyEntry, type Subject, type SubjectConfig } from "@/lib/horario-data"
 
@@ -65,7 +65,12 @@ function alertDone(title: string, body: string) {
       })
     }
   } catch {}
-  try { if ("Notification" in window && Notification.permission === "granted") new Notification(title, { body, icon: "/icon-192.png" }) } catch {}
+  // En Android solo el service worker puede mostrar notificaciones; en PC sirve también la forma directa
+  if (!("Notification" in window) || Notification.permission !== "granted") return
+  const opts = { body, icon: "/icon-192.png" }
+  const direct = () => { try { new Notification(title, opts) } catch {} }
+  if (!navigator.serviceWorker) return direct()
+  navigator.serviceWorker.getRegistration().then((reg) => { if (reg) void reg.showNotification(title, opts); else direct() }).catch(direct)
 }
 
 /* ───────────── Estado del temporizador (vive en PlannerView: se ve desde cualquier pestaña) ───────────── */
@@ -135,17 +140,18 @@ export function useFocus(onLog: (subjectId: string, minutes: number) => void) {
     save(r)
     setNow(r.startedAt); setDone(null); setOpen(true)
     if (kind === "focus") { const p = { subjectId, minutes: r.minutes }; write(PREFS_KEY, p); setPrefs(p) }
-    try { if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission() } catch {}
   }, [])
 
   const pause = () => { if (run && !run.pausedAt) { const t = Date.now(); setNow(t); save({ ...run, pausedAt: t }) } }
   const resume = () => { if (run?.pausedAt) save({ ...run, pausedMs: run.pausedMs + (Date.now() - run.pausedAt), pausedAt: null }) }
   const extend = (m: number) => { if (run) save({ ...run, minutes: Math.min(MAX_MIN, run.minutes + m) }) }
   const stop = () => { if (run) finish(run, false) }
+  /** Termina sin registrar nada (p. ej. si la sesión no fue de estudio de verdad). */
+  const discard = () => { write(RUN_KEY, null); setRun(null); setDone(null); setOpen(false) }
 
   const remaining = run ? endAt(run) - (run.pausedAt ?? now) : 0
   const total = run ? run.minutes * 60000 : 0
-  return { run, done, remaining, total, progress: total ? 1 - remaining / total : 0, open, setOpen, prefs, start, pause, resume, extend, stop, clearDone: () => setDone(null) }
+  return { run, done, remaining, total, progress: total ? 1 - remaining / total : 0, open, setOpen, prefs, start, pause, resume, extend, stop, discard, clearDone: () => setDone(null) }
 }
 
 /* ───────────── Estadísticas ───────────── */
@@ -211,6 +217,10 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
           {stats && stats.streak > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><Flame aria-hidden className="size-4 text-orange-500" />{stats.streak} {stats.streak === 1 ? "día" : "días"} seguidos</span>}
         </p>
       </header>
+
+      {study.length === 0 && !run && (
+        <p className="max-w-prose text-muted-foreground">Enfoque es un temporizador para estudiar sin distracciones. Elige cuántos minutos y de qué materia, y empieza: lo que estudies se suma a tu meta del día. Si sales de la app, el tiempo sigue.</p>
+      )}
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
         {/* Sesión: nueva o en curso */}
@@ -365,8 +375,21 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
   useEffect(() => setMounted(true), [])
   const { run, done, open } = focus
   const visible = open && (run !== null || done !== null)
-  const close = () => { focus.setOpen(false); if (!run) focus.clearDone() }
+  const close = () => { if (ending) { setEnding(false); return } focus.setOpen(false); if (!run) focus.clearDone() }
   useSheetBack(visible, close)
+  // Al tocar «Terminar»: guardar lo estudiado o descartar la sesión. Atrás vuelve a la sesión.
+  const [ending, setEnding] = useState(false)
+  useEffect(() => { setEnding(false) }, [run?.startedAt])
+  useEffect(() => {
+    if (!ending) return
+    const ask = () => { setEnding(false); return true }
+    dirtyGuards.add(ask)
+    return () => { dirtyGuards.delete(ask) }
+  }, [ending])
+  // Permiso de avisos: se pide solo si la persona lo toca
+  const [perm, setPerm] = useState<NotificationPermission | "none">("none")
+  useEffect(() => { if ("Notification" in window) setPerm(Notification.permission) }, [visible])
+  const askPerm = () => { Notification.requestPermission().then(setPerm).catch(() => {}) }
   // Como un diálogo: Esc cierra, el foco entra y no se escapa con Tab, y al cerrar vuelve a donde estaba
   const box = useRef<HTMLDivElement>(null)
   const closeRef = useRef(close)
@@ -396,6 +419,8 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
   const endsAt = run && !run.pausedAt ? new Date(Date.now() + focus.remaining).toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" }) : null
   const today = focusStats(studyFromConfigs(subjectConfigs), new Date()).today
   const goal = dailyGoalOf(subjectConfigs)
+  const studied = run && run.kind === "focus" ? focusedMin(run, Date.now()) : 0
+  const onStop = () => { if (studied > 0) setEnding(true); else focus.stop() }
 
   return createPortal(
     <div ref={box} role="dialog" aria-modal="true" aria-label={isBreak ? "Descanso" : "Sesión de enfoque"}
@@ -423,17 +448,35 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
                 </span>
               </Ring>
             </span>
-            <div className="flex items-center gap-5">
-              <button type="button" onClick={() => focus.extend(5)} aria-label="Sumar 5 minutos" className="num grid size-14 place-items-center rounded-full border bg-background/60 text-sm font-semibold transition active:scale-90">+5</button>
-              <button type="button" onClick={run.pausedAt ? focus.resume : focus.pause} aria-label={run.pausedAt ? "Reanudar" : "Pausar"}
-                className="grid size-20 place-items-center rounded-full bg-foreground text-background shadow-xl shadow-black/30 transition active:scale-90">
-                {run.pausedAt ? <Play className="size-8 translate-x-0.5 fill-current" /> : <Pause className="size-8 fill-current" />}
-              </button>
-              <button type="button" onClick={focus.stop} aria-label={isBreak ? "Terminar descanso" : "Terminar y guardar lo estudiado"} className="grid size-14 place-items-center rounded-full border bg-background/60 transition active:scale-90">
-                <Square className="size-5 fill-current" />
-              </button>
-            </div>
-            <p className="-mt-3 max-w-64 text-xs text-muted-foreground">{isBreak ? "Puedes cerrar esta pantalla; te avisamos al terminar." : "Si terminas antes, se guarda lo que llevas. Puedes minimizar: el tiempo sigue."}</p>
+            {ending ? (
+              <div role="group" aria-label="Terminar la sesión" className="w-full max-w-xs space-y-2">
+                <p className="pb-1 text-lg font-semibold">¿Terminar ahora?</p>
+                <button type="button" autoFocus onClick={focus.stop} className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-foreground text-base font-semibold text-background transition active:scale-[0.98]">
+                  <Check className="size-5" strokeWidth={3} />Guardar {fmtMin(studied)}
+                </button>
+                <button type="button" onClick={focus.discard} className="h-12 w-full rounded-2xl border text-sm font-semibold text-destructive transition hover:bg-destructive/10 active:scale-[0.98]">Descartar esta sesión</button>
+                <button type="button" onClick={() => setEnding(false)} className="h-11 w-full text-sm text-muted-foreground transition hover:text-foreground">Seguir estudiando</button>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-5">
+                  <button type="button" onClick={() => focus.extend(5)} aria-label="Sumar 5 minutos" className="num grid size-14 place-items-center rounded-full border bg-background/60 text-sm font-semibold transition active:scale-90">+5</button>
+                  <button type="button" onClick={run.pausedAt ? focus.resume : focus.pause} aria-label={run.pausedAt ? "Reanudar" : "Pausar"}
+                    className="grid size-20 place-items-center rounded-full bg-foreground text-background shadow-xl shadow-black/30 transition active:scale-90">
+                    {run.pausedAt ? <Play className="size-8 translate-x-0.5 fill-current" /> : <Pause className="size-8 fill-current" />}
+                  </button>
+                  <button type="button" onClick={onStop} aria-label={isBreak ? "Terminar descanso" : "Terminar la sesión"} className="grid size-14 place-items-center rounded-full border bg-background/60 transition active:scale-90">
+                    <Square className="size-5 fill-current" />
+                  </button>
+                </div>
+                <p className="-mt-3 max-w-64 text-xs text-muted-foreground">{isBreak ? "Puedes cerrar esta pantalla: el descanso sigue." : "Puedes minimizar: el tiempo sigue. Si terminas antes, eliges si guardar lo que llevas."}</p>
+                {perm === "default" && (
+                  <button type="button" onClick={askPerm} className="-mt-4 flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-muted-foreground transition hover:bg-foreground/10 hover:text-foreground">
+                    <Bell className="size-4" />Avisarme cuando termine
+                  </button>
+                )}
+              </>
+            )}
           </>
         ) : done && done.kind === "focus" ? (
           <>
