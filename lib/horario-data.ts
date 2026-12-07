@@ -405,16 +405,35 @@ export function accumulatedPoints(grades: Grade[]) {
   return grades.reduce((acc, g) => acc + (g.score * g.weight) / 100, 0)
 }
 
-/** Promedio del acumulado de las materias con notas; si hay créditos, cada materia pesa según sus créditos (sin créditos cuenta como 1). */
+/** Promedio de lo calificado de una materia: la nota media de lo ya evaluado (4,0 si lleva 4,0 en todo lo calificado). */
+export function gradedAverage(grades: Grade[]): number | null {
+  const w = coveredWeight(grades)
+  return w > 0 ? (accumulatedPoints(grades) * 100) / w : null
+}
+
+/** Resumen de notas del semestre; si hay créditos, cada materia pesa según sus créditos (sin créditos cuenta como 1).
+ *  - `graded`: promedio de lo calificado (la cifra principal: "vas con 3,9").
+ *  - `avg`: acumulado (puntos ya ganados sobre 5; sube a medida que se califica). */
 export function averageOf(subjects: Subject[], grades: Record<string, Grade[]>) {
   const graded = subjects.filter((s) => coveredWeight(grades[s.id] ?? []) > 0)
-  if (graded.length === 0) return { avg: null as number | null, weighted: false }
+  if (graded.length === 0) return { avg: null as number | null, graded: null as number | null, weighted: false }
   const w = (s: Subject) => (s.credits && s.credits > 0 ? s.credits : 1)
   const total = graded.reduce((n, s) => n + w(s), 0)
   return {
     avg: graded.reduce((n, s) => n + accumulatedPoints(grades[s.id]) * w(s), 0) / total,
+    graded: graded.reduce((n, s) => n + (gradedAverage(grades[s.id]) ?? 0) * w(s), 0) / total,
     weighted: graded.some((s) => s.credits && s.credits > 0),
   }
+}
+
+/** Clases que se cruzan: para cada clase, las otras del mismo día que se solapan con ella. */
+export function clashesOf(classes: ClassSession[]): Map<string, ClassSession[]> {
+  const out = new Map<string, ClassSession[]>()
+  for (const a of classes) {
+    const others = classes.filter((b) => b.id !== a.id && b.day === a.day && a.startTime < b.endTime && b.startTime < a.endTime)
+    if (others.length) out.set(a.id, others)
+  }
+  return out
 }
 
 export function coveredWeight(grades: Grade[]) {

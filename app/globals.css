@@ -237,6 +237,8 @@
      Uso: style={subjectVars(materia)} + clase "subject-fill" (ver lib/horario-data.ts) */
   .subject-fill { background: var(--sbg); border-color: var(--sb); color: var(--subject-ink); }
   [data-theme="dark"] .subject-fill { background: color-mix(in oklab, var(--sbg) 24%, var(--card)); }
+  /* Elemento al que se llegó desde un aviso o un enlace (?ver=): se resalta un momento */
+  [data-reveal] { background-color: color-mix(in oklab, var(--brand) 12%, var(--card)) !important; transition: background-color 0.6s ease; }
   /* Elemento flotante: la única sombra del sistema */
   .float { box-shadow: var(--float-shadow); }
 }

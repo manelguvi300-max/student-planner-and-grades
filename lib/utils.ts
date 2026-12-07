@@ -20,3 +20,23 @@ export const fmtDate = (d: Date) =>
 export const reducedMotion = () =>
   typeof window !== 'undefined' &&
   (document.documentElement.dataset.motion === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+/**
+ * Lleva al elemento pedido en la dirección (?ver=<id>): lo desplaza al centro, le pone el foco y lo resalta un momento.
+ * Cada vista marca sus elementos con id="ver-<id>" (y tabIndex={-1} si no son enfocables).
+ */
+export function revealFromUrl() {
+  const url = new URL(window.location.href)
+  const id = url.searchParams.get('ver')
+  if (!id) return
+  url.searchParams.delete('ver')
+  window.history.replaceState(null, '', url)
+  window.setTimeout(() => {
+    const el = document.getElementById(`ver-${id}`)
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    el.focus({ preventScroll: true })
+    el.setAttribute('data-reveal', '')
+    window.setTimeout(() => el.removeAttribute('data-reveal'), 2400)
+  }, 120)
+}

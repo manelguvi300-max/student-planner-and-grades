@@ -73,12 +73,15 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
   const { settings, loaded } = useSettings()
   const [tab, setTab] = useState<string>("hoy")
   // Cada vista vive en la dirección (?tab=…): Atrás y Adelante del navegador o del teléfono funcionan, y se puede recargar o compartir
-  const go = useCallback((next: string, replace = false) => {
+  // `ver`: id de un elemento de esa vista al que hay que llevar (ver revealFromUrl en lib/utils)
+  const go = useCallback((next: string, replace = false, ver?: string) => {
     setTab(next)
     const url = new URL(window.location.href)
-    if (url.searchParams.get("tab") === next) return
+    if (url.searchParams.get("tab") === next && !ver) return
     url.searchParams.set("tab", next)
     url.searchParams.delete("vista") // la sub-vista pertenece a la pestaña anterior
+    if (ver) url.searchParams.set("ver", ver)
+    else url.searchParams.delete("ver")
     window.history[replace ? "replaceState" : "pushState"](null, "", url)
   }, [])
   const {
@@ -344,7 +347,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
               absences={absences}
               subjectConfigs={subjectConfigs}
               hiddenNotas={hiddenSubjectsByTab.notas}
-              onNavigate={go}
+              onNavigate={(t, ver) => go(t, false, ver)}
               onFocus={() => go("enfoque")}
               onPlan={startPlanning}
             />
