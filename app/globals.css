@@ -5,8 +5,8 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Mi semestre · "La agenda de papel" (ver DESIGN.md)
- * Papel apenas cálido, tinta índigo sólida, renglones finos, rojo de bolígrafo solo para "ahora" y lo vencido.
+ * Mi semestre · gris y negro neutros (como la versión original), acento índigo para lo activo y Enfoque,
+ * rojo solo para "ahora", lo vencido y lo perdido.
  * Escala de letra: 13 / 16 / 20 / 24 / 32 (+48 para la cifra protagonista). Cuerpo de 16 px.
  */
 @theme inline {
@@ -30,13 +30,13 @@
   --text-3xl: 2rem;
   --text-3xl--line-height: 2.5rem;
 
-  /* Movimiento: corto, sin rebote; solo opacidad y unos pocos píxeles */
+  /* Movimiento: acompaña sin distraer. Entradas cortas que suben unos píxeles, un leve rebote solo al confirmar algo */
   --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-rise: rise 0.2s var(--ease-out-soft) both;
-  --animate-fade-in: fade 0.18s ease-out both;
-  --animate-slide-up: rise 0.2s var(--ease-out-soft) both;
-  --animate-scale-in: settle 0.18s var(--ease-out-soft) both;
-  --animate-pop: settle 0.18s var(--ease-out-soft) both;
+  --animate-rise: rise 0.34s var(--ease-out-soft) both;
+  --animate-fade-in: fade 0.2s ease-out both;
+  --animate-slide-up: rise 0.34s var(--ease-out-soft) both;
+  --animate-scale-in: settle 0.24s var(--ease-out-soft) both;
+  --animate-pop: pop 0.38s cubic-bezier(0.3, 1.5, 0.5, 1) both;
   --animate-sheet: sheet 0.3s cubic-bezier(0.32, 0.72, 0, 1) both;
   --animate-glow: glow 2.4s ease-in-out infinite;
 
@@ -77,60 +77,61 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  /* Radios: 12 px para superficies (tarjetas, hojas, diálogos), 8 px para controles, píldora solo para chips */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
-  --radius-2xl: 0.75rem;
-  --radius-3xl: 1rem;
-  --radius-4xl: 1rem;
+  /* Radios suaves (como la versión original): ~17 px para superficies, 12 px para controles, píldora para chips */
+  --radius-sm: 0.45rem;
+  --radius-md: 0.6rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.05rem;
+  --radius-2xl: 1.35rem;
+  --radius-3xl: 1.65rem;
+  --radius-4xl: 1.95rem;
 }
 
 :root {
   color-scheme: light;
-  /* papel y tinta */
-  --background: oklch(0.975 0.006 85);
-  --foreground: oklch(0.22 0.02 270);
-  --card: oklch(0.995 0.003 85);
-  --card-foreground: oklch(0.22 0.02 270);
-  --popover: oklch(0.995 0.003 85);
-  --popover-foreground: oklch(0.22 0.02 270);
-  /* acción principal = tinta índigo de Mi semestre (Mi Espacio = rosa, Mis finanzas = latón) */
+  /* gris claro neutro, tinta casi negra; el índigo es solo acento (Enfoque, foco, lo activo) */
+  --background: oklch(0.962 0 0);
+  --foreground: oklch(0.17 0 0);
+  --card: oklch(0.992 0 0);
+  --card-foreground: oklch(0.17 0 0);
+  --popover: oklch(0.992 0 0);
+  --popover-foreground: oklch(0.17 0 0);
+  /* acento de Mi semestre (Mi Espacio = rosa, Mis finanzas = latón) */
   --brand: oklch(0.5 0.17 275);
-  --brand-foreground: oklch(0.99 0.004 85);
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-foreground);
-  --secondary: oklch(0.945 0.008 85);
-  --secondary-foreground: oklch(0.22 0.02 270);
-  --muted: oklch(0.945 0.008 85);
-  --muted-foreground: oklch(0.47 0.015 270);
-  --accent: oklch(0.935 0.012 275);
-  --accent-foreground: oklch(0.22 0.02 270);
-  /* rojo de bolígrafo: borrar, errores, la hora actual y lo vencido */
+  --brand-foreground: oklch(0.99 0 0);
+  /* acción principal: tinta negra, como en la versión original */
+  --primary: oklch(0.19 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.94 0 0);
+  --secondary-foreground: oklch(0.19 0 0);
+  --muted: oklch(0.94 0 0);
+  --muted-foreground: oklch(0.46 0 0);
+  --accent: oklch(0.93 0 0);
+  --accent-foreground: oklch(0.19 0 0);
+  /* rojo: borrar, errores, la hora actual y lo vencido */
   --destructive: oklch(0.53 0.2 27);
   --now: oklch(0.53 0.2 27);
   --success: oklch(0.5 0.13 150);
   --warning: oklch(0.53 0.12 65);
-  /* renglón (decorativo) y borde de campo (≥3:1) */
-  --border: oklch(0.895 0.01 85);
-  --input: oklch(0.62 0.012 270);
+  /* borde de superficie (decorativo) y borde de campo (≥3:1) */
+  --border: oklch(0.895 0 0);
+  --input: oklch(0.6 0 0);
   --ring: oklch(0.5 0.17 275);
   --chart-1: oklch(0.5 0.17 275);
   --chart-2: oklch(0.62 0.12 275);
   --chart-3: oklch(0.74 0.08 275);
   --chart-4: oklch(0.84 0.05 275);
   --chart-5: oklch(0.92 0.025 275);
-  --radius: 0.5rem;
-  --sidebar: oklch(0.965 0.007 85);
-  --sidebar-foreground: oklch(0.22 0.02 270);
-  --sidebar-primary: var(--brand);
-  --sidebar-primary-foreground: var(--brand-foreground);
-  --sidebar-accent: oklch(0.935 0.012 275);
-  --sidebar-accent-foreground: oklch(0.22 0.02 270);
-  --sidebar-border: oklch(0.895 0.01 85);
+  --radius: 0.75rem;
+  --sidebar: oklch(0.975 0 0);
+  --sidebar-foreground: oklch(0.17 0 0);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.925 0 0);
+  --sidebar-accent-foreground: oklch(0.17 0 0);
+  --sidebar-border: oklch(0.895 0 0);
   --sidebar-ring: oklch(0.5 0.17 275);
-  /* colores de categoría de la agenda (texto y puntos legibles sobre el papel) */
+  /* colores de categoría de la agenda (texto y puntos legibles sobre fondo claro) */
   --k-rose: #be123c;
   --k-orange: #c2410c;
   --k-amber: #b45309;
@@ -140,48 +141,50 @@
   --k-violet: #7c3aed;
   --k-slate: #475569;
   /* tinta fija para texto sobre los pasteles de materia */
-  --subject-ink: oklch(0.22 0.02 270);
+  --subject-ink: oklch(0.19 0 0);
   --shine: rgb(255 255 255 / 0.9);
-  /* la sombra es solo para lo que flota (hojas, menús, botón flotante) */
-  --float-shadow: 0 2px 6px rgb(30 30 60 / 0.08), 0 16px 40px -16px rgb(30 30 60 / 0.3);
-  --card-shadow: none;
+  /* profundidad: las tarjetas apenas se separan del fondo; lo que flota (hojas, menús, botón +) lleva más sombra */
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 10px 28px -18px rgb(0 0 0 / 0.22);
+  --float-shadow: 0 2px 6px rgb(0 0 0 / 0.08), 0 16px 40px -16px rgb(0 0 0 / 0.3);
 }
 
 /* El tema (sistema/claro/oscuro) lo resuelve lib/settings.tsx y lo deja en <html data-theme> */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  /* tinta de noche */
-  --background: oklch(0.165 0.018 270);
-  --foreground: oklch(0.95 0.008 85);
-  --card: oklch(0.2 0.02 270);
-  --card-foreground: oklch(0.95 0.008 85);
-  --popover: oklch(0.235 0.02 270);
-  --popover-foreground: oklch(0.95 0.008 85);
+  /* negro y gris neutros (sin tinte azul) */
+  --background: oklch(0.135 0 0);
+  --foreground: oklch(0.96 0 0);
+  --card: oklch(0.18 0 0);
+  --card-foreground: oklch(0.96 0 0);
+  --popover: oklch(0.21 0 0);
+  --popover-foreground: oklch(0.96 0 0);
   --brand: oklch(0.75 0.12 275);
-  --brand-foreground: oklch(0.165 0.018 270);
-  --secondary: oklch(0.25 0.02 270);
-  --secondary-foreground: oklch(0.95 0.008 85);
-  --muted: oklch(0.25 0.02 270);
-  --muted-foreground: oklch(0.73 0.015 270);
-  --accent: oklch(0.28 0.035 275);
-  --accent-foreground: oklch(0.95 0.008 85);
+  --brand-foreground: oklch(0.15 0 0);
+  --primary: oklch(0.96 0 0);
+  --primary-foreground: oklch(0.15 0 0);
+  --secondary: oklch(0.235 0 0);
+  --secondary-foreground: oklch(0.96 0 0);
+  --muted: oklch(0.235 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.26 0 0);
+  --accent-foreground: oklch(0.96 0 0);
   --destructive: oklch(0.72 0.16 25);
   --now: oklch(0.72 0.16 25);
   --success: oklch(0.78 0.13 150);
   --warning: oklch(0.82 0.12 75);
-  --border: oklch(0.3 0.02 270);
-  --input: oklch(0.56 0.02 270);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(0.52 0 0);
   --ring: oklch(0.75 0.12 275);
   --chart-1: oklch(0.75 0.12 275);
   --chart-2: oklch(0.62 0.1 275);
   --chart-3: oklch(0.5 0.08 275);
   --chart-4: oklch(0.4 0.05 275);
   --chart-5: oklch(0.32 0.03 275);
-  --sidebar: oklch(0.185 0.019 270);
-  --sidebar-foreground: oklch(0.95 0.008 85);
-  --sidebar-accent: oklch(0.28 0.035 275);
-  --sidebar-accent-foreground: oklch(0.95 0.008 85);
-  --sidebar-border: oklch(0.3 0.02 270);
+  --sidebar: oklch(0.155 0 0);
+  --sidebar-foreground: oklch(0.96 0 0);
+  --sidebar-accent: oklch(0.25 0 0);
+  --sidebar-accent-foreground: oklch(0.96 0 0);
+  --sidebar-border: oklch(1 0 0 / 9%);
   --sidebar-ring: oklch(0.75 0.12 275);
   --k-rose: #fb7185;
   --k-orange: #fb923c;
@@ -191,14 +194,16 @@
   --k-indigo: #818cf8;
   --k-violet: #a78bfa;
   --k-slate: #94a3b8;
-  --subject-ink: oklch(0.95 0.008 85);
+  --subject-ink: oklch(0.96 0 0);
   --shine: rgb(255 255 255 / 0.05);
-  --float-shadow: 0 2px 6px rgb(0 0 0 / 0.3), 0 20px 44px -18px rgb(0 0 0 / 0.75);
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 20px 40px -24px rgb(0 0 0 / 0.8);
+  --float-shadow: 0 2px 6px rgb(0 0 0 / 0.35), 0 20px 44px -18px rgb(0 0 0 / 0.8);
 }
 
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes fade { from { opacity: 0; } }
-@keyframes settle { from { opacity: 0; transform: scale(0.97); } }
+@keyframes settle { from { opacity: 0; transform: scale(0.96); } }
+@keyframes pop { 0% { opacity: 0; transform: scale(0.6); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes sheet { from { transform: translateY(100%); } }
 @keyframes glow { 50% { opacity: 0.45; } }
 @keyframes ripple { from { transform: scale(0.8); opacity: 0.6; } to { transform: scale(2); opacity: 0; } }
@@ -221,7 +226,12 @@
   input, textarea { caret-color: var(--brand); }
   /* Foco visible igual en toda la app: contorno sólido de 2 px en la tinta índigo (≥3:1 en ambos temas) */
   :focus-visible { outline: 2px solid var(--focus, var(--ring)) !important; outline-offset: 2px; }
-  /* Barras de desplazamiento del color del papel */
+  /* Al tocar algo se hunde un poco: confirma el toque sin esperar a la respuesta (en capa base: las utilidades mandan) */
+  @media (prefers-reduced-motion: no-preference) {
+    button, [role="button"], a { transition-property: scale, background-color, color, border-color, opacity; transition-duration: 0.15s; }
+    button:not(:disabled):active, [role="button"]:active, a:active { scale: 0.98; }
+  }
+  /* Barras de desplazamiento discretas */
   html { scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent; }
 }
 
@@ -239,7 +249,8 @@
   [data-theme="dark"] .subject-fill { background: color-mix(in oklab, var(--sbg) 24%, var(--card)); }
   /* Elemento al que se llegó desde un aviso o un enlace (?ver=): se resalta un momento */
   [data-reveal] { background-color: color-mix(in oklab, var(--brand) 12%, var(--card)) !important; transition: background-color 0.6s ease; }
-  /* Elemento flotante: la única sombra del sistema */
+  /* Profundidad: tarjeta (apenas separada del fondo) y elemento flotante (hojas, menús, botón +) */
+  .surface { box-shadow: var(--card-shadow); }
   .float { box-shadow: var(--float-shadow); }
 }
 
@@ -261,8 +272,16 @@
 :root { --appbar-h: calc(3.5rem + env(safe-area-inset-top)); }
 @media (min-width: 1024px) { :root { --appbar-h: 0px; } }
 
-/* Entrada de una vista: un solo fundido corto, sin escalonar (no se repite un desfile al volver a una pestaña) */
-.stagger > * { animation: fade 0.18s ease-out both; }
+/* Entrada de una vista: los bloques suben en cascada corta (40 ms entre uno y otro, máximo ~0,3 s en total) */
+.stagger > * { animation: rise 0.34s var(--ease-out-soft) both; }
+.stagger > :nth-child(2) { animation-delay: 40ms; }
+.stagger > :nth-child(3) { animation-delay: 80ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; }
+.stagger > :nth-child(5) { animation-delay: 160ms; }
+.stagger > :nth-child(6) { animation-delay: 200ms; }
+.stagger > :nth-child(7) { animation-delay: 240ms; }
+.stagger > :nth-child(n + 8) { animation-delay: 280ms; }
+
 
 /* Al pasar el cursor por una fila: solo cambia el fondo (sin levantar ni sombra) */
 .lift { transition: background-color 0.15s ease, opacity 0.2s ease; }
