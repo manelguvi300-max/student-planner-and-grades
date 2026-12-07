@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { GraduationCap, Loader2 } from "lucide-react"
+import { AlertCircle, GraduationCap, Loader2 } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
@@ -28,17 +28,27 @@ const CLASSES: [number, number, number, string, string][] = [
   [4, 12, 14, "Inglés", "A-12"],
 ]
 const pct = (h: number) => (((h - START_H) * 60) / SPAN) * 100
-const hh = (h: number) => `${String(h).padStart(2, "0")}:00`
 
+// Códigos de Better Auth → español, con el siguiente paso. Nunca se muestra un mensaje en inglés.
 const ERRORS: Record<string, string> = {
-  INVALID_EMAIL_OR_PASSWORD: "Correo o contraseña incorrectos.",
-  USER_ALREADY_EXISTS: "Ya existe una cuenta con ese correo. Prueba a entrar.",
-  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Ya existe una cuenta con ese correo. Prueba a entrar.",
+  INVALID_EMAIL_OR_PASSWORD: "El correo o la contraseña no coinciden. Revísalos e inténtalo de nuevo.",
+  USER_NOT_FOUND: "No hay una cuenta con ese correo. Revisa que esté bien escrito o crea una cuenta.",
+  INVALID_PASSWORD: "La contraseña no coincide. Revísala e inténtalo de nuevo.",
+  USER_ALREADY_EXISTS: "Ya existe una cuenta con ese correo.",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Ya existe una cuenta con ese correo.",
   PASSWORD_TOO_SHORT: "La contraseña debe tener al menos 8 caracteres.",
-  INVALID_EMAIL: "Ese correo no parece válido.",
+  PASSWORD_TOO_LONG: "La contraseña es demasiado larga. Usa menos de 128 caracteres.",
+  INVALID_EMAIL: "Ese correo no parece válido. Revisa que tenga @ y el dominio (ej.: nombre@gmail.com).",
+  FAILED_TO_CREATE_USER: "No pudimos crear la cuenta. Inténtalo de nuevo en un momento.",
+  TOO_MANY_REQUESTS: "Demasiados intentos seguidos. Espera un minuto e inténtalo de nuevo.",
 }
-const message = (e: { code?: string; message?: string } | null) =>
-  (e?.code && ERRORS[e.code]) || e?.message || "Algo salió mal. Inténtalo de nuevo."
+const EXISTS = ["USER_ALREADY_EXISTS", "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"]
+const message = (e: { code?: string; status?: number } | null) =>
+  (e?.code && ERRORS[e.code]) ||
+  (e?.status === 429 ? ERRORS.TOO_MANY_REQUESTS : "") ||
+  (typeof navigator !== "undefined" && !navigator.onLine
+    ? "No hay conexión a internet. Conéctate e inténtalo de nuevo."
+    : "Algo salió mal. Inténtalo de nuevo en un momento.")
 
 /** Línea de "ahora": hora real si cae dentro del horario; si no, una posición de ejemplo. */
 function useNow() {
@@ -65,83 +75,58 @@ function useNow() {
 export function Week() {
   const now = useNow()
   return (
-    <div className="overflow-hidden rounded-2xl border bg-card shadow-(--card-shadow)">
-      <div className="grid grid-cols-[3rem_repeat(5,1fr)] border-b bg-foreground/[0.03] text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="grid grid-cols-[3rem_repeat(5,1fr)] border-b bg-muted/60 text-xs font-medium text-muted-foreground">
         <span />
         {DAYS.map((d) => <span key={d} className="border-l px-2 py-2.5">{d}</span>)}
       </div>
-      <div className="relative grid h-[22rem] grid-cols-[3rem_repeat(5,1fr)] xl:h-[26rem]">
-        <div className="relative">
-          {Array.from({ length: END_H - START_H + 1 }, (_, i) => (
-            <span key={i} className="num absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground/60" style={{ top: `${(i / (END_H - START_H)) * 100}%` }}>
-              {String(START_H + i).padStart(2, "0")}
-            </span>
-          ))}
-        </div>
-        {DAYS.map((d, di) => (
-          <div key={d} className="relative border-l border-foreground/[0.07]">
-            {CLASSES.filter((c) => c[0] === di).map(([, a, b, name, room], i) => (
-              <div
-                key={name + a}
-                className="absolute inset-x-1 overflow-hidden rounded-md border-l-2 border-brand/70 bg-brand/[0.08] px-2 py-1.5 [animation:rise_.7s_cubic-bezier(.2,.8,.2,1)_both]"
-                style={{ top: `${pct(a)}%`, height: `${pct(b) - pct(a)}%`, animationDelay: `${250 + (di * 2 + i) * 110}ms` }}
-              >
-                <p className="truncate text-[11px] font-medium text-foreground/80">{name}</p>
-                <p className="num truncate text-[10px] text-muted-foreground">{room}</p>
-              </div>
+      <div className="py-3">
+        <div className="relative grid h-[22rem] grid-cols-[3rem_repeat(5,1fr)] xl:h-[26rem]">
+          <div className="relative">
+            {Array.from({ length: END_H - START_H + 1 }, (_, i) => (
+              <span key={i} className="num absolute right-2 -translate-y-1/2 text-xs text-muted-foreground" style={{ top: `${(i / (END_H - START_H)) * 100}%` }}>
+                {String(START_H + i).padStart(2, "0")}
+              </span>
             ))}
           </div>
-        ))}
-        <div className="pointer-events-none absolute inset-0">
-          {Array.from({ length: END_H - START_H + 1 }, (_, i) => (
-            <div key={i} className="absolute inset-x-0 border-t border-foreground/[0.05]" style={{ top: `${(i / (END_H - START_H)) * 100}%` }} />
+          {DAYS.map((d, di) => (
+            <div key={d} className="relative border-l">
+              {CLASSES.filter((c) => c[0] === di).map(([, a, b, name, room]) => (
+                <div
+                  key={name + a}
+                  className="absolute inset-x-1 overflow-hidden rounded-md border border-brand/30 bg-brand/10 px-2 py-1.5"
+                  style={{ top: `${pct(a)}%`, height: `${pct(b) - pct(a)}%` }}
+                >
+                  <p className="truncate text-xs font-medium">{name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{room}</p>
+                </div>
+              ))}
+            </div>
           ))}
-        </div>
-        {now && (
-          <div className="pointer-events-none absolute inset-x-0 flex items-center transition-[top] duration-1000" style={{ top: `${now.top}%` }}>
-            <span className="num rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-medium text-background">{now.label}</span>
-            <span className="h-px flex-1 bg-brand/60" />
+          <div className="pointer-events-none absolute inset-0">
+            {Array.from({ length: END_H - START_H + 1 }, (_, i) => (
+              <div key={i} className="absolute inset-x-0 border-t border-foreground/[0.05]" style={{ top: `${(i / (END_H - START_H)) * 100}%` }} />
+            ))}
           </div>
-        )}
+          {now && (
+            <div className="pointer-events-none absolute inset-x-0 flex items-center" style={{ top: `${now.top}%` }}>
+              <span className="num rounded-md bg-now px-1.5 py-0.5 text-xs font-medium text-white">{now.label}</span>
+              <span className="h-0.5 flex-1 bg-now" />
+            </div>
+          )}
+        </div>
       </div>
     </div>
-  )
-}
-
-/** Móvil y tablet: las clases de hoy, compactas, sobre el formulario. */
-const DAY_NAMES = ["lunes", "martes", "miércoles", "jueves", "viernes"]
-
-function Today() {
-  // día real de la semana (fin de semana → lunes); se calcula tras montar para no chocar con el render del servidor
-  const [day, setDay] = useState<number | null>(null)
-  useEffect(() => {
-    const d = new Date().getDay() - 1
-    setDay(d >= 0 && d <= 4 ? d : 0)
-  }, [])
-  if (day === null) return <div className="mb-7 h-[9.5rem] lg:hidden" />
-  const today = CLASSES.filter((c) => c[0] === day)
-  const isToday = new Date().getDay() - 1 === day
-  return (
-    <ul aria-hidden className="mb-7 space-y-2 lg:hidden">
-      <li className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{isToday ? "Hoy" : "El"} · {DAY_NAMES[day]}</li>
-      {today.map(([, a, b, name, room], i) => (
-        <li key={name} className="flex animate-rise items-center gap-3 rounded-xl border border-l-2 border-l-brand/70 bg-card px-3.5 py-2.5 text-sm shadow-(--card-shadow)" style={{ animationDelay: `${100 + i * 90}ms` }}>
-          <span className="num w-24 shrink-0 text-xs text-muted-foreground">{hh(a)} – {hh(b)}</span>
-          <span className="truncate font-medium">{name}</span>
-          <span className="num ml-auto shrink-0 text-xs text-muted-foreground">{room}</span>
-        </li>
-      ))}
-    </ul>
   )
 }
 
 export function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <span className="brand-fill grid size-10 shrink-0 place-items-center rounded-2xl"><GraduationCap className="size-5" /></span>
+      <span className="brand-fill grid size-10 shrink-0 place-items-center rounded-xl"><GraduationCap className="size-5" /></span>
       <div>
         <p className="font-semibold leading-tight">Mi semestre</p>
-        <p className="text-xs text-muted-foreground">Planner universitario</p>
+        <p className="text-xs text-muted-foreground">Tu agenda de la universidad</p>
       </div>
     </div>
   )
@@ -159,7 +144,7 @@ function GoogleIcon() {
 }
 
 const field =
-  "h-12 w-full rounded-xl border bg-card px-3.5 text-base outline-none transition placeholder:text-muted-foreground/70 focus:border-brand/60 focus:ring-4 focus:ring-brand/15"
+  "h-12 w-full rounded-lg border border-input bg-card px-3.5 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-brand"
 
 export function SignInCard({ initialMode = "in" }: { initialMode?: "in" | "up" }) {
   const [mode, setMode] = useState<"in" | "up">(initialMode)
@@ -168,68 +153,70 @@ export function SignInCard({ initialMode = "in" }: { initialMode?: "in" | "up" }
   const [password, setPassword] = useState("")
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState<"" | "email" | "google">("")
-  const [error, setError] = useState("")
+  const [error, setError] = useState<{ text: string; exists?: boolean } | null>(null)
+  const up = mode === "up"
+
+  const switchMode = (next: "in" | "up") => { setMode(next); setError(null) }
 
   async function google() {
-    setError("")
+    setError(null)
     setBusy("google")
     try {
       const { error } = await authClient.signIn.social({ provider: "google", callbackURL: "/" })
-      if (error) { setError(message(error)); setBusy("") }
+      if (error) { setError({ text: message(error) }); setBusy("") }
     } catch {
-      setError("No pudimos conectar con Google. Inténtalo de nuevo.")
+      setError({ text: "No pudimos conectar con Google. Revisa tu conexión e inténtalo de nuevo." })
       setBusy("")
     }
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    setError("")
+    setError(null)
     setBusy("email")
     try {
-      const { error } = mode === "in"
-        ? await authClient.signIn.email({ email, password })
-        : await authClient.signUp.email({ email, password, name: name.trim() || email.split("@")[0] })
-      if (error) setError(message(error))
-      else window.location.replace("/") // recarga completa: el servidor ve la cookie nueva
-    } catch (err) {
-      setError(message(err as Error))
+      const { error } = up
+        ? await authClient.signUp.email({ email, password, name: name.trim() || email.split("@")[0] })
+        : await authClient.signIn.email({ email, password })
+      if (error) setError({ text: message(error), exists: !!error.code && EXISTS.includes(error.code) })
+      else { window.location.replace("/"); return } // recarga completa: el servidor ve la cookie nueva
+    } catch {
+      setError({ text: message(null) })
     }
     setBusy("")
   }
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      {/* Vitrina (PC) */}
-      <section aria-hidden className="hidden flex-col justify-between gap-10 border-r p-10 lg:flex xl:p-14">
-        <Brand />
-        <div className="max-w-xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Esta semana</p>
-          <h2 className="mt-2 text-4xl font-semibold leading-[1.1] tracking-tight xl:text-5xl">
+      {/* Vitrina (PC): un horario de ejemplo */}
+      <section className="hidden flex-col justify-between gap-10 border-r bg-sidebar p-10 lg:flex xl:p-14">
+        <Link href="/" className="w-fit rounded-lg" aria-label="Mi semestre: ir a la portada"><Brand /></Link>
+        <div aria-hidden className="max-w-xl">
+          <h2 className="text-4xl font-semibold leading-[1.1] tracking-tight xl:text-5xl">
             Todo tu semestre,<br /><span className="text-muted-foreground">en una sola cuadrícula.</span>
           </h2>
           <div className="mt-8"><Week /></div>
+          <p className="mt-3 text-xs text-muted-foreground">Horario de ejemplo.</p>
         </div>
-        <p className="text-xs text-muted-foreground">Horario · Notas · Agenda · Faltas</p>
+        <p className="text-xs text-muted-foreground">Horario · Agenda · Notas · Faltas · Enfoque</p>
       </section>
 
       {/* Acceso */}
       <section className="flex items-center justify-center px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))] sm:px-8">
-        <div className="w-full max-w-sm animate-rise">
-          <Link href="/" className="mb-8 block w-fit lg:hidden"><Brand /></Link>
-          <Today />
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{mode === "in" ? "Hola de nuevo" : "Arma tu semestre"}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {mode === "in" ? "Entra para ver cómo va tu semana." : "Crea tu cuenta: horario, notas y faltas sincronizados en todos tus dispositivos."}
+        <div className="w-full max-w-sm">
+          <Link href="/" className="mb-8 block w-fit rounded-lg lg:hidden" aria-label="Mi semestre: ir a la portada"><Brand /></Link>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{up ? "Crea tu cuenta" : "Entra a tu cuenta"}</h1>
+          <p className="mt-2 text-muted-foreground">
+            {up ? "Gratis. Tu horario, notas y faltas quedan guardados en todos tus dispositivos." : "Para ver cómo va tu semana."}
           </p>
 
           <button
             type="button"
             onClick={google}
             disabled={!!busy}
-            className="mt-7 flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-foreground font-semibold text-background transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-[0.98] disabled:opacity-60"
+            className="mt-7 flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-input bg-card font-semibold transition-colors hover:bg-muted disabled:opacity-60"
           >
-            {busy === "google" ? <Loader2 className="size-5 animate-spin" /> : <span className="grid size-7 place-items-center rounded-full bg-background"><GoogleIcon /></span>}
+            {busy === "google" ? <Loader2 className="size-5 animate-spin" /> : <GoogleIcon />}
             Continuar con Google
           </button>
 
@@ -237,69 +224,80 @@ export function SignInCard({ initialMode = "in" }: { initialMode?: "in" | "up" }
             <span className="h-px flex-1 bg-border" />o con tu correo<span className="h-px flex-1 bg-border" />
           </div>
 
-          <div role="tablist" aria-label="Modo de acceso" className="mb-4 flex gap-0.5 rounded-xl bg-muted p-0.5">
-            {([["in", "Entrar"], ["up", "Crear cuenta"]] as const).map(([v, l]) => (
-              <button
-                key={v}
-                type="button"
-                role="tab"
-                aria-selected={mode === v}
-                onClick={() => { setMode(v); setError("") }}
-                className={cn(
-                  "h-10 flex-1 rounded-[0.65rem] text-sm font-medium transition duration-200 active:scale-95",
-                  mode === v ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-
-          <form onSubmit={submit} className="space-y-3">
-            {mode === "up" && (
-              <label className="block animate-fade-in">
-                <span className="sr-only">Nombre</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" autoComplete="name" className={field} />
-              </label>
+          <form onSubmit={submit} className="space-y-4">
+            {up && (
+              <div>
+                <label htmlFor="acc-name" className="mb-1.5 block text-sm font-medium">Nombre <span className="font-normal text-muted-foreground">(opcional)</span></label>
+                <input id="acc-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={field} />
+              </div>
             )}
-            <label className="block">
-              <span className="sr-only">Correo</span>
-              <input type="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="correo@universidad.edu" autoComplete="email" className={field} />
-            </label>
-            <label className="relative block">
-              <span className="sr-only">Contraseña</span>
-              <input
-                type={show ? "text" : "password"}
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Contraseña (mín. 8)"
-                autoComplete={mode === "in" ? "current-password" : "new-password"}
-                className={cn(field, "pr-20")}
-              />
-              <button
-                type="button"
-                onClick={() => setShow((s) => !s)}
-                aria-pressed={show}
-                className="absolute right-1.5 top-1/2 h-9 -translate-y-1/2 rounded-lg px-3 text-xs text-muted-foreground transition hover:text-foreground"
-              >
-                {show ? "Ocultar" : "Ver"}
-              </button>
-            </label>
+            <div>
+              <label htmlFor="acc-email" className="mb-1.5 block text-sm font-medium">Correo</label>
+              <input id="acc-email" type="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)}
+                placeholder="Ej.: nombre@gmail.com" autoComplete="email" className={field} />
+            </div>
+            <div>
+              <label htmlFor="acc-pass" className="mb-1.5 block text-sm font-medium">Contraseña</label>
+              <div className="relative">
+                <input
+                  id="acc-pass"
+                  type={show ? "text" : "password"}
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={up ? "new-password" : "current-password"}
+                  aria-describedby={up ? "acc-pass-hint" : undefined}
+                  className={cn(field, "pr-24")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShow((v) => !v)}
+                  aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  aria-pressed={show}
+                  className="absolute right-0.5 top-1/2 h-11 -translate-y-1/2 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {show ? "Ocultar" : "Mostrar"}
+                </button>
+              </div>
+              {up && <p id="acc-pass-hint" className="mt-1.5 text-xs text-muted-foreground">Mínimo 8 caracteres.</p>}
+            </div>
 
             {error && (
-              <p role="alert" className="animate-scale-in rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
+              <div role="alert" className="flex gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm">
+                <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                <div>
+                  <p>{error.text}</p>
+                  {error.exists && (
+                    <button type="button" onClick={() => switchMode("in")} className="mt-1 font-semibold text-brand underline underline-offset-4">
+                      Entrar con ese correo
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
 
             <button
               disabled={!!busy}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border font-medium transition hover:bg-accent active:scale-[0.98] disabled:opacity-60"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-60"
             >
               {busy === "email" && <Loader2 className="size-4 animate-spin" />}
-              {mode === "in" ? "Entrar" : "Crear cuenta"}
+              {up ? "Crear cuenta" : "Entrar"}
             </button>
           </form>
+
+          <p className="mt-6 text-center text-muted-foreground">
+            {up ? "¿Ya tienes cuenta?" : "¿Todavía no tienes cuenta?"}{" "}
+            <button type="button" onClick={() => switchMode(up ? "in" : "up")} className="inline-flex h-11 items-center font-semibold text-brand underline-offset-4 hover:underline">
+              {up ? "Entrar" : "Crear una gratis"}
+            </button>
+          </p>
+          {up && (
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              Al crear tu cuenta aceptas los <a href="/terminos.html" className="underline underline-offset-2 hover:text-foreground">Términos</a> y
+              la <a href="/privacidad.html" className="underline underline-offset-2 hover:text-foreground">Política de privacidad</a>.
+            </p>
+          )}
         </div>
       </section>
     </div>
