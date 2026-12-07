@@ -206,13 +206,13 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
       {/* Cabecera: mismo formato que Horario o Agenda (título + resumen en una línea) */}
       <header className="min-w-0">
         <h2 className="text-xl font-semibold tracking-tight">Enfoque</h2>
-        <p className="num flex items-center gap-1.5 text-sm text-muted-foreground">
-          {stats ? <>Hoy {fmtMin(stats.today)} de {fmtMin(goal)}</> : "Estudia por bloques"}
-          {stats && stats.streak > 0 && <><span aria-hidden>·</span><Flame className="size-3.5 text-orange-500" />{stats.streak} {stats.streak === 1 ? "día" : "días"} seguidos</>}
+        <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+          <span className="whitespace-nowrap">{stats ? <>Hoy {fmtMin(stats.today)} de {fmtMin(goal)}</> : "Estudia por bloques: elige cuánto tiempo y empieza."}</span>
+          {stats && stats.streak > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><Flame aria-hidden className="size-4 text-orange-500" />{stats.streak} {stats.streak === 1 ? "día" : "días"} seguidos</span>}
         </p>
       </header>
 
-      <div className="grid gap-6 md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
         {/* Sesión: nueva o en curso */}
         <section className={cn(card, "relative md:sticky md:top-20 lg:top-10")}>
           {run ? (
@@ -253,7 +253,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
               <div className="grid grid-cols-5 rounded-xl bg-muted p-1 text-sm font-medium" role="radiogroup" aria-label="Duraciones rápidas">
                 {PRESETS.map((m) => (
                   <button key={m} type="button" role="radio" aria-checked={minutes === m} onClick={() => { setMinutes(m); setDraft(null) }}
-                    className={cn("num rounded-lg py-1.5 transition active:scale-95", minutes === m ? "bg-brand/15 text-brand" : "text-muted-foreground hover:text-foreground")}>{m}</button>
+                    className={cn("num h-10 rounded-lg transition active:scale-95 pointer-coarse:h-11", minutes === m ? "bg-brand/15 text-brand" : "text-muted-foreground hover:text-foreground")}>{m}</button>
                 ))}
               </div>
 
@@ -275,7 +275,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                 <div className="flex items-center gap-4 p-4">
                   <span className={reached ? "text-emerald-500" : "text-brand"}>
                     <Ring value={stats.today / goal} size={56} stroke={5} className="text-current">
-                      {reached ? <Check className="size-5 text-emerald-500" strokeWidth={3} /> : <span className="num text-[11px] font-semibold text-foreground">{Math.round((stats.today / goal) * 100)}%</span>}
+                      {reached ? <Check className="size-5 text-emerald-500" strokeWidth={3} /> : <span className="num text-xs font-semibold text-foreground">{Math.round((stats.today / goal) * 100)}%</span>}
                     </Ring>
                   </span>
                   <div className="min-w-0 flex-1">
@@ -286,9 +286,9 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                 <div className="flex items-center justify-between border-t px-4 py-2">
                   <span className="text-sm text-muted-foreground">Meta diaria</span>
                   <span className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => onGoal(Math.max(15, goal - 15))} aria-label="Bajar meta 15 minutos" className="size-8 rounded-full"><Minus className="size-4" /></Button>
-                    <span className="num w-16 text-center text-sm font-semibold">{fmtMin(goal)}</span>
-                    <Button variant="ghost" size="icon" onClick={() => onGoal(Math.min(600, goal + 15))} aria-label="Subir meta 15 minutos" className="size-8 rounded-full"><Plus className="size-4" /></Button>
+                    <Button variant="ghost" size="icon" onClick={() => onGoal(Math.max(15, goal - 15))} aria-label="Bajar meta 15 minutos" className="size-10 rounded-full pointer-coarse:size-11"><Minus className="size-4" /></Button>
+                    <span className="min-w-20 whitespace-nowrap text-center font-semibold tabular-nums" aria-live="polite">{fmtMin(goal)}</span>
+                    <Button variant="ghost" size="icon" onClick={() => onGoal(Math.min(600, goal + 15))} aria-label="Subir meta 15 minutos" className="size-10 rounded-full pointer-coarse:size-11"><Plus className="size-4" /></Button>
                   </span>
                 </div>
               </div>
@@ -298,7 +298,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
             <section>
               <Heading title="Últimos 7 días" note={fmtMin(stats.week)} />
               <div className={cn(card, "p-4")}>
-                <div className="relative flex h-24 items-end gap-2" role="img" aria-label="Minutos estudiados por día en la última semana">
+                <div className="relative flex h-24 items-end gap-2" role="img" aria-label={`Minutos estudiados por día: ${stats.days.map((d) => `${d.letter} ${fmtMin(d.min)}`).join(", ")}. Meta diaria: ${fmtMin(goal)}.`}>
                   <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-foreground/20" style={{ bottom: `${(goal / peak) * 100}%` }} />
                   {stats.days.map((d, i) => (
                     <div key={d.key} className="flex h-full flex-1 flex-col justify-end">
@@ -308,8 +308,9 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                   ))}
                 </div>
                 <div className="mt-1.5 flex gap-2">
-                  {stats.days.map((d, i) => <span key={d.key} className={cn("flex-1 text-center text-[10px] uppercase", i === 6 ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.letter}</span>)}
+                  {stats.days.map((d, i) => <span key={d.key} aria-hidden className={cn("flex-1 text-center text-xs uppercase", i === 6 ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.letter}</span>)}
                 </div>
+                <p className="mt-2 text-xs text-muted-foreground">La línea punteada es tu meta diaria; en verde, los días que la cumpliste.</p>
               </div>
             </section>
 
@@ -366,6 +367,25 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
   const visible = open && (run !== null || done !== null)
   const close = () => { focus.setOpen(false); if (!run) focus.clearDone() }
   useSheetBack(visible, close)
+  // Como un diálogo: Esc cierra, el foco entra y no se escapa con Tab, y al cerrar vuelve a donde estaba
+  const box = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(close)
+  closeRef.current = close
+  useEffect(() => {
+    if (!visible) return
+    const prev = document.activeElement as HTMLElement | null
+    box.current?.querySelector<HTMLElement>("button")?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); closeRef.current(); return }
+      if (e.key !== "Tab" || !box.current) return
+      const els = box.current.querySelectorAll<HTMLElement>("button:not(:disabled)")
+      const first = els[0], last = els[els.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener("keydown", onKey)
+    return () => { document.removeEventListener("keydown", onKey); prev?.focus?.() }
+  }, [visible])
 
   if (!mounted || !visible) return null
 
@@ -378,7 +398,7 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
   const goal = dailyGoalOf(subjectConfigs)
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={isBreak ? "Descanso" : "Sesión de enfoque"}
+    <div ref={box} role="dialog" aria-modal="true" aria-label={isBreak ? "Descanso" : "Sesión de enfoque"}
       className="fixed inset-0 z-[60] flex animate-fade-in flex-col overflow-hidden bg-background pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
       <div className="relative flex h-14 items-center justify-between px-3">
         <button type="button" onClick={close} aria-label="Minimizar" className="grid size-11 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/10 hover:text-foreground active:scale-90">

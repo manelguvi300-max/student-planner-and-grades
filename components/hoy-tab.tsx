@@ -504,11 +504,11 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
       {stats}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          <div className="lg:hidden">{alertList}</div>
+          {alertList && <div className="lg:hidden">{alertList}</div>}
           {dayList}
         </div>
         <div className="min-w-0 space-y-6">
-          <div className="max-lg:hidden">{alertList}</div>
+          {alertList && <div className="max-lg:hidden">{alertList}</div>}
           {agendaList}
         </div>
       </div>
