@@ -33,11 +33,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      {/* Sobre la barra inferior en móvil; abajo al centro en tablet y PC. Se pausa mientras el cursor o el foco están encima. */}
+      {/* Sobre la barra inferior y el botón de agregar en móvil; abajo al centro en tablet y PC. Se pausa mientras el cursor o el foco están encima. */}
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-[60] flex justify-center px-4 md:bottom-6"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(9.25rem+env(safe-area-inset-bottom))] z-[60] flex justify-center px-4 md:bottom-6"
       >
         {toast && (
           <div

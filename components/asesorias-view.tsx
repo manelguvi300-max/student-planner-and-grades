@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { CalendarDays, ChevronRight, List, MapPin } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { DAYS, initials, subjectsOf, type Subject, type Teacher } from "@/lib/horario-data"
+import { DAYS, DAY_SHORT, visibleDays, initials, subjectsOf, type Subject, type Teacher } from "@/lib/horario-data"
 
 type Entry = { color: { bg: string; border: string }; subjectNames: string; teacherId: string; name: string; role?: string; office?: string; day: number; start: number; end: number; id: string }
 
@@ -50,14 +50,16 @@ function WeekGrid({ entries, nowMin, todayIdx, timeLabel, onOpen }: Omit<Props, 
   for (let h = from / 60; h <= to / 60; h++) hours.push(h)
   const top = (m: number) => ((m - from) / 60) * PX_HOUR
   const height = ((to - from) / 60) * PX_HOUR
+  const days = visibleDays(entries.map((e) => e.day)) // sábado y domingo solo si hay asesorías
 
   return (
     <div className="animate-fade-in overflow-hidden rounded-xl border bg-card">
       <div className="flex border-b py-2 pl-11 pr-1">
-        {DAYS.map((d, i) => (
-          <span key={d} className={cn("flex-1 text-center text-[11px] font-semibold uppercase tracking-wider", i === todayIdx ? "text-foreground" : "text-muted-foreground")}>
-            {d.slice(0, 3)}
-            {i === todayIdx && <span className="mx-auto mt-0.5 block size-1 rounded-full bg-foreground" />}
+        {days.map((i) => (
+          <span key={i} className={cn("flex-1 text-center text-sm font-semibold", i === todayIdx ? "text-foreground" : "text-muted-foreground")}>
+            {DAY_SHORT[i]}
+            {i === todayIdx && <span className="sr-only"> (hoy)</span>}
+            {i === todayIdx && <span aria-hidden className="mx-auto mt-0.5 block size-1 rounded-full bg-foreground" />}
           </span>
         ))}
       </div>
@@ -67,8 +69,8 @@ function WeekGrid({ entries, nowMin, todayIdx, timeLabel, onOpen }: Omit<Props, 
             <span key={h} className="num absolute right-1.5 -translate-y-1/2 text-[10px] text-muted-foreground" style={{ top: top(h * 60) + 6 }}>{timeLabel(h * 60)}</span>
           ))}
         </div>
-        {DAYS.map((d, i) => (
-          <div key={d} className="relative flex-1 border-l border-border/50">
+        {days.map((i) => (
+          <div key={i} className="relative flex-1 border-l border-border/50">
             {hours.map((h) => <div key={h} className="absolute inset-x-0 border-t border-dashed border-border/40" style={{ top: top(h * 60) }} />)}
             {i === todayIdx && <div aria-hidden className="pointer-events-none absolute inset-x-0.5 inset-y-0 rounded-lg bg-foreground/[0.04]" />}
             {i === todayIdx && nowMin !== null && nowMin >= from && nowMin <= to && (

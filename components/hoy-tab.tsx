@@ -46,7 +46,7 @@ type Props = {
 
 const fmtDur = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`)
 const dateOf = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d) }
-const dayName = (i: number) => (DAYS[i] ?? ["Sábado", "Domingo"][i - 5] ?? "").toLowerCase()
+const dayName = (i: number) => (DAYS[i] ?? "").toLowerCase()
 
 /** Fecha/hora actual, refrescada cada 30 s. null hasta montar (evita diferencias servidor/cliente). */
 function useNow() {

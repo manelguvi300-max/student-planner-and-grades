@@ -23,7 +23,7 @@ export const reducedMotion = () =>
 
 /**
  * Lleva al elemento pedido en la dirección (?ver=<id>): lo desplaza al centro, le pone el foco y lo resalta un momento.
- * Cada vista marca sus elementos con id="ver-<id>" (y tabIndex={-1} si no son enfocables).
+ * Cada vista marca sus elementos con data-ver="<id>" (y tabIndex={-1} si no son enfocables); si hay dos (móvil y PC), se usa el visible.
  */
 export function revealFromUrl() {
   const url = new URL(window.location.href)
@@ -32,7 +32,7 @@ export function revealFromUrl() {
   url.searchParams.delete('ver')
   window.history.replaceState(null, '', url)
   window.setTimeout(() => {
-    const el = document.getElementById(`ver-${id}`)
+    const el = [...document.querySelectorAll<HTMLElement>(`[data-ver="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length > 0)
     if (!el) return
     el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
     el.focus({ preventScroll: true })

@@ -251,7 +251,22 @@ export function goalPlan(grades: Grade[], goal: number) {
   return { state, needed, points, remaining, maxPossible }
 }
 
-export const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"]
+export const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+export const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+
+/** Días que se muestran en una semana: de lunes a viernes siempre; sábado y domingo solo si tienen algo. */
+export const visibleDays = (used: number[]) => [0, 1, 2, 3, 4, ...[5, 6].filter((d) => used.includes(d))]
+
+/** Día de la semana como lo guarda la app: 0 = lunes … 6 = domingo. */
+export const todayIndex = (d = new Date()) => (d.getDay() + 6) % 7
+
+const SMALL_WORDS = new Set(["a", "al", "con", "de", "del", "e", "el", "en", "la", "las", "los", "o", "para", "por", "u", "y"])
+/** "CÁLCULO DIFERENCIAL II" → "Cálculo Diferencial II" (solo si viene todo en mayúsculas, como en los PDF de la universidad). */
+export function titleCase(name: string) {
+  if (name !== name.toUpperCase()) return name
+  return name.toLowerCase().replace(/\S+/g, (w, i: number) =>
+    /^(i|ii|iii|iv|v|vi|vii|viii|ix|x)$/.test(w) ? w.toUpperCase() : i > 0 && SMALL_WORDS.has(w) ? w : w[0].toUpperCase() + w.slice(1))
+}
 
 // Hora mínima por defecto: 6:00 (360 min), máxima por defecto: 20:00 (1200 min)
 export const DEFAULT_START_HOUR = 6
@@ -424,6 +439,24 @@ export function averageOf(subjects: Subject[], grades: Record<string, Grade[]>) 
     graded: graded.reduce((n, s) => n + (gradedAverage(grades[s.id]) ?? 0) * w(s), 0) / total,
     weighted: graded.some((s) => s.credits && s.credits > 0),
   }
+}
+
+/** Para dibujar lado a lado las clases de un día que se cruzan: columna de cada clase y cuántas columnas tiene su grupo. */
+export function clashColumns(list: ClassSession[]): Map<string, { col: number; cols: number }> {
+  const out = new Map<string, { col: number; cols: number }>()
+  const sorted = [...list].sort((a, b) => a.startTime - b.startTime || b.endTime - a.endTime)
+  let group: ClassSession[] = [], ends: number[] = [], groupEnd = -1
+  const close = () => { for (const c of group) out.get(c.id)!.cols = ends.length; group = []; ends = [] }
+  for (const c of sorted) {
+    if (c.startTime >= groupEnd) close()
+    let col = ends.findIndex((e) => e <= c.startTime)
+    if (col < 0) { col = ends.length; ends.push(c.endTime) } else ends[col] = c.endTime
+    out.set(c.id, { col, cols: 1 })
+    group.push(c)
+    groupEnd = Math.max(groupEnd, c.endTime)
+  }
+  close()
+  return out
 }
 
 /** Clases que se cruzan: para cada clase, las otras del mismo día que se solapan con ella. */

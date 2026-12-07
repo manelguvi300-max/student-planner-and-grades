@@ -9,15 +9,13 @@ import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import {
-  COLORS_PALETTE, borderFromBg, loadCustomColors, removeCustomColor, saveCustomColor, subjectsOf, teachersOf,
+  COLORS_PALETTE, DAY_SHORT, borderFromBg, loadCustomColors, removeCustomColor, saveCustomColor, subjectsOf, teachersOf,
   type Absence, type ClassSession, type ColorSwatch, type Exam, type Grade, type Subject, type SubjectConfig, type Teacher,
 } from "@/lib/horario-data"
 import { MultiPicker } from "./multi-picker"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { Avatar, saveTeacher, teacherColor, toggleAssign, type TeacherOps } from "./teacher-parts"
 
-const DAY_SHORT = ["L", "M", "Mi", "J", "V"]
-const SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie"]
 const norm = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 
 /** Primer color de la paleta que aún no usa ninguna materia (si todos se usan, vuelve a empezar). */
@@ -240,7 +238,7 @@ export function MateriasTab({
     const cl = classesOf(s.id)
     const own = teachersOf(s, teachers)
     const weekMin = cl.reduce((n, c) => n + (c.endTime - c.startTime), 0)
-    const days = SHORT.filter((_, i) => cl.some((c) => c.day === i))
+    const days = DAY_SHORT.filter((_, i) => cl.some((c) => c.day === i))
     return (
       <button
         key={s.id}
@@ -343,7 +341,7 @@ export function MateriasTab({
                   <li key={c.id}>
                     <button type="button" onClick={() => { close(); onEditClass(c) }}
                       className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-foreground/[0.05] active:scale-[0.99]">
-                      <span className="grid h-7 w-11 shrink-0 place-items-center rounded-lg text-[11px] font-semibold text-neutral-900" style={{ backgroundColor: s.bg, boxShadow: `inset 0 0 0 1px ${s.border}` }}>{SHORT[c.day]}</span>
+                      <span className="grid h-7 w-11 shrink-0 place-items-center rounded-lg text-[11px] font-semibold text-neutral-900" style={{ backgroundColor: s.bg, boxShadow: `inset 0 0 0 1px ${s.border}` }}>{DAY_SHORT[c.day]}</span>
                       <span className="min-w-0 flex-1">
                         <span className="num block text-sm font-medium">{timeLabel(c.startTime)} – {timeLabel(c.endTime)}</span>
                         <span className="block truncate text-xs text-muted-foreground">{[c.room, c.group && `Grupo ${c.group}`, t?.name].filter(Boolean).join(" · ") || "Sin salón asignado"}</span>

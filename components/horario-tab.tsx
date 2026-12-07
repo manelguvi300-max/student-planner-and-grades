@@ -1,10 +1,10 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
-import { Plus, CalendarDays, GraduationCap, Download, Users, CalendarPlus, Share, FileUp, Sparkles, ArrowLeft, RotateCcw } from "lucide-react"
+import { Plus, CalendarDays, GraduationCap, Download, Users, CalendarPlus, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, TriangleAlert } from "lucide-react"
 import { ArmarHorario, type PlanPick } from "./armar-horario"
 import { pickDefaultColor } from "./materias-tab"
-import { withPlan, type ColorSwatch } from "@/lib/horario-data"
+import { withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
 import type { SavedPlan } from "@/lib/schedule-planner"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useSheetBack } from "@/lib/use-sheet-back"
@@ -12,6 +12,12 @@ import { downloadIcs, nextWeekday } from "@/lib/ics"
 import { Button } from "@/components/ui/button"
 import {
   DAYS,
+  DAY_SHORT,
+  visibleDays,
+  todayIndex,
+  clashesOf,
+  clashColumns,
+  subjectVars,
   DEFAULT_START_HOUR,
   DEFAULT_END_HOUR,
   getSubject,
@@ -31,7 +37,8 @@ import { MateriasTab, type MateriasRequest } from "./materias-tab"
 import { ProfesoresTab, type ProfesoresRequest } from "./profesores-tab"
 import { ROW_PX, useSettings } from "@/lib/settings"
 import { Fab } from "@/components/fab"
-import { cn } from "@/lib/utils"
+import { cn, fmt, revealFromUrl } from "@/lib/utils"
+import { useToast } from "@/components/toast"
 import { HorarioPrint } from "./horario-print"
 
 // Espacio reservado arriba/abajo del grid para que las etiquetas de hora
@@ -72,25 +79,52 @@ function useNowMinutes() {
 
 export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, teachers, setTeachers, plan, planning, setPlanning }: Props) {
   const { settings } = useSettings()
+  const toast = useToast()
   const PX_PER_HOUR = ROW_PX[settings.rowHeight]
   const timeLabel = (minutes: number) => minutesToLabel(minutes, settings.timeFormat)
   const nowMin = useNowMinutes()
-  const todayIdx = new Date().getDay() - 1 // 0=Lunes … 4=Viernes; -1 / 5 = fin de semana
+  // la fecha solo se lee en el navegador (null/-1 hasta montar): así el servidor y el teléfono no discrepan por la zona horaria
+  const mounted = nowMin !== null
+  const todayIdx = mounted ? todayIndex() : -1
   const [dialog, setDialog] = useState<ClassDialogState | null>(null)
   const [view, setView] = useState<"semana" | "materias" | "profesores">("semana")
   const [request, setRequest] = useState<MateriasRequest | null>(null)
   const [teacherRequest, setTeacherRequest] = useState<ProfesoresRequest | null>(null)
   const clearRequest = useCallback(() => setRequest(null), [])
   const clearTeacherRequest = useCallback(() => setTeacherRequest(null), [])
-  const [selectedMobileDay, setSelectedMobileDay] = useState(() => {
-    // 0=Domingo, 1=Lunes ... 6=Sábado (estándar de JS Date)
-    const jsDay = new Date().getDay()
-    // Nuestro arreglo DAYS es Lunes(0)…Viernes(4). Si es fin de semana, caemos en Lunes.
-    if (jsDay === 0 || jsDay === 6) return 0
-    return jsDay - 1
-  })
+  const [selectedMobileDay, setSelectedMobileDay] = useState(0)
   const touchStartX = useRef<number | null>(null)
   const touchStartY = useRef<number | null>(null)
+
+  // Sábado y domingo aparecen solo si tienen clases
+  const days = useMemo(() => visibleDays(classes.map((c) => c.day)), [classes])
+  const day = days.includes(selectedMobileDay) ? selectedMobileDay : 0
+  const clashes = useMemo(() => clashesOf(classes), [classes])
+  const clashCount = [...clashes.values()].reduce((n, l) => n + l.length, 0) / 2
+
+  /** Vista (Semana / Materias / Profesores) en la dirección, para que recargar no te devuelva a Semana. */
+  const changeView = useCallback((v: "semana" | "materias" | "profesores") => {
+    setView(v)
+    const url = new URL(window.location.href)
+    if (v === "semana") url.searchParams.delete("vista")
+    else url.searchParams.set("vista", v)
+    window.history.replaceState(null, "", url)
+  }, [])
+
+  // Al abrir: la vista y el día pedidos en la dirección (desde Hoy se llega a una clase concreta), o el día de hoy.
+  // Una sola vez: revealFromUrl quita ?ver= y en desarrollo React repite los efectos al montar.
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current) return
+    opened.current = true
+    const params = new URL(window.location.href).searchParams
+    const v = params.get("vista")
+    if (v === "materias" || v === "profesores") setView(v)
+    const target = classes.find((c) => c.id === params.get("ver"))
+    const t = todayIndex()
+    setSelectedMobileDay(target ? target.day : visibleDays(classes.map((c) => c.day)).includes(t) ? t : 0)
+    if (target) revealFromUrl()
+  }, []) // solo al abrir Horario
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX
@@ -99,18 +133,11 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (touchStartX.current === null || touchStartY.current === null) return
-    const touchEndX = e.changedTouches[0].clientX
-    const touchEndY = e.changedTouches[0].clientY
-
-    const diffX = touchStartX.current - touchEndX
-    const diffY = touchStartY.current - touchEndY
-
+    const diffX = touchStartX.current - e.changedTouches[0].clientX
+    const diffY = touchStartY.current - e.changedTouches[0].clientY
     if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 40) {
-      if (diffX > 0) {
-        setSelectedMobileDay((prev) => Math.min(prev + 1, DAYS.length - 1))
-      } else {
-        setSelectedMobileDay((prev) => Math.max(prev - 1, 0))
-      }
+      const i = days.indexOf(day)
+      setSelectedMobileDay(days[Math.max(0, Math.min(days.length - 1, i + (diffX > 0 ? 1 : -1)))])
     }
     touchStartX.current = null
     touchStartY.current = null
@@ -123,17 +150,13 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
 
     if (classes.length > 0) {
       const maxEnd = Math.max(...classes.map((c) => c.endTime))
-      const maxEndHour = Math.ceil(maxEnd / 60)
-      const desiredEndH = maxEndHour + 1 // siempre 1 hora extra en blanco tras la última clase
+      const desiredEndH = Math.ceil(maxEnd / 60) + 1 // siempre 1 hora extra en blanco tras la última clase
       if (desiredEndH > endH) endH = desiredEndH
     }
 
-    const startMin = startH * 60
-    const endMin = endH * 60
     const hrs: number[] = []
     for (let h = startH; h <= endH; h++) hrs.push(h)
-
-    return { gridStartMin: startMin, gridEndMin: endMin, hours: hrs }
+    return { gridStartMin: startH * 60, gridEndMin: endH * 60, hours: hrs }
   }, [classes])
 
   const totalMinutes = gridEndMin - gridStartMin
@@ -147,24 +170,21 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     return ((endTime - startTime) / 60) * PX_PER_HOUR
   }
 
-  /** Línea roja de "ahora" solo en la columna del día de hoy. */
+  const nowVisible = nowMin !== null && days.includes(todayIdx) && nowMin >= gridStartMin && nowMin <= gridEndMin
+
+  /** Línea de "ahora" solo en la columna del día de hoy. */
   function nowLine(dayIndex: number) {
-    if (nowMin === null || dayIndex !== todayIdx || nowMin < gridStartMin || nowMin > gridEndMin) return null
+    if (!nowVisible || dayIndex !== todayIdx) return null
     return (
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: minutesToPx(nowMin) }}>
-        <span className="size-2 shrink-0 -translate-x-1 animate-glow rounded-full bg-destructive" />
-        <span className="h-px flex-1 bg-destructive/70" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: minutesToPx(nowMin!) }}>
+        <span className="size-2 shrink-0 -translate-x-1 animate-glow rounded-full bg-now" />
+        <span className="h-0.5 flex-1 bg-now" />
       </div>
     )
   }
 
   function openNew(subjectId?: string) {
-    setDialog({ day: selectedMobileDay, startMin: 6 * 60, subjectId })
-  }
-
-  /** Nueva clase en un día y hora concretos (clic en un hueco de la semana). */
-  function openNewAt(day: number, startMin: number) {
-    setDialog({ day, startMin })
+    setDialog({ day, startMin: 6 * 60, subjectId })
   }
 
   /** Hora (redondeada hacia abajo) bajo el cursor dentro de una columna de día. */
@@ -173,31 +193,24 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     const hour = Math.floor(gridStartMin / 60 + y / PX_PER_HOUR)
     return Math.max(gridStartMin / 60, Math.min(hour, gridEndMin / 60 - 1)) * 60
   }
-  function hoverSlot(e: React.MouseEvent<HTMLDivElement>, day: number) {
-    if (subjects.length === 0 || (e.target as HTMLElement).closest("button")) return setGhost(null)
+  function hoverSlot(e: React.MouseEvent<HTMLDivElement>, d: number) {
+    if ((e.target as HTMLElement).closest("button")) return setGhost(null)
     const min = slotAt(e)
-    setGhost((g) => (g && g.day === day && g.min === min ? g : { day, min }))
+    setGhost((g) => (g && g.day === d && g.min === min ? g : { day: d, min }))
   }
-  function clickSlot(e: React.MouseEvent<HTMLDivElement>, day: number) {
-    if (subjects.length === 0) return
-    openNewAt(day, slotAt(e))
+  function clickSlot(e: React.MouseEvent<HTMLDivElement>, d: number) {
+    setDialog({ day: d, startMin: slotAt(e) })
   }
 
   function openEdit(c: ClassSession) {
     setDialog({ cls: c, day: c.day, startMin: c.startTime })
   }
 
-
-  function classesForDay(day: number) {
-    return classes.filter((c) => c.day === day).sort((a, b) => a.startTime - b.startTime)
+  function classesForDay(d: number) {
+    return classes.filter((c) => c.day === d).sort((a, b) => a.startTime - b.startTime)
   }
 
-
-  const DAY_SHORT = ["L", "M", "Mi", "J", "V"]
-  const SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie"]
-  const spring = "cubic-bezier(.34,1.4,.5,1)"
-
-  // Subject resaltada (toca un chip para atenuar las demás) y vista móvil (lista o cuadrícula de horas)
+  // vista móvil (lista o cuadrícula de horas)
   const [mobileView, setMobileView] = useState<"lista" | "horas">("lista")
   // fantasma "+" al pasar el cursor por un hueco de la semana (escritorio): clic = nueva clase ahí
   const [ghost, setGhost] = useState<{ day: number; min: number } | null>(null)
@@ -210,16 +223,16 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
 
   const totalHours = classes.reduce((n, c) => n + (c.endTime - c.startTime), 0) / 60
   const durText = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`)
+  const hoursText = (h: number) => (Number.isInteger(h) ? String(h) : fmt(h))
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-  // número de día de la semana en curso (si es fin de semana, la siguiente); solo tras montar
-  const mounted = nowMin !== null
+  // número del día en la semana en curso; si hoy es fin de semana sin clases, la semana que viene
   const weekDates = useMemo(() => {
     if (!mounted) return null
-    const d = new Date()
-    const js = d.getDay()
-    const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((js + 6) % 7) + (js === 0 || js === 6 ? 7 : 0))
+    const d = new Date(), t = todayIndex(d)
+    const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - t + (days.includes(t) ? 0 : 7))
     return DAYS.map((_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i).getDate())
-  }, [mounted])
+  }, [mounted, days])
 
   /** Nombre del profesor que da esta clase (si se asignó). */
   function teacherOf(c: ClassSession) {
@@ -227,38 +240,46 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     return sub ? teachersOf(sub, teachers).find((t) => t.id === c.teacherId)?.name : undefined
   }
 
+  const clashNames = (c: ClassSession) => (clashes.get(c.id) ?? []).map((o) => getSubject(subjects, o.subjectId)?.name ?? "otra clase").join(" y ")
+
   function stateOf(c: ClassSession): "live" | "done" | "next" {
     if (nowMin === null || c.day !== todayIdx) return "next"
     return c.endTime <= nowMin ? "done" : c.startTime <= nowMin ? "live" : "next"
   }
 
-  /** Bloque de clase: color plano de la materia y barra lateral (sin sombras ni degradados). */
-  function block(c: ClassSession, mobile: boolean, delay = 0) {
+  /** Bloque de clase en la cuadrícula: color de la materia con borde completo; las que se cruzan van lado a lado. */
+  function block(c: ClassSession, mobile: boolean, pos = { col: 0, cols: 1 }) {
     const subject = getSubject(subjects, c.subjectId)
     if (!subject) return null
     const st = stateOf(c)
-    const h = Math.max(durationPx(c.startTime, c.endTime) - 3, mobile ? 26 : 28)
-    const compact = h < (mobile ? 42 : 46)
+    const h = Math.max(durationPx(c.startTime, c.endTime) - 3, 28)
+    const compact = h < 44
+    const clash = clashes.has(c.id)
+    const teacher = teacherOf(c)
+    const time = `${timeLabel(c.startTime)}–${timeLabel(c.endTime)}`
     return (
       <button
         key={c.id}
+        type="button"
+        data-ver={mobile ? undefined : c.id}
         onClick={(e) => { e.stopPropagation(); openEdit(c) }}
-        aria-label={`${subject.name}, ${timeLabel(c.startTime)} a ${timeLabel(c.endTime)}`}
-        title={[subject.name, `${timeLabel(c.startTime)}–${timeLabel(c.endTime)}`, c.room, c.group && `Grupo ${c.group}`, teacherOf(c)].filter(Boolean).join(" · ")}
+        aria-label={[subject.name, `${DAYS[c.day]} de ${timeLabel(c.startTime)} a ${timeLabel(c.endTime)}`, c.room, st === "live" && "en curso", clash && `se cruza con ${clashNames(c)}`].filter(Boolean).join(", ")}
+        title={[subject.name, time, c.room, c.group && `Grupo ${c.group}`, teacher, clash && `Se cruza con ${clashNames(c)}`].filter(Boolean).join(" · ")}
         className={cn(
-          "absolute left-1.5 right-1.5 cursor-pointer overflow-hidden rounded-lg py-1.5 pl-3 pr-2 text-left text-[11px] leading-tight text-neutral-900 transition duration-300 ease-out",
-          "shadow-[inset_3px_0_0_var(--c)] hover:z-20 hover:scale-[1.03] hover:brightness-[0.97] active:scale-[0.98] lg:py-2 lg:pl-3.5",
-          !mobile && "animate-pop",
-          st === "done" && "opacity-50",
-          st === "live" && "z-10 ring-2 ring-foreground/60",
+          "subject-fill absolute overflow-hidden rounded-md border px-2 py-1.5 text-left text-xs leading-tight transition-[filter] hover:z-20 hover:brightness-[0.96]",
+          st === "done" && "opacity-70",
+          st === "live" && "z-10 ring-2 ring-now ring-offset-1 ring-offset-card",
         )}
-        style={{ "--c": subject.border, top: minutesToPx(c.startTime) + 1, height: h, backgroundColor: subject.bg, animationDelay: `${delay}ms` } as React.CSSProperties}
+        style={{
+          ...subjectVars(subject), top: minutesToPx(c.startTime) + 1, height: h,
+          left: `calc(${pos.col} * (100% - 8px) / ${pos.cols} + 4px)`, width: `calc((100% - 8px) / ${pos.cols} - 2px)`,
+        }}
       >
-        {st === "live" && <span aria-hidden className="absolute top-2 right-2 size-1.5 animate-glow rounded-full bg-emerald-600" />}
-        <p className="truncate pr-2 text-xs font-semibold lg:text-[13px]">{subject.name}</p>
-        {!compact && <p className="num mt-0.5 text-[10px] opacity-70 lg:text-[11px]">{timeLabel(c.startTime)}–{timeLabel(c.endTime)}</p>}
-        {!compact && c.room && (mobile || h >= 60) && <p className="mt-0.5 truncate text-[10px] opacity-70 lg:text-[11px]">{c.room}</p>}
-        {!mobile && h >= 96 && teacherOf(c) && <p className="mt-0.5 hidden truncate text-[11px] opacity-70 lg:block">{teacherOf(c)}</p>}
+        {clash && <TriangleAlert aria-hidden className="float-right ml-1 size-3.5 shrink-0" />}
+        <span className={cn("block font-semibold", compact ? "line-clamp-1" : "line-clamp-2")}>{subject.name}</span>
+        {!compact && <span className="mt-0.5 block tabular-nums opacity-80">{time}</span>}
+        {!compact && c.room && h >= 90 && <span className="block truncate opacity-80">{c.room}</span>}
+        {!mobile && h >= 110 && teacher && <span className="block truncate opacity-80">{teacher}</span>}
       </button>
     )
   }
@@ -287,28 +308,40 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const [resetAsk, setResetAsk] = useState(false) // confirmación de «Empezar de cero» en la tarjeta de armar horario
 
   /** Pasa la propuesta elegida a Mi semestre: reutiliza las materias que ya existen (mismo vínculo o nombre), crea las que faltan
-   *  y reemplaza solo las clases de las materias que vienen del plan. Notas, faltas y agenda no se tocan. */
+   *  y reemplaza solo las clases de las materias que vienen del plan. Notas, faltas y agenda no se tocan.
+   *  Si una clase sigue en el mismo día y hora, conserva su salón y su profesor; si cambia, la materia conserva su profesor. */
   function applyPlan(p: SavedPlan, picks: PlanPick[], colors: Record<string, ColorSwatch>) {
+    const before = { subjects, classes, plan }
     const links = { ...p.links }
     let subs = subjects
     for (const { course } of picks) {
       const found = subs.find((s) => s.id === links[course.code]) ?? subs.find((s) => norm(s.name) === norm(course.name))
       if (found) { links[course.code] = found.id; continue }
       const id = crypto.randomUUID(), col = colors[course.code] ?? pickDefaultColor(subs)
-      subs = [...subs, { id, name: course.name, bg: col.bg, border: col.border }]
+      subs = [...subs, { id, name: titleCase(course.name), bg: col.bg, border: col.border }]
       links[course.code] = id
     }
     const fromPlan = new Set(Object.values(links))
+    const old = classes.filter((c) => fromPlan.has(c.subjectId))
+    const added: ClassSession[] = picks.flatMap(({ course, opt }) => opt.ses.map((s) => {
+      const subjectId = links[course.code]
+      const same = old.find((c) => c.subjectId === subjectId && c.day === s.d && c.startTime === s.s && c.endTime === s.e)
+      const teacherId = same?.teacherId ?? old.find((c) => c.subjectId === subjectId && c.teacherId)?.teacherId
+      return { id: crypto.randomUUID(), subjectId, day: s.d, startTime: s.s, endTime: s.e, group: opt.groups[0], room: same?.room || s.room || "", teacherId }
+    }))
     setSubjects(subs)
-    setClasses((prev) => [
-      ...prev.filter((c) => !fromPlan.has(c.subjectId)),
-      ...picks.flatMap(({ course, opt }) => opt.ses.filter((s) => s.d <= 4).map((s) => ({
-        id: crypto.randomUUID(), subjectId: links[course.code], day: s.d, startTime: s.s, endTime: s.e, group: opt.groups[0], room: s.room ?? "",
-      }))),
-    ])
+    setClasses([...classes.filter((c) => !fromPlan.has(c.subjectId)), ...added])
     setSubjectConfigs((prev) => withPlan(prev, { ...p, links }))
     setPlanning(false)
-    setView("semana")
+    changeView("semana")
+    toast(
+      `Horario listo: ${plural(added.length, "clase", "clases")} de ${plural(picks.length, "materia", "materias")}${old.length ? `. Reemplaza ${plural(old.length, "clase que tenías", "clases que tenías")}` : ""}.`,
+      () => {
+        setSubjects(before.subjects)
+        setClasses(before.classes)
+        setSubjectConfigs((prev) => withPlan(prev, before.plan))
+      },
+    )
   }
 
   if (planning) return (
@@ -316,20 +349,18 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-xl font-semibold tracking-tight">Armar horario</h2>
-          <p className="hidden text-sm text-muted-foreground md:block">Desde la oferta de tu universidad, con la menor cantidad de huecos.</p>
+          <p className="hidden text-muted-foreground md:block">Desde la oferta de tu universidad, con la menor cantidad de huecos.</p>
         </div>
         {plan?.courses.length ? (
-          <Button onClick={() => setPlanning(false)} variant="ghost" size="sm" className="rounded-full"><ArrowLeft className="mr-1 size-4" />{classes.length ? "Mi horario" : "Salir"}</Button>
+          <Button onClick={() => setPlanning(false)} variant="ghost" size="sm"><ArrowLeft className="mr-1 size-4" />{classes.length ? "Mi horario" : "Salir"}</Button>
         ) : null}
       </header>
       <ArmarHorario plan={plan} subjects={subjects} classes={classes} timeLabel={timeLabel}
         onChange={(next) => setSubjectConfigs((prev) => withPlan(prev, next))} onApply={applyPlan} onClose={() => setPlanning(false)} />
     </div>
   )
-  // «Cambiar grupos» solo aparece si este semestre ya se armó con el PDF: ahí reabrir el plan tiene sentido
-  const planned = !!plan?.courses.length && Object.keys(plan.links ?? {}).length > 0
 
-  const dayList = classesForDay(selectedMobileDay)
+  const dayList = classesForDay(day)
   const dayHours = dayList.reduce((n, c) => n + (c.endTime - c.startTime), 0) / 60
 
   return (
@@ -339,19 +370,19 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         <DialogContent className="gap-4 sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Exportar horario</DialogTitle>
-            <DialogDescription>Lleva tus clases a otro lugar.</DialogDescription>
+            <DialogDescription>Lleva tus clases a tu calendario o guárdalas en PDF.</DialogDescription>
           </DialogHeader>
-          <div className="divide-y overflow-hidden rounded-2xl border">
+          <div className="divide-y overflow-hidden rounded-lg border">
             {[
-              { Icon: CalendarPlus, title: "Agregar a mi calendario", sub: "Google, Apple u Outlook · se repite 16 semanas", run: exportIcs },
-              { Icon: Download, title: "Guardar como PDF", sub: "Para imprimir o compartir", run: exportPdf },
+              { Icon: CalendarPlus, title: "Agregar a mi calendario", sub: "Google, Apple u Outlook. Se repite 16 semanas.", run: exportIcs },
+              { Icon: Download, title: "Guardar como PDF", sub: "Para imprimir o compartir.", run: exportPdf },
             ].map(({ Icon, title, sub, run }) => (
               <button key={title} type="button" onClick={() => { setExportOpen(false); setTimeout(run, 250) }}
-                className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-muted/60 active:bg-muted">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/15 text-brand"><Icon className="size-5" /></span>
+                className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 active:bg-muted">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand"><Icon className="size-5" /></span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{title}</span>
-                  <span className="block text-xs text-muted-foreground">{sub}</span>
+                  <span className="block font-semibold">{title}</span>
+                  <span className="block text-muted-foreground">{sub}</span>
                 </span>
               </button>
             ))}
@@ -362,53 +393,53 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-xl font-semibold tracking-tight">{view === "semana" ? "Mi horario" : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
-          <p className="num hidden text-sm text-muted-foreground md:block">
+          <p className="hidden tabular-nums text-muted-foreground md:block">
             {view === "materias"
-              ? `${subjects.length} materia${subjects.length === 1 ? "" : "s"}`
+              ? plural(subjects.length, "materia", "materias")
               : view === "profesores"
-              ? `${teachers.length} profesor${teachers.length === 1 ? "" : "es"}`
-              : classes.length === 0 ? "Toca una clase para editarla." : `${classes.length} clase${classes.length === 1 ? "" : "s"} · ${Number.isInteger(totalHours) ? totalHours : totalHours.toFixed(1)} h por semana`}
+              ? plural(teachers.length, "profesor", "profesores")
+              : classes.length === 0
+              ? "Todavía no tienes clases."
+              : <>
+                  {plural(classes.length, "clase", "clases")} · {hoursText(totalHours)} h por semana
+                  {clashCount > 0 && <span className="text-warning"> · <TriangleAlert aria-hidden className="inline size-4 -translate-y-px" /> {plural(clashCount, "cruce", "cruces")}</span>}
+                </>}
           </p>
         </div>
         {view === "materias" && subjects.length > 0 && (
-          <Button onClick={() => setRequest({ kind: "new" })} size="sm" className="hidden shrink-0 rounded-full md:inline-flex"><Plus className="mr-1 size-4" /> Materia</Button>
+          <Button onClick={() => setRequest({ kind: "new" })} size="sm" className="hidden shrink-0 md:inline-flex"><Plus className="mr-1 size-4" /> Materia</Button>
         )}
         {view === "profesores" && teachers.length > 0 && (
-          <Button onClick={() => setTeacherRequest({ kind: "new" })} size="sm" className="hidden shrink-0 rounded-full md:inline-flex"><Plus className="mr-1 size-4" /> Profesor</Button>
+          <Button onClick={() => setTeacherRequest({ kind: "new" })} size="sm" className="hidden shrink-0 md:inline-flex"><Plus className="mr-1 size-4" /> Profesor</Button>
         )}
-        {view === "semana" && (
+        {view === "semana" && classes.length > 0 && (
           <div className="flex items-center gap-2">
-            {planned && classes.length > 0 && (
-              <Button onClick={() => setPlanning(true)} variant="outline" size="sm" aria-label="Cambiar grupos" className="rounded-full">
-                <Sparkles className="size-4 text-brand sm:mr-1" />
-                <span className="hidden sm:inline">Cambiar grupos</span>
-              </Button>
-            )}
+            <Button onClick={() => setPlanning(true)} variant="outline" size="sm">
+              <CalendarCog className="mr-1 size-4" />Armar horario
+            </Button>
             {/* Un solo botón para sacar el horario de la app: calendario o PDF */}
-            {classes.length > 0 && (
-              <Button onClick={() => setExportOpen(true)} variant="outline" size="sm" aria-label="Exportar horario" className="rounded-full">
-                <Share className="size-4 sm:mr-1" />
-                <span className="hidden sm:inline">Exportar</span>
-              </Button>
-            )}
-            <Button onClick={() => openNew()} size="sm" className="hidden rounded-full md:inline-flex" disabled={subjects.length === 0}>
+            <Button onClick={() => setExportOpen(true)} variant="outline" size="sm" aria-label="Exportar horario" title="Exportar horario" className="max-sm:w-11 max-sm:px-0">
+              <Share className="size-4 sm:mr-1" />
+              <span className="hidden sm:inline">Exportar</span>
+            </Button>
+            <Button onClick={() => openNew()} size="sm" className="hidden md:inline-flex">
               <Plus className="mr-1 size-4" /> Clase
             </Button>
           </div>
         )}
       </header>
       {/* Móvil: agregar con el botón flotante, como en la agenda */}
-      {view === "semana" && classes.length > 0 && <Fab label="Nueva clase" onClick={() => openNew()} disabled={subjects.length === 0} />}
+      {view === "semana" && classes.length > 0 && <Fab label="Nueva clase" onClick={() => openNew()} />}
       {view === "materias" && subjects.length > 0 && <Fab label="Nueva materia" onClick={() => setRequest({ kind: "new" })} />}
       {view === "profesores" && teachers.length > 0 && <Fab label="Nuevo profesor" onClick={() => setTeacherRequest({ kind: "new" })} />}
 
-      {/* Semana | Materias */}
-      <div className={cn("relative grid rounded-xl bg-muted p-1 text-sm font-medium sm:inline-grid", "grid-cols-3 sm:w-[26rem]")} role="tablist" aria-label="Sección del horario">
-        <span aria-hidden className="absolute inset-y-1 left-1 rounded-lg bg-background shadow-sm ring-1 ring-border/60" style={{ width: `calc((100% - 0.5rem) / ${tabs.length})`, transform: `translateX(${Math.max(0, tabs.findIndex((t) => t[0] === view)) * 100}%)`, transition: `transform .4s ${spring}` }} />
+      {/* Semana | Materias | Profesores */}
+      <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:inline-grid sm:w-[26rem]" role="group" aria-label="Qué ver">
         {tabs.map(([v, label, Icon]) => (
-          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => { setRequest(null); setTeacherRequest(null); setView(v) }}
-            className={cn("relative flex items-center justify-center gap-1.5 rounded-lg py-2 transition-colors active:scale-95", view === v ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
-            <Icon className="size-4 max-[350px]:hidden" />{label}
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => { setRequest(null); setTeacherRequest(null); changeView(v) }}
+            className={cn("flex h-10 items-center justify-center gap-1.5 rounded-md font-medium transition-colors pointer-coarse:h-11",
+              view === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
+            <Icon aria-hidden className="size-4 max-[360px]:hidden" />{label}
           </button>
         ))}
       </div>
@@ -426,7 +457,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
           todayIdx={todayIdx}
           request={teacherRequest}
           onRequestHandled={clearTeacherRequest}
-          onOpenSubject={(subjectId) => { setRequest({ kind: "open", subjectId }); setView("materias") }}
+          onOpenSubject={(subjectId) => { setRequest({ kind: "open", subjectId }); changeView("materias") }}
         />
       ) : view === "materias" ? (
         <MateriasTab
@@ -443,121 +474,109 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
           timeLabel={timeLabel}
           onAddClass={(subjectId) => openNew(subjectId)}
           onEditClass={openEdit}
-          onOpenTeacher={(teacherId) => { setTeacherRequest({ kind: "open", teacherId }); setView("profesores") }}
+          onOpenTeacher={(teacherId) => { setTeacherRequest({ kind: "open", teacherId }); changeView("profesores") }}
           request={request}
           onRequestHandled={clearRequest}
         />
       ) : (
         <>
-      {/* Horario vacío: el momento natural para armarlo desde el PDF de la U (o, si prefieres, a mano) */}
+      {/* Horario vacío: armarlo desde el PDF de la universidad o, si prefieres, a mano */}
       {classes.length === 0 && (
         <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr]">
-          {/* toda la tarjeta abre el armado (el botón principal la cubre); «Empezar de cero» queda encima, como acción aparte */}
-          <div className="group relative animate-scale-in overflow-hidden rounded-2xl border bg-card p-6 text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-(--card-shadow)">
-            <div aria-hidden className="absolute -top-16 -right-16 size-48 rounded-full bg-brand/10 blur-2xl transition-transform duration-700 group-hover:scale-125" />
-            <div className="brand-fill relative mb-4 grid size-12 place-items-center rounded-xl"><Sparkles className="size-5" /></div>
-            <h3 className="relative text-lg font-semibold">{plan?.courses.length ? "Sigue armando tu horario" : "Ármalo desde el PDF de la U"}</h3>
-            <p className="relative mt-1 max-w-sm text-sm text-muted-foreground">
+          <section className="rounded-xl border bg-card p-5 sm:p-6">
+            <h3 className="text-lg font-semibold">{plan?.courses.length ? "Sigue armando tu horario" : "Ármalo con el PDF de tu universidad"}</h3>
+            <p className="mt-1 max-w-md text-muted-foreground">
               {plan?.courses.length
-                ? `Tienes ${plan.sel.length} materia${plan.sel.length === 1 ? "" : "s"} elegida${plan.sel.length === 1 ? "" : "s"} de la oferta${plan.file ? ` (${plan.file})` : ""}. Retoma donde ibas.`
-                : "Sube la oferta de horarios, marca tus materias y elige entre las combinaciones con menos huecos."}
+                ? `Elegiste ${plural(plan.sel.length, "materia", "materias")} de la oferta${plan.file ? ` (${plan.file})` : ""}. Retoma donde ibas.`
+                : "Sube la oferta de horarios que publica tu universidad, marca tus materias y elige la combinación con menos huecos."}
             </p>
             {resetAsk ? (
-              <div role="alert" className="relative z-10 mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-foreground/[0.05] p-3 text-sm">
+              <div role="alert" className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted p-3">
                 <span className="min-w-0 flex-1">Se borran el PDF y las materias que elegiste. Tu horario no cambia.</span>
-                <span className="flex gap-1.5">
-                  <Button variant="ghost" size="sm" onClick={() => setResetAsk(false)} className="h-9 rounded-lg">Cancelar</Button>
-                  <Button size="sm" onClick={() => { setSubjectConfigs((prev) => withPlan(prev, undefined)); setResetAsk(false); setPlanning(true) }} className="h-9 rounded-lg">Empezar de cero</Button>
+                <span className="flex gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setResetAsk(false)}>Cancelar</Button>
+                  <Button size="sm" onClick={() => { setSubjectConfigs((prev) => withPlan(prev, undefined)); setResetAsk(false); setPlanning(true) }}>Empezar de cero</Button>
                 </span>
               </div>
             ) : (
-              <div className="relative mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-                <button type="button" onClick={() => setPlanning(true)}
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-brand after:absolute after:inset-[-100vmax] after:content-[''] focus-visible:outline-none">
-                  {plan?.courses.length ? "Continuar" : <><FileUp className="size-4" /> Subir PDF de horarios</>}
-                  <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
-                </button>
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <Button onClick={() => setPlanning(true)} className="max-sm:w-full">
+                  {plan?.courses.length ? "Continuar" : <><FileUp className="mr-1.5 size-4" />Subir el PDF de horarios</>}
+                </Button>
                 {!!plan?.courses.length && (
-                  <button type="button" onClick={() => setResetAsk(true)}
-                    className="relative z-10 inline-flex min-h-9 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
-                    <RotateCcw className="size-3.5" /> Empezar de cero
-                  </button>
+                  <Button variant="ghost" onClick={() => setResetAsk(true)} className="text-muted-foreground max-sm:w-full">
+                    <RotateCcw className="mr-1.5 size-4" />Empezar de cero
+                  </Button>
                 )}
               </div>
             )}
-          </div>
-          <div className="flex animate-scale-in flex-col justify-center rounded-2xl border border-dashed px-6 py-6 [animation-delay:80ms]">
-            <div className="mb-3 grid size-10 place-items-center rounded-xl bg-foreground/[0.07]"><CalendarDays className="size-5" /></div>
+          </section>
+          <section className="flex flex-col justify-center rounded-xl border border-dashed p-5 sm:p-6">
             <h3 className="font-semibold">O agrégalo a mano</h3>
-            <p className="mt-1 mb-4 text-sm text-muted-foreground">
-              {subjects.length === 0 ? "Crea tus materias y ubícalas en la semana." : "Agrega tus clases una por una."}
-            </p>
-            {subjects.length === 0 ? (
-              <Button variant="outline" className="w-fit" onClick={() => { setRequest({ kind: "new" }); setView("materias") }}>Crear primera materia</Button>
-            ) : (
-              <Button variant="outline" className="w-fit" onClick={() => openNew()}>Agregar primera clase</Button>
-            )}
-          </div>
+            <p className="mt-1 mb-4 text-muted-foreground">Una clase a la vez: materia, días y hora. La materia la creas ahí mismo.</p>
+            <Button variant="outline" className="w-fit max-sm:w-full" onClick={() => openNew()}><Plus className="mr-1.5 size-4" />Agregar una clase</Button>
+          </section>
         </div>
       )}
 
       {classes.length > 0 && (
         <>
           {/* ───────── Móvil ───────── */}
-          <div className="space-y-4 sm:hidden">
-            {/* Selector de día con fecha y puntos de "hay clases" */}
-            <div className="relative grid grid-cols-5">
-              <span
-                aria-hidden
-                className="absolute inset-y-0 left-0 rounded-lg bg-foreground/[0.08]"
-                style={{ width: "20%", transform: `translateX(${selectedMobileDay * 100}%)`, transition: `transform .45s ${spring}` }}
-              />
-              {DAYS.map((d, i) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setSelectedMobileDay(i)}
-                  aria-label={d}
-                  aria-pressed={selectedMobileDay === i}
-                  className="relative flex select-none flex-col items-center gap-0.5 rounded-lg py-1.5 active:scale-95"
-                >
-                  <span className={cn("text-[10px] font-medium uppercase transition-colors", selectedMobileDay === i ? "text-foreground" : "text-muted-foreground")}>{SHORT[i]}</span>
-                  <span className={cn("num grid size-7 place-items-center rounded-full text-sm font-semibold transition-colors", i === todayIdx && "bg-primary text-primary-foreground")}>
-                    {weekDates?.[i] ?? "·"}
-                  </span>
-                  <span className={cn("size-1.5 rounded-full", classesForDay(i).length ? "bg-muted-foreground/60" : "bg-transparent")} />
-                </button>
-              ))}
+          <div className="space-y-3 sm:hidden">
+            {/* Días: fecha, cuántas clases hay y si alguna se cruza */}
+            <div role="group" aria-label="Día" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
+              {days.map((d) => {
+                const n = classesForDay(d).length
+                const clash = classes.some((c) => c.day === d && clashes.has(c.id))
+                const on = d === day
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setSelectedMobileDay(d)}
+                    aria-pressed={on}
+                    aria-label={`${DAYS[d]}${d === todayIdx ? " (hoy)" : ""}: ${n === 0 ? "sin clases" : plural(n, "clase", "clases")}${clash ? ", con un cruce" : ""}`}
+                    className={cn("flex min-h-[4.25rem] select-none flex-col items-center justify-center gap-0.5 rounded-lg border py-1 transition-colors",
+                      on ? "border-foreground bg-foreground text-background" : "border-transparent hover:bg-muted")}
+                  >
+                    <span className="text-xs font-medium">{DAY_SHORT[d]}</span>
+                    <span className={cn("num grid size-7 place-items-center rounded-full font-semibold", d === todayIdx && "bg-brand text-brand-foreground")}>
+                      {weekDates?.[d] ?? ""}
+                    </span>
+                    <span aria-hidden className={cn("flex h-4 items-center gap-0.5 text-xs tabular-nums", !on && "text-muted-foreground")}>
+                      {n || ""}{clash && <TriangleAlert className={cn("size-3", !on && "text-warning")} />}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <p className="num min-w-0 truncate text-sm text-muted-foreground">
-                <b className="font-semibold text-foreground">{DAYS[selectedMobileDay]}</b>
-                {` · ${dayList.length} clase${dayList.length === 1 ? "" : "s"}${dayList.length ? ` · ${Number.isInteger(dayHours) ? dayHours : dayHours.toFixed(1)} h` : ""}`}
+              <p className="min-w-0 tabular-nums text-muted-foreground" aria-live="polite">
+                <b className="font-semibold text-foreground">{DAYS[day]}</b>
+                {` · ${dayList.length === 0 ? "sin clases" : plural(dayList.length, "clase", "clases").replace(" ", "\u00a0")}${dayList.length ? ` · ${hoursText(dayHours)}\u00a0h` : ""}`}
               </p>
-              <div className="flex shrink-0 gap-1 rounded-lg bg-muted p-0.5 text-xs font-medium" role="group" aria-label="Tipo de vista">
-                {(["lista", "horas"] as const).map((v) => (
+              <div className="flex shrink-0 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver el día">
+                {([["lista", "Lista"], ["horas", "Por horas"]] as const).map(([v, label]) => (
                   <button
                     key={v}
                     type="button"
                     aria-pressed={mobileView === v}
                     onClick={() => setMobileView(v)}
-                    className={cn("rounded-md px-3 py-1.5 capitalize transition", mobileView === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}
+                    className={cn("h-9 rounded-md px-3 text-sm font-medium transition-colors", mobileView === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground")}
                   >
-                    {v}
+                    {label}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div key={selectedMobileDay} className="animate-rise touch-pan-y" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+            <div key={day} className="animate-fade-in touch-pan-y" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
               {mobileView === "lista" ? (
                 dayList.length === 0 ? (
-                  <div className="rounded-xl border border-dashed bg-card/60 px-4 py-10 text-center text-sm text-muted-foreground">
-                    Sin clases este día.
-                    {subjects.length > 0 && (
-                      <button type="button" onClick={() => openNew()} className="mt-3 block w-full text-foreground underline underline-offset-4">Agregar una clase</button>
-                    )}
+                  <div className="rounded-lg border border-dashed px-4 py-8 text-center text-muted-foreground">
+                    Sin clases el {DAYS[day].toLowerCase()}.
+                    <Button variant="outline" onClick={() => openNew()} className="mx-auto mt-3 flex"><Plus className="mr-1.5 size-4" />Agregar una clase</Button>
                   </div>
                 ) : (
                   <ol className="space-y-2">
@@ -571,38 +590,50 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       return (
                         <li key={c.id}>
                           {gap >= 30 && (
-                            <div className="my-2.5 flex items-center gap-3 pl-1 text-[11px] text-muted-foreground">
+                            <div className="my-2 flex items-center gap-3 pl-1 text-sm text-muted-foreground">
                               <span className="h-px w-5 bg-border" />
-                              <span className="num">Libre · {durText(gap)}</span>
+                              <span className="tabular-nums">Libre {durText(gap)}</span>
                               <span className="h-px flex-1 bg-border" />
                             </div>
                           )}
                           <button
                             type="button"
+                            data-ver={c.id}
                             onClick={() => openEdit(c)}
                             className={cn(
-                              "flex w-full items-stretch gap-3 rounded-xl border bg-card p-3 text-left transition duration-300 active:scale-[0.99]",
-                              st === "done" && "opacity-55",
-                              st === "live" && "border-foreground/40 shadow-(--card-shadow)",
+                              "flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted/50",
+                              st === "done" && "opacity-70",
+                              st === "live" && "border-now",
                             )}
                           >
-                            <span className="num flex w-[4.75rem] shrink-0 flex-col justify-between text-xs">
+                            <span className="num flex w-[4.5rem] shrink-0 flex-col text-sm">
                               <b className="font-semibold">{timeLabel(c.startTime)}</b>
                               <span className="text-muted-foreground">{timeLabel(c.endTime)}</span>
                             </span>
-                            <span className="w-1 shrink-0 rounded-full" style={{ background: subject.border }} />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold">{subject.name}</span>
-                              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                              <span className="flex items-start gap-2">
+                                <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: subject.border }} />
+                                <span className="line-clamp-2 font-semibold">{subject.name}</span>
+                              </span>
+                              <span className="mt-0.5 block text-muted-foreground">
                                 {[c.room, teacherOf(c), durText(c.endTime - c.startTime)].filter(Boolean).join(" · ")}
                               </span>
+                              {clashes.has(c.id) && (
+                                <span className="mt-1 flex items-start gap-1.5 text-warning">
+                                  <TriangleAlert aria-hidden className="mt-1 size-4 shrink-0" />Se cruza con {clashNames(c)}
+                                </span>
+                              )}
                               {st === "live" && (
-                                <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-foreground/10">
+                                <span role="progressbar" aria-label="Avance de la clase" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted">
                                   <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: subject.border }} />
                                 </span>
                               )}
                             </span>
-                            {st === "live" && <span className="h-fit shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">En curso</span>}
+                            {st === "live" && (
+                              <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-now">
+                                <span aria-hidden className="size-2 animate-glow rounded-full bg-now" />Ahora
+                              </span>
+                            )}
                           </button>
                         </li>
                       )
@@ -610,14 +641,14 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                   </ol>
                 )
               ) : (
-                <div className="overflow-hidden rounded-xl border bg-card">
+                <div className="overflow-hidden rounded-lg border bg-card">
                   <div className="flex overflow-hidden">
-                    <div className="relative w-12 shrink-0 border-r bg-muted/20" style={{ height: gridHeight }}>
+                    <div className="relative w-14 shrink-0 border-r" style={{ height: gridHeight }}>
                       {hours.map((h) => (
                         <div
                           key={h}
-                          className="num absolute right-0 left-0 flex items-start justify-end pr-2 text-[10px] font-medium text-muted-foreground"
-                          style={{ top: minutesToPx(h * 60) - 6 }}
+                          className="num absolute right-0 left-0 flex items-start justify-end pr-2 text-xs text-muted-foreground"
+                          style={{ top: minutesToPx(h * 60) - 7 }}
                         >
                           {hourLabel(h, settings.timeFormat)}
                         </div>
@@ -625,10 +656,10 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                     </div>
                     <div className="relative flex-1" style={{ height: gridHeight }}>
                       {hours.map((h) => (
-                        <div key={h} className="absolute left-0 right-0 border-t border-border/40" style={{ top: minutesToPx(h * 60) }} />
+                        <div key={h} className="absolute left-0 right-0 border-t border-border/60" style={{ top: minutesToPx(h * 60) }} />
                       ))}
-                      {nowLine(selectedMobileDay)}
-                      {dayList.map((c) => block(c, true))}
+                      {nowLine(day)}
+                      {(() => { const cols = clashColumns(dayList); return dayList.map((c) => block(c, true, cols.get(c.id))) })()}
                     </div>
                   </div>
                 </div>
@@ -637,23 +668,20 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
           </div>
 
           {/* ───────── Tablet / escritorio: semana completa ───────── */}
-          <div className="relative hidden animate-slide-up overflow-x-auto rounded-2xl border bg-card sm:block">
+          <div className="relative hidden overflow-x-auto rounded-xl border bg-card sm:block">
             <div className="relative min-w-[600px]">
               {/* Días */}
-              <div className="flex px-1 pt-2 pb-1.5">
+              <div className="flex px-1 py-2">
                 <div className="w-[4.5rem] shrink-0" />
-                {DAYS.map((d, i) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setSelectedMobileDay(i)}
-                    className="group mx-0.5 flex flex-1 items-center justify-center gap-2 rounded-lg py-1.5 transition duration-300 hover:bg-foreground/[0.06] active:scale-[0.97]"
-                  >
-                    <span className={cn("text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors", i === todayIdx ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")}>{SHORT[i]}</span>
-                    <span className={cn("num grid size-7 place-items-center rounded-full text-sm font-semibold transition-transform duration-300 group-hover:scale-110", i === todayIdx && "bg-primary text-primary-foreground")}>
-                      {weekDates?.[i] ?? ""}
+                {days.map((d) => (
+                  <div key={d} className="mx-0.5 flex flex-1 items-center justify-center gap-2">
+                    <span className={cn("font-semibold", d === todayIdx ? "text-foreground" : "text-muted-foreground")}>
+                      {DAY_SHORT[d]}{d === todayIdx && <span className="sr-only"> (hoy)</span>}
                     </span>
-                  </button>
+                    <span className={cn("num grid size-7 place-items-center rounded-full font-semibold", d === todayIdx && "bg-brand text-brand-foreground")}>
+                      {weekDates?.[d] ?? ""}
+                    </span>
+                  </div>
                 ))}
               </div>
 
@@ -663,46 +691,50 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                   {hours.map((h) => (
                     <div
                       key={h}
-                      className="num absolute right-0 left-0 flex items-start justify-end pr-3 text-[11px] text-muted-foreground/80"
-                      style={{ top: minutesToPx(h * 60) - 7 }}
+                      className="num absolute right-0 left-0 flex items-start justify-end pr-3 text-xs text-muted-foreground"
+                      style={{ top: minutesToPx(h * 60) - 8 }}
                     >
                       {hourLabel(h, settings.timeFormat)}
                     </div>
                   ))}
-                  {nowMin !== null && todayIdx >= 0 && todayIdx <= 4 && nowMin >= gridStartMin && nowMin <= gridEndMin && (
-                    <span className="num absolute right-1.5 z-10 -translate-y-1/2 rounded-md bg-destructive px-1.5 py-0.5 text-[10px] font-semibold text-white shadow" style={{ top: minutesToPx(nowMin) }}>
-                      {timeLabel(nowMin)}
+                  {nowVisible && (
+                    <span className="num absolute right-1.5 z-10 -translate-y-1/2 rounded-md bg-now px-1.5 py-0.5 text-xs font-semibold text-background" style={{ top: minutesToPx(nowMin!) }}>
+                      {timeLabel(nowMin!)}
                     </span>
                   )}
                 </div>
 
-                {DAYS.map((d, dayIndex) => (
-                  <div
-                    key={d}
-                    className={cn("relative flex-1 border-l border-border/50", subjects.length > 0 && "cursor-cell")}
-                    onMouseMove={(e) => hoverSlot(e, dayIndex)}
-                    onMouseLeave={() => setGhost(null)}
-                    onClick={(e) => clickSlot(e, dayIndex)}
-                  >
-                    {dayIndex === todayIdx && (
-                      <div aria-hidden className="pointer-events-none absolute inset-x-1 inset-y-0 rounded-xl bg-foreground/[0.04]" />
-                    )}
-                    {hours.map((h) => (
-                      <div key={h} className="absolute left-0 right-0 border-t border-dashed border-border/40" style={{ top: minutesToPx(h * 60) }} />
-                    ))}
-                    {nowLine(dayIndex)}
-                    {ghost?.day === dayIndex && (
-                      <div
-                        aria-hidden
-                        className="pointer-events-none absolute right-1.5 left-1.5 z-[5] grid animate-fade-in place-items-center rounded-lg border border-dashed border-foreground/30 bg-foreground/[0.04] text-xs text-muted-foreground"
-                        style={{ top: minutesToPx(ghost.min) + 1, height: PX_PER_HOUR * 2 - 3 }}
-                      >
-                        <span className="num flex items-center gap-1"><Plus className="size-3.5" />{timeLabel(ghost.min)}</span>
-                      </div>
-                    )}
-                    {classesForDay(dayIndex).map((c, i) => block(c, false, dayIndex * 70 + i * 60))}
-                  </div>
-                ))}
+                {days.map((d) => {
+                  const list = classesForDay(d)
+                  const cols = clashColumns(list)
+                  return (
+                    <div
+                      key={d}
+                      className="relative flex-1 cursor-cell border-l border-border/70"
+                      onMouseMove={(e) => hoverSlot(e, d)}
+                      onMouseLeave={() => setGhost(null)}
+                      onClick={(e) => clickSlot(e, d)}
+                    >
+                      {d === todayIdx && (
+                        <div aria-hidden className="pointer-events-none absolute inset-x-1 inset-y-0 rounded-lg bg-foreground/[0.04]" />
+                      )}
+                      {hours.map((h) => (
+                        <div key={h} className="absolute left-0 right-0 border-t border-dashed border-border/60" style={{ top: minutesToPx(h * 60) }} />
+                      ))}
+                      {nowLine(d)}
+                      {ghost?.day === d && (
+                        <div
+                          aria-hidden
+                          className="pointer-events-none absolute right-1 left-1 z-[5] grid place-items-center rounded-md border border-dashed border-foreground/30 bg-foreground/[0.04] text-sm text-muted-foreground"
+                          style={{ top: minutesToPx(ghost.min) + 1, height: PX_PER_HOUR * 2 - 3 }}
+                        >
+                          <span className="num flex items-center gap-1"><Plus className="size-3.5" />{timeLabel(ghost.min)}</span>
+                        </div>
+                      )}
+                      {list.map((c) => block(c, false, cols.get(c.id)))}
+                    </div>
+                  )
+                })}
               </div>
             </div>
           </div>

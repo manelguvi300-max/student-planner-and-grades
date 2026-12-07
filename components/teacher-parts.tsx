@@ -7,12 +7,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import {
-  DAYS, TEACHER_ROLES, initials, minutesToTime, timeToMinutes, subjectsOf,
+  DAYS, DAY_SHORT, TEACHER_ROLES, initials, minutesToTime, timeToMinutes, subjectsOf,
   type ClassSession, type OfficeSlot, type Subject, type Teacher,
 } from "@/lib/horario-data"
 
-const DAY_SHORT = ["L", "M", "Mi", "J", "V"]
-const SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie"]
 
 /* ───────────── Pequeños bloques reutilizables ───────────── */
 
@@ -87,7 +85,7 @@ export function deleteTeacher(ops: TeacherOps, teacherId: string) {
 /* ───────────── Horarios de asesoría ───────────── */
 
 const slotSort = (a: OfficeSlot, b: OfficeSlot) => a.day - b.day || a.start - b.start
-export const slotText = (sl: OfficeSlot, timeLabel: (m: number) => string) => `${SHORT[sl.day]} ${timeLabel(sl.start)}–${timeLabel(sl.end)}`
+export const slotText = (sl: OfficeSlot, timeLabel: (m: number) => string) => `${DAY_SHORT[sl.day]} ${timeLabel(sl.start)}–${timeLabel(sl.end)}`
 
 function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingRef, startOpen }: {
   slots: OfficeSlot[]
@@ -139,13 +137,13 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
       )}
       {open ? (
         <div className="animate-rise space-y-3 rounded-xl border bg-muted/30 p-3">
-          <div className="flex gap-1.5" role="group" aria-label="Días de la asesoría">
+          <div className="grid grid-cols-7 gap-1" role="group" aria-label="Días de la asesoría">
             {DAYS.map((name, i) => {
               const on = days.includes(i)
               return (
                 <button key={name} type="button" aria-pressed={on} aria-label={name} title={name}
                   onClick={() => setDays((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))}
-                  className={cn("grid h-9 flex-1 place-items-center rounded-lg border text-sm font-semibold transition active:scale-95", on ? "border-foreground bg-foreground text-background" : "bg-background text-muted-foreground hover:text-foreground")}>
+                  className={cn("grid h-10 place-items-center rounded-md border text-sm font-semibold transition-colors pointer-coarse:h-11", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
                   {DAY_SHORT[i]}
                 </button>
               )

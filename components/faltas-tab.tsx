@@ -18,6 +18,7 @@ import { useSettings } from "@/lib/settings"
 import { Ring } from "@/components/ui/ring"
 import { CountUp } from "@/components/ui/count-up"
 import {
+  todayIndex,
   type Subject, type Absence, type ClassSession, type SubjectConfig, type AbsenceMode, type AbsenceUnit,
   GLOBAL_CONFIG_KEY, hasOwnRule, absenceStatus, calcAbsenceLimit, fmtHours, getSubject, minutesToLabel, DEFAULT_PERCENT, DEFAULT_BLOCK_HOURS,
 } from "@/lib/horario-data"
@@ -209,8 +210,8 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
   // Asistencia de hoy: para cada clase que aún queda, ¿qué pasaría si faltaras? Solo se usa para avisar dónde no conviene faltar (lo que las tarjetas de abajo no dicen)
   type Level = "free" | "last" | "block" | "unknown"
   const nowMin = now ? now.getHours() * 60 + now.getMinutes() : 0
-  const todayIdx = now ? now.getDay() - 1 : -1 // 0 = lunes … 4 = viernes
-  const todayAll = todayIdx >= 0 && todayIdx <= 4
+  const todayIdx = now ? todayIndex(now) : -1 // 0 = lunes … 6 = domingo
+  const todayAll = todayIdx >= 0
     ? classes.filter((c) => c.day === todayIdx && visible.some((s) => s.id === c.subjectId)).sort((x, y) => x.startTime - y.startTime)
     : []
   const items = todayAll.filter((c) => c.endTime > nowMin).map((c) => {
