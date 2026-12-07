@@ -226,6 +226,10 @@
   input, textarea { caret-color: var(--brand); }
   /* Foco visible igual en toda la app: contorno sólido de 2 px en la tinta índigo (≥3:1 en ambos temas) */
   :focus-visible { outline: 2px solid var(--focus, var(--ring)) !important; outline-offset: 2px; }
+  /* En los campos donde se escribe, el foco es el mismo campo: borde índigo y un halo suave (sin doble marco) */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible, textarea:focus-visible, select:focus-visible {
+    outline: none !important; border-color: var(--focus, var(--ring)); box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus, var(--ring)) 22%, transparent);
+  }
   /* Al tocar algo se hunde un poco: confirma el toque sin esperar a la respuesta (en capa base: las utilidades mandan) */
   @media (prefers-reduced-motion: no-preference) {
     button, [role="button"], a { transition-property: scale, background-color, color, border-color, opacity; transition-duration: 0.15s; }

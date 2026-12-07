@@ -1,15 +1,17 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useId, useMemo, useRef, useState } from "react"
 import { Plus, Trash2, TriangleAlert, Home, UserRound, Clock, Search, Check, ChevronsUpDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { TimeSelect } from "@/components/ui/time-select"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/toast"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import {
-  DAYS, DAY_SHORT, getSubject, teachersOf, minutesToTime, timeToMinutes, subjectVars,
+  DAYS, DAY_SHORT, getSubject, teachersOf, subjectVars,
   type ClassSession, type ColorSwatch, type Subject, type Teacher,
 } from "@/lib/horario-data"
 import { ColorPicker, pickDefaultColor } from "./materias-tab"
@@ -66,8 +68,11 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
   const [creating, setCreating] = useState(subjects.length === 0)
   const [newName, setNewName] = useState("")
   const [newColor, setNewColor] = useState<ColorSwatch>(() => pickDefaultColor(subjects))
-  const [picking, setPicking] = useState(false)
+  // Materia: un campo normal donde se escribe; la lista aparece debajo mientras se busca
+  const [listOpen, setListOpen] = useState(!editing && !state.subjectId && subjects.length > 0)
   const [query, setQuery] = useState("")
+  const uid = useId()
+  const fieldRef = useRef<HTMLInputElement>(null)
 
   const subject = getSubject(subjects, subjectId)
   const teachers = subject ? teachersOf(subject, directory) : []
@@ -86,7 +91,8 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
 
   const norm = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
   const matches = subjects.filter((s) => norm(s.name).includes(norm(query.trim())))
-  function choose(id: string) { pickSubject(id); setPicking(false); setQuery("") }
+  function choose(id: string) { pickSubject(id); setListOpen(false); setQuery("") }
+  function startCreate() { setNewName(query.trim()); setCreating(true); setListOpen(false) }
 
   function pickSubject(id: string) {
     setSubjectId(id)
@@ -149,31 +155,38 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
         )}
       </div>
 
-      {/* Materia */}
+      {/* Materia: se escribe en el campo y se elige de la lista (o se crea) */}
       {section("Materia", null, (
-        <div className="space-y-2.5">
-          {subject && (
-            <button type="button" onClick={() => setPicking((v) => !v)} aria-expanded={picking}
-              className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-input bg-card px-3 py-2 text-left transition-colors hover:bg-muted/50">
-              <span className="size-3.5 shrink-0 rounded-full" style={{ backgroundColor: subject.bg, boxShadow: `0 0 0 1.5px ${subject.border}` }} />
-              <span className="min-w-0 flex-1 truncate font-medium">{subject.name}</span>
-              <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
-            </button>
+        <div className="space-y-2">
+          {!creating && (
+            <div className="relative">
+              {subject && !listOpen
+                ? <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 rounded-full" style={{ backgroundColor: subject.bg, boxShadow: `0 0 0 1.5px ${subject.border}` }} />
+                : <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />}
+              <Input ref={fieldRef} role="combobox" aria-expanded={listOpen} aria-controls={`${uid}-list`} aria-autocomplete="list" aria-label="Materia"
+                value={listOpen ? query : subject?.name ?? ""}
+                placeholder={subject ? subject.name : "Escribe para buscar o crear"}
+                onFocus={() => setListOpen(true)}
+                onClick={() => setListOpen(true)}
+                onChange={(e) => { setQuery(e.target.value); setListOpen(true) }}
+                onBlur={() => { if (subject) { setListOpen(false); setQuery("") } }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") { e.preventDefault(); if (matches[0]) choose(matches[0].id); else if (query.trim()) startCreate() }
+                  else if (e.key === "Escape" && subject && listOpen) { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setListOpen(false); setQuery(""); fieldRef.current?.blur() }
+                }}
+                className={cn("pl-9", subject && !listOpen && "pr-9 font-medium")} />
+              {subject && !listOpen && <ChevronsUpDown aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />}
+            </div>
           )}
-          {(picking || !subject) && !creating && (
-            <div className="overflow-hidden rounded-lg border border-input bg-card">
-              <div className="flex items-center gap-2 border-b px-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
-                <Search className="size-4 shrink-0 text-muted-foreground" />
-                <input autoFocus={!!subject} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar materia…" aria-label="Buscar materia"
-                  className="h-11 w-full bg-transparent text-base placeholder:text-muted-foreground focus-visible:!outline-none"
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (matches[0]) choose(matches[0].id) } }} />
-              </div>
-              <ul className="max-h-48 overflow-y-auto p-1" role="listbox" aria-label="Materias">
+          {listOpen && !creating && (
+            // tocar la lista no le quita el foco al campo (así no se cierra antes de elegir)
+            <div className="animate-fade-in overflow-hidden rounded-lg border bg-card" onMouseDown={(e) => e.preventDefault()}>
+              <ul id={`${uid}-list`} className="max-h-48 overflow-y-auto p-1" role="listbox" aria-label="Materias">
                 {matches.map((s) => {
                   const n = classes.filter((c) => c.subjectId === s.id).length
                   return (
                     <li key={s.id}>
-                      <button type="button" role="option" aria-selected={s.id === subjectId} onClick={() => choose(s.id)}
+                      <button type="button" role="option" aria-selected={s.id === subjectId} tabIndex={-1} onClick={() => choose(s.id)}
                         className="flex min-h-11 w-full items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-muted">
                         <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: s.bg, boxShadow: `0 0 0 1.5px ${s.border}` }} />
                         <span className="min-w-0 flex-1 truncate">{s.name}</span>
@@ -183,21 +196,24 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
                     </li>
                   )
                 })}
-                {matches.length === 0 && <li className="px-3 py-3 text-center text-muted-foreground">Ninguna materia coincide con «{query.trim()}».</li>}
+                {matches.length === 0 && <li className="px-3 py-3 text-center text-muted-foreground">Ninguna materia se llama «{query.trim()}».</li>}
               </ul>
-              <button type="button" onClick={() => { setNewName(query.trim()); setCreating(true); setPicking(false) }}
-                className="flex min-h-11 w-full items-center gap-2 border-t px-3 py-2 text-left font-medium text-brand transition-colors hover:bg-muted">
-                <Plus className="size-4" />{query.trim() && matches.length === 0 ? <>Crear «{query.trim()}»</> : "Nueva materia"}
+              <button type="button" tabIndex={-1} onClick={startCreate}
+                className="flex min-h-11 w-full items-center gap-2 border-t px-3 py-2 text-left font-medium transition-colors hover:bg-muted">
+                <Plus className="size-4" />{query.trim() ? <>Crear «{query.trim()}»</> : "Nueva materia"}
               </button>
             </div>
           )}
           {creating && (
             <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
-              <Input autoFocus aria-label="Nombre de la nueva materia" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nombre de la nueva materia" maxLength={60}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); createSubject() } }} />
+              <div className="space-y-1">
+                <Label htmlFor={`${uid}-new`} className="text-sm font-normal text-muted-foreground">Nombre de la nueva materia</Label>
+                <Input id={`${uid}-new`} autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej.: Cálculo II" maxLength={60}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); createSubject() } }} />
+              </div>
               <ColorPicker value={newColor} onChange={setNewColor} />
               <div className="flex justify-end gap-2">
-                {subjects.length > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => setCreating(false)}>Cancelar</Button>}
+                {subjects.length > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => { setCreating(false); setListOpen(!subject) }}>Cancelar</Button>}
                 <Button type="button" size="sm" onClick={createSubject} disabled={!newName.trim()}>Crear materia</Button>
               </div>
             </div>
@@ -223,16 +239,17 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
       {/* Hora y duración */}
       {section("Hora", <Clock className="size-3.5" />, (
         <div className="space-y-2.5">
-          <div className="flex items-center gap-3">
-            <Input type="time" aria-label="Hora de inicio" value={minutesToTime(start)} className="w-36"
-              onChange={(e) => e.target.value && setStart(timeToMinutes(e.target.value))} />
-            <span className="text-muted-foreground">
-              {customEnd ? "hasta" : timeOk ? <>termina a las <b className="tabular-nums text-foreground">{timeLabel(end)}</b></> : "—"}
-            </span>
-            {customEnd && (
-              <Input type="time" aria-label="Hora de fin" value={timeOk || end > 0 ? minutesToTime(Math.max(0, Math.min(end, 24 * 60 - 1))) : ""} className="w-36"
-                onChange={(e) => e.target.value && setDur(timeToMinutes(e.target.value) - start)} />
-            )}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label htmlFor={`${uid}-start`} className="text-sm font-normal text-muted-foreground">Empieza</Label>
+              <TimeSelect id={`${uid}-start`} value={start} label={timeLabel} onChange={(m) => m !== null && setStart(m)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor={`${uid}-end`} className="text-sm font-normal text-muted-foreground">Termina</Label>
+              {customEnd
+                ? <TimeSelect id={`${uid}-end`} value={timeOk ? end : null} empty="Elige" from={start + 15} to={23 * 60 + 45} label={timeLabel} onChange={(m) => m !== null && setDur(m - start)} />
+                : <p id={`${uid}-end`} className="flex h-10 items-center font-semibold tabular-nums pointer-coarse:h-11">{timeOk ? timeLabel(end) : "—"}</p>}
+            </div>
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Duración">
             {DURATIONS.map((m) => {
@@ -275,15 +292,21 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
       ))}
 
       {/* Salón y grupo */}
-      {section("Salón y grupo", <Home className="size-3.5" />, (
+      {section("Salón y grupo (opcional)", <Home className="size-3.5" />, (
         <div className="space-y-2.5">
-          <div className="grid grid-cols-[1fr_6.5rem] gap-2">
+          <div className="grid grid-cols-[1fr_6.5rem] items-end gap-3">
             {perDay && days.length > 1 ? (
-              <p className="self-center text-sm text-muted-foreground">Un salón por día, abajo.</p>
+              <p className="pb-2 text-sm text-muted-foreground">Un salón por día, abajo.</p>
             ) : (
-              <Input aria-label="Salón" value={room} onChange={(e) => setRoom(e.target.value)} placeholder="Salón (opcional)" />
+              <div className="space-y-1">
+                <Label htmlFor={`${uid}-room`} className="text-sm font-normal text-muted-foreground">Salón</Label>
+                <Input id={`${uid}-room`} value={room} onChange={(e) => setRoom(e.target.value)} placeholder="Ej.: B-201" />
+              </div>
             )}
-            <Input aria-label="Grupo" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="Grupo" />
+            <div className="space-y-1">
+              <Label htmlFor={`${uid}-group`} className="text-sm font-normal text-muted-foreground">Grupo</Label>
+              <Input id={`${uid}-group`} value={group} onChange={(e) => setGroup(e.target.value)} placeholder="Ej.: 61" />
+            </div>
           </div>
           {days.length > 1 && (
             <button type="button" onClick={() => setPerDay((v) => !v)} className="min-h-10 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
