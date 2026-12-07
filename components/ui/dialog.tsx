@@ -6,9 +6,52 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import { dirtyGuards } from "@/lib/use-sheet-back"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+type Guard = { dirty: React.MutableRefObject<boolean>; asking: boolean; keep: () => void; discard: () => void }
+const GuardContext = React.createContext<Guard | null>(null)
+
+/**
+ * Un formulario dentro de un Dialog avisa si tiene cambios sin guardar. Entonces cerrar con la X, tocando fuera,
+ * con Esc, arrastrando la hoja o con «Atrás» pregunta antes de descartar. «Cancelar» y «Guardar» cierran directo.
+ */
+function useDirty(dirty: boolean) {
+  const g = React.useContext(GuardContext)
+  React.useEffect(() => { if (g) g.dirty.current = dirty }, [g, dirty])
+  React.useEffect(() => () => { if (g) g.dirty.current = false }, [g])
+}
+
+function Dialog({ open, onOpenChange, dirty: dirtyProp, ...props }: DialogPrimitive.Root.Props & {
+  /** Cambios sin guardar, para quien es dueño del Dialog y del formulario a la vez (si no, useDirty desde adentro) */
+  dirty?: boolean
+}) {
+  const dirty = React.useRef(false)
+  if (dirtyProp !== undefined) dirty.current = dirtyProp
+  const [asking, setAsking] = React.useState(false)
+  const change = React.useRef(onOpenChange)
+  change.current = onOpenChange
+  React.useEffect(() => { if (!open) { setAsking(false); dirty.current = false } }, [open])
+  React.useEffect(() => {
+    if (!open) return
+    const ask = () => { if (!dirty.current) return false; setAsking(true); return true }
+    dirtyGuards.add(ask)
+    return () => { dirtyGuards.delete(ask) }
+  }, [open])
+  const guard = React.useMemo<Guard>(() => ({
+    dirty,
+    asking,
+    keep: () => setAsking(false),
+    discard: () => { dirty.current = false; setAsking(false); change.current?.(false, undefined as never) },
+  }), [asking])
+  return (
+    <GuardContext.Provider value={guard}>
+      <DialogPrimitive.Root data-slot="dialog" open={open} {...props}
+        onOpenChange={(o, details) => {
+          if (!o && dirty.current) { setAsking(true); return }
+          onOpenChange?.(o, details)
+        }} />
+    </GuardContext.Provider>
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -116,7 +159,17 @@ function DialogContent({
   // el Popup se monta dentro de un portal, después del primer render: por eso un ref con estado y no un useRef
   const [popupEl, setPopupEl] = React.useState<HTMLDivElement | null>(null)
   const closeRef = React.useRef<HTMLButtonElement>(null)
+  const keepRef = React.useRef<HTMLButtonElement>(null)
+  const guard = React.useContext(GuardContext)
   useSheetDrag(popupEl, () => closeRef.current?.click())
+  // si se arrastró para cerrar y hay cambios, la hoja vuelve a su sitio y pregunta
+  React.useEffect(() => {
+    if (!guard?.asking || !popupEl) return
+    popupEl.style.transition = "transform 0.35s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease"
+    popupEl.style.transform = ""
+    popupEl.style.opacity = ""
+    keepRef.current?.focus()
+  }, [guard?.asking, popupEl])
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -138,6 +191,18 @@ function DialogContent({
         </div>
         <DialogPrimitive.Close ref={closeRef} tabIndex={-1} aria-hidden className="hidden" />
         {children}
+        {guard?.asking && (
+          <div role="alertdialog" aria-labelledby="discard-title" aria-describedby="discard-desc" className="sheet-actions animate-rise z-20 space-y-3 sm:-mb-4 sm:rounded-b-xl">
+            <div>
+              <p id="discard-title" className="font-semibold">¿Salir sin guardar?</p>
+              <p id="discard-desc" className="text-sm text-muted-foreground">Lo que cambiaste en esta ventana se va a perder.</p>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button ref={keepRef} type="button" variant="ghost" onClick={guard.keep}>Seguir editando</Button>
+              <Button type="button" variant="destructive" onClick={guard.discard}>Salir sin guardar</Button>
+            </div>
+          </div>
+        )}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
@@ -227,6 +292,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  useDirty,
   DialogClose,
   DialogContent,
   DialogDescription,

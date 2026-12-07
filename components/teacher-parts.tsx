@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
 import { TimeSelect } from "@/components/ui/time-select"
 import { cn } from "@/lib/utils"
+import { useDirty } from "@/components/ui/dialog"
 import {
   DAYS, DAY_SHORT, TEACHER_ROLES, initials, subjectsOf,
   type ClassSession, type OfficeSlot, type Subject, type Teacher,
@@ -198,6 +199,10 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
   const [subjectIds, setSubjectIds] = useState<string[]>(() => (teacher ? subjectsOf(teacher.id, subjects).map((s) => s.id) : presetSubjectIds ?? []))
   const [tried, setTried] = useState(false)
   const [customRole, setCustomRole] = useState(() => !!teacher?.role && !TEACHER_ROLES.includes(teacher.role))
+
+  const snap = JSON.stringify([name.trim(), role.trim(), email.trim(), phone.trim(), office.trim(), hours.trim(), slots, subjectIds])
+  const [initialSnap] = useState(snap)
+  useDirty(snap !== initialSnap)
 
   const nameOk = name.trim().length > 0
   const emailOk = email.trim() === "" || /^\S+@\S+\.\S+$/.test(email.trim())

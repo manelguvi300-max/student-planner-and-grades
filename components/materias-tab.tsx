@@ -7,7 +7,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FieldGroup, FieldRow } from "@/components/ui/field-group"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import {
   COLORS_PALETTE, DAY_SHORT, borderFromBg, subjectVars, loadCustomColors, removeCustomColor, saveCustomColor, subjectsOf, teachersOf,
@@ -109,6 +109,9 @@ function SubjectForm({ subject, subjects, teachers, onCreateTeacher, onSave, onC
   const [ids, setIds] = useState<string[]>(subject?.teacherIds ?? [])
   const [credits, setCredits] = useState<number | undefined>(subject?.credits)
   const ok = name.trim().length > 0
+  const snap = JSON.stringify([name.trim(), color.bg, ids, credits])
+  const [initialSnap] = useState(snap)
+  useDirty(snap !== initialSnap)
 
   function addTeacher(n: string) {
     const id = onCreateTeacher(n) // efecto fuera del updater: si no, StrictMode lo ejecuta dos veces

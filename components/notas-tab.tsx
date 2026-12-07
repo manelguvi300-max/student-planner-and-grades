@@ -432,11 +432,13 @@ function GradeSheet({ open, isNew, grade, subjectName, maxWeight, fallbackName, 
     onSave({ name: gName.trim() || fallbackName, score: Math.round(s * 100) / 100, weight: Math.round(w * 100) / 100 })
   }
 
+  const fmt = (n?: number) => (n === undefined ? "" : String(n).replace(".", ","))
+  const dirty = open && (gName !== (grade?.name ?? "") || score !== fmt(grade?.score) || weight !== fmt(grade?.weight))
   const field = "num h-14 rounded-xl text-center text-2xl font-semibold"
   const lbl = "text-sm font-medium"
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+    <Dialog open={open} dirty={dirty} onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent className="gap-5 sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{isNew ? "Nueva nota" : "Editar nota"}</DialogTitle>

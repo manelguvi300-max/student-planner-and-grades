@@ -9,7 +9,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, useDirty,
 } from "@/components/ui/dialog"
 import { SubjectPicker } from "@/components/subject-picker"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
@@ -237,6 +237,10 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, onSave, onCancel, 
   const { settings } = useSettings()
   // modalidad, cuánto vale y notas: abiertos solo si el evento ya tiene algo ahí
   const [more, setMore] = useState(Boolean(initial && (initial.group === "grupal" || initial.weight > 0 || initial.notes?.trim())))
+
+  const snap = JSON.stringify([subjectId, title.trim(), date, time, kind, group, weight.trim(), notes.trim()])
+  const [initialSnap] = useState(snap)
+  useDirty(snap !== initialSnap)
 
   const w = weight.trim() === "" ? 0 : Number(weight.replace(",", "."))
   const weightBad = Number.isNaN(w) || w < 0 || w > 100

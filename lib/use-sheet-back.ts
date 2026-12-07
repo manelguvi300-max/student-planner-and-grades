@@ -10,7 +10,12 @@ import { useEffect, useId, useRef } from "react"
 const sheets = new Map<string, () => void>()
 let pushed = false
 
+/** Ventanas abiertas con cambios sin guardar: devuelven true si preguntan antes de cerrarse (ver ui/dialog). */
+export const dirtyGuards = new Set<() => boolean>()
+
 function onPop() {
+  // «Atrás» con cambios sin guardar: la hoja se queda y pregunta; la entrada del historial se repone
+  if ([...dirtyGuards].some((ask) => ask())) { window.history.pushState({ sheet: true }, ""); return }
   pushed = false // el usuario ya retiró la entrada
   window.removeEventListener("popstate", onPop)
   ;[...sheets.values()].forEach((close) => close())

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { TimeSelect } from "@/components/ui/time-select"
 import { SubjectPicker } from "@/components/subject-picker"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/toast"
 import { useSheetBack } from "@/lib/use-sheet-back"
@@ -70,6 +70,10 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
   const [newName, setNewName] = useState("")
   const [newColor, setNewColor] = useState<ColorSwatch>(() => pickDefaultColor(subjects))
   const uid = useId()
+
+  const snap = JSON.stringify([subjectId, days, start, dur, group, room, perDay, rooms, teacherId, newName.trim()])
+  const [initialSnap] = useState(snap)
+  useDirty(snap !== initialSnap)
 
   const subject = getSubject(subjects, subjectId)
   const teachers = subject ? teachersOf(subject, directory) : []
