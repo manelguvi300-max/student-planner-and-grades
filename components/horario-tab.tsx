@@ -248,7 +248,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   }
 
   /** Bloque de clase en la cuadrícula: color de la materia con borde completo; las que se cruzan van lado a lado. */
-  function block(c: ClassSession, mobile: boolean, pos = { col: 0, cols: 1 }) {
+  function block(c: ClassSession, mobile: boolean, pos = { col: 0, cols: 1 }, delay = 0) {
     const subject = getSubject(subjects, c.subjectId)
     if (!subject) return null
     const st = stateOf(c)
@@ -266,12 +266,12 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         aria-label={[subject.name, `${DAYS[c.day]} de ${timeLabel(c.startTime)} a ${timeLabel(c.endTime)}`, c.room, st === "live" && "en curso", clash && `se cruza con ${clashNames(c)}`].filter(Boolean).join(", ")}
         title={[subject.name, time, c.room, c.group && `Grupo ${c.group}`, teacher, clash && `Se cruza con ${clashNames(c)}`].filter(Boolean).join(" · ")}
         className={cn(
-          "subject-fill absolute overflow-hidden rounded-md border px-2 py-1.5 text-left text-xs leading-tight transition-[filter] hover:z-20 hover:brightness-[0.96]",
+          "subject-fill absolute animate-scale-in overflow-hidden rounded-md border px-2 py-1.5 text-left text-xs leading-tight transition-[filter,scale] hover:z-20 hover:brightness-[0.96]",
           st === "done" && "opacity-70",
           st === "live" && "z-10 ring-2 ring-now ring-offset-1 ring-offset-card",
         )}
         style={{
-          ...subjectVars(subject), top: minutesToPx(c.startTime) + 1, height: h,
+          ...subjectVars(subject), top: minutesToPx(c.startTime) + 1, height: h, animationDelay: `${delay}ms`,
           left: `calc(${pos.col} * (100% - 8px) / ${pos.cols} + 4px)`, width: `calc((100% - 8px) / ${pos.cols} - 2px)`,
         }}
       >
@@ -439,7 +439,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
           <button key={v} type="button" aria-pressed={view === v} onClick={() => { setRequest(null); setTeacherRequest(null); changeView(v) }}
             className={cn("flex h-10 items-center justify-center gap-1.5 rounded-md font-medium transition-colors pointer-coarse:h-11",
               view === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
-            <Icon aria-hidden className="size-4 max-[360px]:hidden" />{label}
+            <Icon aria-hidden className="size-4 max-[400px]:hidden" />{label}
           </button>
         ))}
       </div>
@@ -537,33 +537,33 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                     aria-pressed={on}
                     aria-label={`${DAYS[d]}${d === todayIdx ? " (hoy)" : ""}: ${n === 0 ? "sin clases" : plural(n, "clase", "clases")}${clash ? ", con un cruce" : ""}`}
                     className={cn("flex min-h-[4.25rem] select-none flex-col items-center justify-center gap-0.5 rounded-lg border py-1 transition-colors",
-                      on ? "border-foreground bg-foreground text-background" : "border-transparent hover:bg-muted")}
+                      on ? "border-border bg-muted text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/60")}
                   >
                     <span className="text-xs font-medium">{DAY_SHORT[d]}</span>
                     <span className={cn("num grid size-7 place-items-center rounded-full font-semibold", d === todayIdx && "bg-brand text-brand-foreground")}>
                       {weekDates?.[d] ?? ""}
                     </span>
                     <span aria-hidden className={cn("flex h-4 items-center gap-0.5 text-xs tabular-nums", !on && "text-muted-foreground")}>
-                      {n || ""}{clash && <TriangleAlert className={cn("size-3", !on && "text-warning")} />}
+                      {n || ""}{clash && <TriangleAlert className="size-3 text-warning" />}
                     </span>
                   </button>
                 )
               })}
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <p className="min-w-0 tabular-nums text-muted-foreground" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="whitespace-nowrap tabular-nums text-muted-foreground" aria-live="polite">
                 <b className="font-semibold text-foreground">{DAYS[day]}</b>
                 {` · ${dayList.length === 0 ? "sin clases" : plural(dayList.length, "clase", "clases").replace(" ", "\u00a0")}${dayList.length ? ` · ${hoursText(dayHours)}\u00a0h` : ""}`}
               </p>
-              <div className="flex shrink-0 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver el día">
+              <div className="flex shrink-0 gap-0.5 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver el día">
                 {([["lista", "Lista"], ["horas", "Por horas"]] as const).map(([v, label]) => (
                   <button
                     key={v}
                     type="button"
                     aria-pressed={mobileView === v}
                     onClick={() => setMobileView(v)}
-                    className={cn("h-9 rounded-md px-3 text-sm font-medium transition-colors", mobileView === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground")}
+                    className={cn("h-9 rounded-md px-2.5 text-sm font-medium transition-colors", mobileView === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground")}
                   >
                     {label}
                   </button>
@@ -579,7 +579,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                     <Button variant="outline" onClick={() => openNew()} className="mx-auto mt-3 flex"><Plus className="mr-1.5 size-4" />Agregar una clase</Button>
                   </div>
                 ) : (
-                  <ol className="space-y-2">
+                  <ol className="stagger space-y-2">
                     {dayList.map((c, i) => {
                       const subject = getSubject(subjects, c.subjectId)
                       if (!subject) return null
@@ -601,20 +601,18 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                             data-ver={c.id}
                             onClick={() => openEdit(c)}
                             className={cn(
-                              "flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted/50",
+                              "surface lift relative flex w-full items-stretch gap-3 rounded-xl border bg-card p-3 text-left",
                               st === "done" && "opacity-70",
                               st === "live" && "border-now",
                             )}
                           >
-                            <span className="num flex w-[4.5rem] shrink-0 flex-col text-sm">
+                            <span className="num flex w-14 shrink-0 flex-col text-sm">
                               <b className="font-semibold">{timeLabel(c.startTime)}</b>
                               <span className="text-muted-foreground">{timeLabel(c.endTime)}</span>
                             </span>
+                            <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: subject.border }} />
                             <span className="min-w-0 flex-1">
-                              <span className="flex items-start gap-2">
-                                <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: subject.border }} />
-                                <span className="line-clamp-2 font-semibold">{subject.name}</span>
-                              </span>
+                              <span className="line-clamp-2 font-semibold">{subject.name}</span>
                               <span className="mt-0.5 block text-muted-foreground">
                                 {[c.room, teacherOf(c), durText(c.endTime - c.startTime)].filter(Boolean).join(" · ")}
                               </span>
@@ -630,7 +628,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                               )}
                             </span>
                             {st === "live" && (
-                              <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-now">
+                              <span className="flex shrink-0 items-center gap-1.5 self-start text-sm font-medium text-now">
                                 <span aria-hidden className="size-2 animate-glow rounded-full bg-now" />Ahora
                               </span>
                             )}
@@ -731,7 +729,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                           <span className="num flex items-center gap-1"><Plus className="size-3.5" />{timeLabel(ghost.min)}</span>
                         </div>
                       )}
-                      {list.map((c) => block(c, false, cols.get(c.id)))}
+                      {list.map((c, i) => block(c, false, cols.get(c.id), Math.min(d * 45 + i * 30, 360)))}
                     </div>
                   )
                 })}

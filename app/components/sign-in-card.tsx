@@ -5,6 +5,7 @@ import Link from "next/link"
 import { AlertCircle, GraduationCap, Loader2 } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
+import { COLORS_PALETTE, subjectVars } from "@/lib/horario-data"
 
 /* Mismo formato que los accesos de Mi Espacio y Mis finanzas: vitrina temática a la izquierda (PC)
    y formulario a la derecha. El tema aquí es un horario semanal con su línea de "ahora". */
@@ -28,6 +29,8 @@ const CLASSES: [number, number, number, string, string][] = [
   [4, 12, 14, "Inglés", "A-12"],
 ]
 const pct = (h: number) => (((h - START_H) * 60) / SPAN) * 100
+// Mismos colores pastel que el horario de verdad
+const TINT: Record<string, number> = { "Cálculo II": 0, "Programación": 2, "Física": 1, "Inglés": 4, "Estadística": 5 }
 
 // Códigos de Better Auth → español, con el siguiente paso. Nunca se muestra un mensaje en inglés.
 const ERRORS: Record<string, string> = {
@@ -91,14 +94,14 @@ export function Week() {
           </div>
           {DAYS.map((d, di) => (
             <div key={d} className="relative border-l">
-              {CLASSES.filter((c) => c[0] === di).map(([, a, b, name, room]) => (
+              {CLASSES.filter((c) => c[0] === di).map(([, a, b, name, room], i) => (
                 <div
                   key={name + a}
-                  className="absolute inset-x-1 overflow-hidden rounded-md border border-brand/30 bg-brand/10 px-2 py-1.5"
-                  style={{ top: `${pct(a)}%`, height: `${pct(b) - pct(a)}%` }}
+                  className="subject-fill absolute inset-x-1 animate-scale-in overflow-hidden rounded-md border px-2 py-1.5"
+                  style={{ ...subjectVars(COLORS_PALETTE[TINT[name]]), top: `${pct(a)}%`, height: `${pct(b) - pct(a)}%`, animationDelay: `${200 + di * 60 + i * 40}ms` }}
                 >
-                  <p className="truncate text-xs font-medium">{name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{room}</p>
+                  <p className="truncate text-xs font-semibold">{name}</p>
+                  <p className="truncate text-xs opacity-75">{room}</p>
                 </div>
               ))}
             </div>

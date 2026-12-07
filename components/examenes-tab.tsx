@@ -17,6 +17,7 @@ import { useSheetBack } from "@/lib/use-sheet-back"
 import { Fab } from "@/components/fab"
 import { cn, fmtDate, revealFromUrl } from "@/lib/utils"
 import { useToast } from "@/components/toast"
+import { CountUp } from "@/components/ui/count-up"
 import { getSubject, subjectVars, resolveDone, minutesToLabel, timeToMinutes, allKinds, findKind, KIND_COLORS, type KindColor, type EventKind, type Subject, type Exam } from "@/lib/horario-data"
 import { useSettings } from "@/lib/settings"
 import { downloadIcs, googleCalendarUrl, type IcsEvent } from "@/lib/ics"
@@ -44,10 +45,9 @@ const ink = (c: KindColor) => `color-mix(in oklab, ${KIND_COLORS[c]} 75%, var(--
 const NONE = "__none" // en los filtros: eventos sin materia
 
 /** Colores de un evento: los de su materia o, si no tiene, los de su categoría. */
+/** Color de un evento: el de su materia; sin materia, un pastel del color del tipo (mismo estilo que las materias). */
 function eventTone(subject: Subject | undefined, kind: EventKind) {
-  return subject
-    ? { bg: subject.bg, border: subject.border, text: "#171717" }
-    : { bg: tint(kind.color, 24), border: KIND_COLORS[kind.color], text: ink(kind.color) }
+  return subject ?? { bg: `color-mix(in oklab, ${KIND_COLORS[kind.color]} 38%, white)`, border: KIND_COLORS[kind.color] }
 }
 
 type KindsApi = {
@@ -357,19 +357,17 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
   const meta = [exam.title && subject ? subject.name : "", exam.group === "grupal" ? "En grupo" : "", exam.weight > 0 ? `vale ${exam.weight} %` : ""].filter(Boolean)
 
   return (
-    <div className={cn("flex overflow-hidden rounded-lg border bg-card", exam.done && "opacity-75")}>
+    <div className={cn("surface flex overflow-hidden rounded-xl border bg-card transition-opacity", exam.done && "opacity-75")}>
       <button type="button" onClick={onEdit} data-ver={exam.id} aria-label={`Editar: ${title}${overdue ? " (atrasado)" : ""}`}
-        className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-3 pr-1 text-left transition-colors hover:bg-muted/50 lg:gap-4 lg:pl-4">
-        <span className="flex w-14 shrink-0 justify-center pt-0.5 lg:w-16">
+        className="lift relative flex min-w-0 flex-1 items-stretch gap-3 py-3 pl-3 pr-1 text-left lg:gap-4 lg:pl-4">
+        <span className={cn("flex w-12 shrink-0 justify-center pt-0.5 lg:w-14", !time && "max-sm:hidden")}>
           {time
             ? <span className="num text-sm font-semibold">{time}</span>
             : <span aria-hidden className="grid size-8 place-items-center rounded-md" style={{ background: tint(kind.color, 18), color: KIND_COLORS[kind.color] }}><Icon className="size-4" /></span>}
         </span>
+        <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: subject?.border ?? KIND_COLORS[kind.color] }} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-start gap-2">
-            {subject && <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: subject.border }} />}
-            <span className={cn("line-clamp-2 font-medium", exam.done && "text-muted-foreground line-through")}>{title}</span>
-          </span>
+          <span className={cn("line-clamp-2 font-medium", exam.done && "text-muted-foreground line-through")}>{title}</span>
           {overdue && <span className="mt-0.5 block text-sm font-semibold text-destructive">Atrasado · venció el {fmtDate(dateOf(exam.date))}</span>}
           <span className="mt-0.5 block text-sm text-muted-foreground">
             {showDate && !overdue && <span className="text-foreground/80">{fmtDate(dateOf(exam.date))} · </span>}
@@ -382,7 +380,7 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
       <button type="button" onClick={onToggleDone} aria-pressed={Boolean(exam.done)} aria-label={exam.done ? `Marcar «${title}» como pendiente` : `Marcar «${title}» como hecho`}
         className="grid w-14 shrink-0 place-items-center transition-colors hover:bg-muted/60 lg:w-16">
         <span className={cn("grid size-7 place-items-center rounded-full border-2 transition-colors", exam.done ? "border-success bg-success text-background" : "border-input")}>
-          {exam.done && <Check className="size-4" strokeWidth={3} />}
+          {exam.done && <Check className="size-4 animate-pop" strokeWidth={3} />}
         </span>
       </button>
     </div>
@@ -508,11 +506,10 @@ function CalendarView({ exams, subjects, kinds, renderExam, onAdd }: {
                   {list.slice(0, 3).map((e, i) => {
                     const s = getSubject(subjects, e.subjectId)
                     const k = findKind(kinds, e.kind)
-                    const t = eventTone(s, k)
                     const label = e.title && s ? `${s.name}: ${e.title}` : e.title || s?.name || k.name
                     return (
-                      <span key={e.id} title={label} className={cn("truncate rounded-sm border px-1 py-px text-xs font-semibold leading-tight lg:line-clamp-2 lg:whitespace-normal", s && "subject-fill", i === 2 && "hidden lg:block", e.done && "line-through opacity-60")}
-                        style={s ? subjectVars(s) : { backgroundColor: t.bg, color: t.text, borderColor: t.border }}>
+                      <span key={e.id} title={label} className={cn("subject-fill truncate rounded-sm border px-1 py-px text-xs font-semibold leading-tight lg:line-clamp-2 lg:whitespace-normal", i === 2 && "hidden lg:block", e.done && "line-through opacity-60")}
+                        style={subjectVars(eventTone(s, k))}>
                         {label}
                       </span>
                     )
@@ -709,6 +706,8 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
 
   const pending = visible.filter((e) => e.date >= todayStr && !e.done)
   const next = pending[0]
+  const weekCount = pending.filter((e) => daysUntil(e.date) < 7).length
+  const doneCount = visible.filter((e) => e.done).length
 
   // franja de la semana: hoy + 6 días
   const stripDays: StripDay[] = Array.from({ length: 7 }, (_, i) => {
@@ -788,7 +787,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
           <span className={cn("font-semibold", t.title === "Hoy" && "text-brand")}>{t.title}</span>
           <span className="text-sm text-muted-foreground">{t.sub}</span>
         </h4>
-        <div className="space-y-2">{g.list.map((e) => card(e))}</div>
+        <div className="stagger space-y-2">{g.list.map((e) => card(e))}</div>
       </section>
     )
   }
@@ -819,6 +818,27 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
 
       {/* Panel lateral en PC (próximos 7 días); en móvil y tablet la franja queda fija arriba */}
       <div className="contents lg:sticky lg:top-10 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:flex lg:flex-col lg:gap-4">
+        {viewMode === "list" && visible.length > 0 && (
+          <div className="surface hidden rounded-xl border bg-card p-4 lg:block">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">Próximo</p>
+                <p className="truncate text-lg font-semibold leading-tight">{next ? dueLabel(daysUntil(next.date)) : "—"}</p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">Esta semana</p>
+                <p className="text-lg font-semibold leading-tight"><CountUp value={weekCount} /></p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">Hechos</p>
+                <p className="text-lg font-semibold leading-tight"><CountUp value={doneCount} /><span className="text-sm font-normal text-muted-foreground"> de {visible.length}</span></p>
+              </div>
+            </div>
+            <div role="progressbar" aria-label="Eventos hechos" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={visible.length} className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="bar-fill h-full rounded-full bg-success" style={{ width: `${(doneCount / visible.length) * 100}%` }} />
+            </div>
+          </div>
+        )}
         {viewMode === "list" && visible.length > 0 && <WeekStrip days={stripDays} active={activeDay} onPick={jumpTo} />}
       </div>
 
