@@ -210,8 +210,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     return classes.filter((c) => c.day === d).sort((a, b) => a.startTime - b.startTime)
   }
 
-  // vista móvil (lista o cuadrícula de horas)
-  const [mobileView, setMobileView] = useState<"lista" | "horas">("lista")
+  // vista móvil: la lista de un día, o la semana entera en pequeño (como en PC)
+  const [mobileView, setMobileView] = useState<"lista" | "semana">("lista")
   // fantasma "+" al pasar el cursor por un hueco de la semana (escritorio): clic = nueva clase ahí
   const [ghost, setGhost] = useState<{ day: number; min: number } | null>(null)
 
@@ -248,12 +248,13 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   }
 
   /** Bloque de clase en la cuadrícula: color de la materia con borde completo; las que se cruzan van lado a lado. */
-  function block(c: ClassSession, mobile: boolean, pos = { col: 0, cols: 1 }, delay = 0) {
+  function block(c: ClassSession, mobile: boolean, pos = { col: 0, cols: 1 }, delay = 0, tight = false) {
     const subject = getSubject(subjects, c.subjectId)
     if (!subject) return null
     const st = stateOf(c)
-    const h = Math.max(durationPx(c.startTime, c.endTime) - 3, 28)
-    const compact = h < 44
+    const h = Math.max(durationPx(c.startTime, c.endTime) - 3, tight ? 20 : 28)
+    const compact = tight || h < 44
+    const gap = tight ? 2 : 4 // margen a cada lado dentro de la columna del día
     const clash = clashes.has(c.id)
     const teacher = teacherOf(c)
     const time = `${timeLabel(c.startTime)}–${timeLabel(c.endTime)}`
@@ -266,17 +267,22 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         aria-label={[subject.name, `${DAYS[c.day]} de ${timeLabel(c.startTime)} a ${timeLabel(c.endTime)}`, c.room, st === "live" && "en curso", clash && `se cruza con ${clashNames(c)}`].filter(Boolean).join(", ")}
         title={[subject.name, time, c.room, c.group && `Grupo ${c.group}`, teacher, clash && `Se cruza con ${clashNames(c)}`].filter(Boolean).join(" · ")}
         className={cn(
-          "subject-fill absolute animate-scale-in overflow-hidden rounded-md border px-2 py-1.5 text-left text-xs leading-tight transition-[filter,scale] hover:z-20 hover:brightness-[0.96]",
+          "subject-fill absolute animate-scale-in overflow-hidden rounded-md border text-left text-xs leading-tight transition-[filter,scale] hover:z-20 hover:brightness-[0.96]",
+          tight ? "hyphens-auto px-1 py-1 [overflow-wrap:anywhere]" : "px-2 py-1.5",
           st === "done" && "opacity-70",
           st === "live" && "z-10 ring-2 ring-now ring-offset-1 ring-offset-card",
         )}
         style={{
           ...subjectVars(subject), top: minutesToPx(c.startTime) + 1, height: h, animationDelay: `${delay}ms`,
-          left: `calc(${pos.col} * (100% - 8px) / ${pos.cols} + 4px)`, width: `calc((100% - 8px) / ${pos.cols} - 2px)`,
+          left: `calc(${pos.col} * (100% - ${gap * 2}px) / ${pos.cols} + ${gap}px)`, width: `calc((100% - ${gap * 2}px) / ${pos.cols} - 2px)`,
         }}
       >
-        {clash && <TriangleAlert aria-hidden className="float-right ml-1 size-3.5 shrink-0" />}
-        <span className={cn("block font-semibold", compact ? "line-clamp-1" : "line-clamp-2")}>{subject.name}</span>
+        {clash && <TriangleAlert aria-hidden className={tight ? "absolute bottom-0.5 right-0.5 size-3" : "float-right ml-1 size-3.5 shrink-0"} />}
+        <span className={cn("block font-semibold", !tight && (compact ? "line-clamp-1" : "line-clamp-2"))}
+          // en la semana del teléfono, el nombre usa todas las líneas que quepan en el bloque
+          style={tight ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.floor((h - 8) / 16)), overflow: "hidden" } : undefined}>
+          {subject.name}
+        </span>
         {!compact && <span className="mt-0.5 block tabular-nums opacity-80">{time}</span>}
         {!compact && c.room && h >= 90 && <span className="block truncate opacity-80">{c.room}</span>}
         {!mobile && h >= 110 && teacher && <span className="block truncate opacity-80">{teacher}</span>}
@@ -523,8 +529,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         <>
           {/* ───────── Móvil ───────── */}
           <div className="space-y-3 sm:hidden">
-            {/* Días: fecha, cuántas clases hay y si alguna se cruza */}
-            <div role="group" aria-label="Día" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
+            {/* Días: fecha, cuántas clases hay y si alguna se cruza (en la vista Semana ya están en la cuadrícula) */}
+            {mobileView === "lista" && <div role="group" aria-label="Día" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
               {days.map((d) => {
                 const n = classesForDay(d).length
                 const clash = classes.some((c) => c.day === d && clashes.has(c.id))
@@ -549,15 +555,17 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                   </button>
                 )
               })}
-            </div>
+            </div>}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="whitespace-nowrap tabular-nums text-muted-foreground" aria-live="polite">
+                {mobileView === "semana" ? <b className="font-semibold text-foreground">Toda la semana</b> : <>
                 <b className="font-semibold text-foreground">{DAYS[day]}</b>
                 {` · ${dayList.length === 0 ? "sin clases" : plural(dayList.length, "clase", "clases").replace(" ", "\u00a0")}${dayList.length ? ` · ${hoursText(dayHours)}\u00a0h` : ""}`}
+              </>}
               </p>
-              <div className="flex shrink-0 gap-0.5 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver el día">
-                {([["lista", "Lista"], ["horas", "Por horas"]] as const).map(([v, label]) => (
+              <div className="flex shrink-0 gap-0.5 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver el horario">
+                {([["lista", "Día"], ["semana", "Semana"]] as const).map(([v, label]) => (
                   <button
                     key={v}
                     type="button"
@@ -571,7 +579,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
               </div>
             </div>
 
-            <div key={day} className="animate-fade-in touch-pan-y" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+            <div key={mobileView === "semana" ? "semana" : day} className="animate-fade-in touch-pan-y"
+              onTouchStart={mobileView === "lista" ? handleTouchStart : undefined} onTouchEnd={mobileView === "lista" ? handleTouchEnd : undefined}>
               {mobileView === "lista" ? (
                 dayList.length === 0 ? (
                   <div className="rounded-lg border border-dashed px-4 py-8 text-center text-muted-foreground">
@@ -639,26 +648,41 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                   </ol>
                 )
               ) : (
-                <div className="overflow-hidden rounded-lg border bg-card">
-                  <div className="flex overflow-hidden">
-                    <div className="relative w-14 shrink-0 border-r" style={{ height: gridHeight }}>
+                // La semana entera en pequeño: mismos bloques y la misma línea de «ahora» que en PC
+                <div className="overflow-hidden rounded-xl border bg-card">
+                  <div className="flex border-b">
+                    <div className="w-8 shrink-0" />
+                    {days.map((d) => (
+                      <button key={d} type="button" onClick={() => { setSelectedMobileDay(d); setMobileView("lista") }}
+                        aria-label={`Ver la lista del ${DAYS[d].toLowerCase()}${d === todayIdx ? " (hoy)" : ""}`}
+                        className="flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-l border-border/70 py-1 text-xs transition-colors hover:bg-muted/60">
+                        <span className={cn("font-medium", d === todayIdx ? "text-foreground" : "text-muted-foreground")}>{DAY_SHORT[d]}</span>
+                        <span className={cn("num grid size-6 place-items-center rounded-full font-semibold", d === todayIdx && "bg-brand text-brand-foreground")}>{weekDates?.[d] ?? ""}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex" style={{ height: gridHeight }}>
+                    <div className="relative w-8 shrink-0">
                       {hours.map((h) => (
-                        <div
-                          key={h}
-                          className="num absolute right-0 left-0 flex items-start justify-end pr-2 text-xs text-muted-foreground"
-                          style={{ top: minutesToPx(h * 60) - 7 }}
-                        >
-                          {hourLabel(h, settings.timeFormat)}
+                        <span key={h} className="num absolute right-1.5 text-xs text-muted-foreground" style={{ top: minutesToPx(h * 60) - 8 }}>
+                          {settings.timeFormat === "12h" ? h % 12 || 12 : h}
+                        </span>
+                      ))}
+                    </div>
+                    {days.map((d) => {
+                      const list = classesForDay(d)
+                      const cols = clashColumns(list)
+                      return (
+                        <div key={d} className="relative min-w-0 flex-1 border-l border-border/70">
+                          {d === todayIdx && <div aria-hidden className="pointer-events-none absolute inset-0 bg-foreground/[0.04]" />}
+                          {hours.map((h) => (
+                            <div key={h} className="absolute inset-x-0 border-t border-dashed border-border/60" style={{ top: minutesToPx(h * 60) }} />
+                          ))}
+                          {nowLine(d)}
+                          {list.map((c, i) => block(c, true, cols.get(c.id), Math.min(d * 40 + i * 30, 320), true))}
                         </div>
-                      ))}
-                    </div>
-                    <div className="relative flex-1" style={{ height: gridHeight }}>
-                      {hours.map((h) => (
-                        <div key={h} className="absolute left-0 right-0 border-t border-border/60" style={{ top: minutesToPx(h * 60) }} />
-                      ))}
-                      {nowLine(day)}
-                      {(() => { const cols = clashColumns(dayList); return dayList.map((c) => block(c, true, cols.get(c.id))) })()}
-                    </div>
+                      )
+                    })}
                   </div>
                 </div>
               )}
