@@ -7,6 +7,7 @@ import { useSheetBack } from "@/lib/use-sheet-back"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
+import { useToast } from "@/components/toast"
 import { subjectsOf, type ClassSession, type Subject, type Teacher } from "@/lib/horario-data"
 import { Avatar, CopyButton, TeacherForm, deleteTeacher, saveTeacher, slotText, teacherColor, toggleAssign, type TeacherOps } from "./teacher-parts"
 import { AsesoriasView } from "./asesorias-view"
@@ -36,7 +37,7 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
   const ops: TeacherOps = { subjects, setSubjects, setTeachers, setClasses }
   const [mode, setMode] = useState<"directorio" | "asesorias">("directorio")
   const [dlg, setDlg] = useState<Dlg | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const toast = useToast()
   const [query, setQuery] = useState("")
 
   const hasOfficeHours = teachers.some((t) => t.slots?.length)
@@ -44,7 +45,6 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
 
   useEffect(() => {
     if (!request) return
-    setConfirmDelete(false)
     setMode("directorio")
     setDlg(request.kind === "new" ? { view: "form" } : { view: "detail", teacherId: request.teacherId })
     onRequestHandled()
@@ -53,9 +53,21 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
   const sorted = useMemo(() => [...teachers].sort((a, b) => a.name.localeCompare(b.name, "es")), [teachers])
   const shown = query.trim() ? sorted.filter((t) => norm(`${t.name} ${t.role ?? ""} ${subjectsOf(t.id, subjects).map((s) => s.name).join(" ")}`).includes(norm(query.trim()))) : sorted
   const current = dlg?.teacherId ? teachers.find((t) => t.id === dlg.teacherId) : undefined
-  const close = () => { setDlg(null); setConfirmDelete(false) }
+  const close = () => setDlg(null)
   useSheetBack(dlg !== null, close)
-  const open = (next: Dlg) => { setConfirmDelete(false); setDlg(next) }
+  const open = (next: Dlg) => setDlg(next)
+
+  function removeTeacher(t: Teacher) {
+    const subjectIds = subjects.filter((s) => s.teacherIds?.includes(t.id)).map((s) => s.id)
+    const classIds = classes.filter((c) => c.teacherId === t.id).map((c) => c.id)
+    deleteTeacher(ops, t.id)
+    close()
+    toast(`${t.name || "Profesor"} eliminado`, () => {
+      setTeachers((prev) => (prev.some((x) => x.id === t.id) ? prev : [...prev, t]))
+      setSubjects((prev) => prev.map((s) => (subjectIds.includes(s.id) && !s.teacherIds?.includes(t.id) ? { ...s, teacherIds: [...(s.teacherIds ?? []), t.id] } : s)))
+      setClasses((prev) => prev.map((c) => (classIds.includes(c.id) ? { ...c, teacherId: t.id } : c)))
+    })
+  }
 
   function onSave(data: Omit<Teacher, "id">, subjectIds: string[]) {
     const id = saveTeacher(ops, current?.id, data, subjectIds)
@@ -179,19 +191,10 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
         </section>
 
         <div className="border-t pt-3">
-          {confirmDelete ? (
-            <div className="space-y-2.5 rounded-lg bg-destructive/10 p-3 text-sm">
-              <p>Se eliminará a <b>{t.name}</b> de tus profesores y de las clases donde estaba asignado. No se puede deshacer.</p>
-              <div className="flex justify-end gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Cancelar</Button>
-                <Button size="sm" variant="destructive" onClick={() => { deleteTeacher(ops, t.id); close() }}>Eliminar profesor</Button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition hover:text-destructive">
-              <Trash2 className="size-3.5" />Eliminar profesor
-            </button>
-          )}
+          {/* Sin paso de confirmación: al borrar aparece «Deshacer» (lo devuelve a sus materias y clases) */}
+          <button type="button" onClick={() => removeTeacher(t)} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive">
+            <Trash2 className="size-4" />Eliminar profesor
+          </button>
         </div>
       </>
     )
