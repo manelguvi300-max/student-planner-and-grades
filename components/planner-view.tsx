@@ -350,10 +350,11 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         {inMaterias && (
           <div className="mb-4 lg:hidden">
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Qué ver de tus materias">
-              {[{ v: "notas", label: "Notas", Icon: BookCheck }, { v: "faltas", label: "Faltas", Icon: UserX }, { v: "profesores", label: "Profesores", Icon: Users }].map(({ v, label, Icon }) => (
+              {/* solo texto: con la letra grande del teléfono, un icono al lado cortaría «Profesores» */}
+              {[{ v: "notas", label: "Notas" }, { v: "faltas", label: "Faltas" }, { v: "profesores", label: "Profesores" }].map(({ v, label }) => (
                 <button key={v} type="button" aria-pressed={tab === v} onClick={() => go(v, true)}
-                  className={cn("flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-sm font-semibold transition-colors", tab === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
-                  <Icon aria-hidden className={cn("size-4 shrink-0 max-[400px]:hidden", tab === v && "text-brand")} /><span className="truncate">{label}</span>
+                  className={cn("flex h-11 min-w-0 items-center justify-center rounded-lg px-1 text-sm font-semibold transition-colors", tab === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
+                  <span className="truncate">{label}</span>
                 </button>
               ))}
             </div>

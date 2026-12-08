@@ -85,7 +85,7 @@ export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, no
             else if (e.key === "Enter" && open) { e.preventDefault(); if (count) pickAt(act) }
             else if (e.key === "Escape" && open && (selected || none)) { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); close(); field.current?.blur() }
           }}
-          className={cn(bare ? BARE : "pl-9", selected && !open && "pr-9 font-medium", invalid && bare && "text-destructive placeholder:text-destructive")} />
+          className={cn(bare ? BARE : "pl-9", selected && !open && "pr-9 font-medium text-ellipsis", invalid && bare && "text-destructive placeholder:text-destructive")} />
         {selected && !open && <ChevronsUpDown aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />}
       </div>
 

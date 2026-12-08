@@ -1,14 +1,18 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
-import { AlertTriangle, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Eye, EyeOff, Plus, RotateCcw, Target, Trash2 } from "lucide-react"
+import { AlertTriangle, BookOpen, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Eye, EyeOff, Hash, Percent, Plus, RotateCcw, Target, Trash2, Type } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Ring } from "@/components/ui/ring"
 import { CountUp } from "@/components/ui/count-up"
+import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
+import { SubjectPicker } from "@/components/subject-picker"
+import { Fab } from "@/components/fab"
+import { useToast } from "@/components/toast"
 import { useSheetBack } from "@/lib/use-sheet-back"
-import { cn, fmt as fmtN, revealFromUrl } from "@/lib/utils"
+import { cn, fmt as fmtN, reveal, revealFromUrl } from "@/lib/utils"
 import {
   PASSING_GRADE,
   GLOBAL_CONFIG_KEY,
@@ -95,6 +99,23 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
   const lost = infos.filter((i) => i.lost).length
   const noGrades = infos.filter((i) => i.gradeTone === "none").length
 
+  // «+ Nueva nota» (abajo, en el celular): primero se elige la materia
+  const toast = useToast()
+  const [quick, setQuick] = useState({ open: false, subjectId: "" })
+  const quickGrades = grades[quick.subjectId] ?? []
+  const left = (id: string) => 100 - coveredWeight(grades[id] ?? [])
+  function addQuick(v: { name: string; score: number; weight: number }) {
+    const sid = quick.subjectId
+    const g: Grade = { id: crypto.randomUUID(), ...v }
+    setGrades((prev) => ({ ...prev, [sid]: [...(prev[sid] ?? []), g] }))
+    setQuick((q) => ({ ...q, open: false }))
+    if (hiddenSubjects.includes(sid)) onToggleHidden(sid)
+    setExpanded((prev) => ({ ...prev, [sid]: true }))
+    reveal(sid)
+    toast(`Nota agregada en ${subjects.find((s) => s.id === sid)?.name ?? "la materia"}.`,
+      () => setGrades((prev) => ({ ...prev, [sid]: (prev[sid] ?? []).filter((x) => x.id !== g.id) })))
+  }
+
   // Al llegar desde Hoy (?ver=<materia>): abre esa materia y la resalta. Una sola vez (en desarrollo React repite los efectos).
   const opened = useRef(false)
   useEffect(() => {
@@ -137,41 +158,43 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
 
   return (
     <div className="space-y-6">
-      <section className="surface rounded-xl border bg-card p-4 sm:p-6">
-        {graded === null || avg === null ? (
-          <>
-            <h2 className="text-xl font-semibold tracking-tight">Aún no tienes notas</h2>
-            <p className="mt-1 text-muted-foreground">Abre una materia y agrega su primera nota: aquí verás tu promedio y cuánto necesitas para aprobar.</p>
-          </>
-        ) : (
-          <div className="flex items-center gap-4 sm:gap-6">
-            {/* el anillo se llena hasta tu promedio (sobre 5) y cambia de color: verde si vas aprobando, ámbar si no */}
-            <Ring value={graded / 5} size={88} stroke={7} className={graded >= PASSING_GRADE ? "text-success" : "text-warning"}>
-              <span className="text-center leading-none">
-                <CountUp value={graded} decimals={2} className="text-xl font-semibold" />
-                <span className="mt-1 block text-xs text-muted-foreground">de 5</span>
-              </span>
+      <h2 className="sr-only">Notas</h2>
+      {graded === null || avg === null ? (
+        <section className="surface rounded-xl border bg-card p-4 sm:p-6">
+          <h2 className="text-xl font-semibold tracking-tight">Aún no tienes notas</h2>
+          <p className="mt-1 text-muted-foreground">Abre una materia y agrega su primera nota: aquí verás tu promedio y cuánto necesitas para aprobar.</p>
+        </section>
+      ) : (
+        // Dos líneas: el promedio y cómo van las materias. Tocarla muestra de dónde sale la cifra.
+        <details className="surface group rounded-xl border bg-card">
+          <summary className="lift flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 sm:gap-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+            {/* el anillo se llena hasta tu promedio (sobre 5): verde si vas aprobando, ámbar si no */}
+            <Ring value={graded / 5} size={64} stroke={6} className={graded >= PASSING_GRADE ? "text-success" : "text-warning"}>
+              <CountUp value={graded} decimals={2} className="text-lg font-semibold" />
             </Ring>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-xl font-semibold tracking-tight">Tu promedio</h2>
-              <p className="text-sm text-muted-foreground">
-                De lo calificado{weighted && <span className="max-sm:hidden">, por créditos</span>} · acumulado <span className="num">{fmt(avg)}</span>
-              </p>
-              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                {lost > 0 && (
-                  <li className="flex items-center gap-1.5 font-medium text-destructive"><CircleAlert aria-hidden className="size-4 shrink-0" />{lost} perdida{lost === 1 ? "" : "s"} por faltas</li>
-                )}
-                {gradeRisk > 0 ? (
-                  <li className="flex items-center gap-1.5 font-medium text-warning"><AlertTriangle aria-hidden className="size-4 shrink-0" />{gradeRisk} {gradeRisk === 1 ? "materia" : "materias"} en riesgo</li>
-                ) : (
-                  <li className="flex items-center gap-1.5"><CheckCircle2 aria-hidden className="size-4 shrink-0 text-success" />Ninguna materia en riesgo</li>
-                )}
-                {noGrades > 0 && <li className="text-muted-foreground">{noGrades} sin notas</li>}
-              </ul>
-            </div>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold tracking-tight sm:text-lg">Tu promedio</span>
+              <span className="block text-sm text-muted-foreground">
+                {[
+                  lost > 0 && <span key="l" className="font-medium text-destructive">{lost} perdida{lost === 1 ? "" : "s"}</span>,
+                  gradeRisk > 0 && <span key="r" className="font-medium text-warning">{gradeRisk} en riesgo</span>,
+                  noGrades > 0 && <span key="n">{noGrades} sin notas</span>,
+                ].filter(Boolean).reduce<React.ReactNode[]>((acc, el, i) => (i ? [...acc, " · ", el] : [el]), [])}
+                {lost === 0 && gradeRisk === 0 && <>{noGrades > 0 && " · "}<CheckCircle2 aria-hidden className="inline size-4 align-[-3px] text-success" /> Ninguna en riesgo</>}
+              </span>
+            </span>
+            <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180" />
+          </summary>
+          <div className="space-y-1 border-t px-4 py-3 text-sm text-muted-foreground sm:px-5">
+            <p>
+              <b className="num font-semibold text-foreground">{fmt(graded)}</b> es el promedio de lo que ya te calificaron{weighted ? ", por créditos" : ""}.
+            </p>
+            <p>
+              Acumulado: <b className="num font-semibold text-foreground">{fmt(avg)}</b> de 5. Es lo que llevas sumado, contando como 0 lo que aún no te califican.
+            </p>
           </div>
-        )}
-      </section>
+        </details>
+      )}
 
       {/* Móvil: una lista. PC: dos columnas independientes (izquierda, derecha, izquierda…) para que al abrir una no se estire la de al lado. */}
       <div className="stagger space-y-3 sm:hidden">{visibleSubjects.map(card)}</div>
@@ -181,6 +204,25 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
       </div>
 
       {hiddenSubjectsList.length > 0 && <HiddenList list={hiddenSubjectsList} onShow={onToggleHidden} />}
+
+      <Fab label="Nueva nota" onClick={() => setQuick({ open: true, subjectId: visibleSubjects.length === 1 ? visibleSubjects[0].id : "" })} />
+      <GradeSheet
+        open={quick.open}
+        isNew
+        grade={null}
+        subjectName="Elige la materia y escribe la nota."
+        maxWeight={left(quick.subjectId)}
+        fallbackName={`Nota ${quickGrades.length + 1}`}
+        picker={{
+          subjects: [...visibleSubjects, ...hiddenSubjectsList],
+          value: quick.subjectId,
+          onChange: (id) => setQuick((q) => ({ ...q, subjectId: id })),
+          hint: (s) => (left(s.id) > 0 ? "" : "completa"),
+        }}
+        onClose={() => setQuick((q) => ({ ...q, open: false }))}
+        onSave={addQuick}
+        onDelete={() => {}}
+      />
     </div>
   )
 }
@@ -275,10 +317,9 @@ function SubjectGrades({
         >
           <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: subject.border }} />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 font-semibold leading-snug">{subject.name}</span>
-            <span className={cn("mt-0.5 flex items-center gap-1.5 text-sm", tone.text)}>
-              <tone.icon aria-hidden className={cn("size-4 shrink-0", tone.iconClass)} />
-              <span className="min-w-0">{verdict.text}</span>
+            <span className="line-clamp-2 font-semibold leading-snug hyphens-auto">{subject.name}</span>
+            <span className={cn("mt-0.5 block text-sm", tone.text)}>
+              <tone.icon aria-hidden className={cn("mr-1.5 inline size-4 align-[-3px]", tone.iconClass)} />{verdict.text}
             </span>
           </span>
           {avg !== null && (
@@ -392,13 +433,15 @@ function SubjectGrades({
 }
 
 /** Hoja para agregar o editar una nota: dos números grandes, un atajo para «el resto» y cuánto aporta a la nota final. */
-function GradeSheet({ open, isNew, grade, subjectName, maxWeight, fallbackName, onClose, onSave, onDelete }: {
+function GradeSheet({ open, isNew, grade, subjectName, maxWeight, fallbackName, picker, onClose, onSave, onDelete }: {
   open: boolean
   isNew: boolean
   grade: Grade | null
   subjectName: string
   maxWeight: number
   fallbackName: string
+  /** Desde «+ Nueva nota»: la hoja pide también la materia */
+  picker?: { subjects: Subject[]; value: string; onChange: (id: string) => void; hint: (s: Subject) => string }
   onClose: () => void
   onSave: (v: { name: string; score: number; weight: number }) => void
   onDelete: () => void
@@ -426,6 +469,7 @@ function GradeSheet({ open, isNew, grade, subjectName, maxWeight, fallbackName, 
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (picker && !picker.value) return setError("Elige la materia.")
     if (!scoreOk) return setError("La nota va de 0 a 5.")
     if (!(Number.isFinite(w) && w > 0)) return setError("Indica cuánto vale (mayor que 0 %).")
     if (w > maxWeight) return setError(`Solo queda ${maxLabel} % por asignar.`)
@@ -434,8 +478,8 @@ function GradeSheet({ open, isNew, grade, subjectName, maxWeight, fallbackName, 
 
   const fmt = (n?: number) => (n === undefined ? "" : String(n).replace(".", ","))
   const dirty = open && (gName !== (grade?.name ?? "") || score !== fmt(grade?.score) || weight !== fmt(grade?.weight))
-  const field = "num h-14 rounded-xl text-center text-2xl font-semibold"
-  const lbl = "text-sm font-medium"
+  const num = cn(BARE, "w-16 text-right text-lg font-semibold tabular-nums")
+  const sub = picker && picker.subjects.find((x) => x.id === picker.value)
 
   return (
     <Dialog open={open} dirty={dirty} onOpenChange={(o) => { if (!o) onClose() }}>
@@ -445,25 +489,35 @@ function GradeSheet({ open, isNew, grade, subjectName, maxWeight, fallbackName, 
           <DialogDescription>{subjectName}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={submit} className="space-y-5">
-          <div className="space-y-1.5">
-            <label htmlFor="grade-name" className={lbl}>Nombre</label>
-            <Input id="grade-name" value={gName} onChange={(e) => setGName(e.target.value)} placeholder={fallbackName} maxLength={40} className="h-11 text-base" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label htmlFor="grade-score" className={lbl}>Nota (de 0 a 5)</label>
-              <Input id="grade-score" value={score} onChange={(e) => { setScore(e.target.value); setError("") }} placeholder="3,5" inputMode="decimal" enterKeyHint="next" maxLength={4} aria-invalid={!!error && !scoreOk} className={field} />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="grade-weight" className={lbl}>Vale (%)</label>
-              <Input id="grade-weight" value={weight} onChange={(e) => { setWeight(e.target.value); setError("") }} placeholder="20" inputMode="decimal" enterKeyHint="done" maxLength={5} aria-invalid={!!error && scoreOk && !weightOk} className={field} />
-            </div>
-          </div>
+        <form onSubmit={submit} className="space-y-4">
+          <FieldGroup>
+            {picker && (
+              <FieldRow icon={sub ? <span className="size-3.5 rounded-full" style={{ backgroundColor: sub.bg, boxShadow: `0 0 0 1.5px ${sub.border}` }} /> : <BookOpen />}>
+                <SubjectPicker bare id="grade-subject" subjects={picker.subjects} value={picker.value} hint={picker.hint}
+                  onChange={(id) => { picker.onChange(id); setError("") }} invalid={!!error && !picker.value} />
+              </FieldRow>
+            )}
+            <FieldRow icon={<Type />}>
+              <Input id="grade-name" value={gName} onChange={(e) => setGName(e.target.value)} aria-label="Nombre de la nota" placeholder={`Nombre: ${fallbackName}`} maxLength={40} className={BARE} />
+            </FieldRow>
+            <FieldRow icon={<Hash />} label="Nota" htmlFor="grade-score">
+              <span className="flex items-center gap-2">
+                <Input id="grade-score" value={score} onChange={(e) => { setScore(e.target.value); setError("") }} placeholder="3,5" inputMode="decimal" enterKeyHint="next" maxLength={4}
+                  aria-invalid={!!error && !scoreOk} aria-describedby="grade-score-h" className={num} />
+                <span id="grade-score-h" className="text-muted-foreground">de 0 a 5</span>
+              </span>
+            </FieldRow>
+            <FieldRow icon={<Percent />} label="Vale" htmlFor="grade-weight">
+              <span className="flex items-center gap-2">
+                <Input id="grade-weight" value={weight} onChange={(e) => { setWeight(e.target.value); setError("") }} placeholder="20" inputMode="decimal" enterKeyHint="done" maxLength={5}
+                  aria-invalid={!!error && scoreOk && !weightOk} aria-describedby="grade-weight-h" className={num} />
+                <span id="grade-weight-h" className="text-muted-foreground">%</span>
+              </span>
+            </FieldRow>
+          </FieldGroup>
 
           <p aria-live="polite" className={cn("min-h-6 text-sm", error ? "font-medium text-destructive" : "text-muted-foreground")}>
-            {error || (scoreOk && weightOk ? <>Aporta <b className="num text-foreground">{fmt((s * w) / 100)}</b> a tu nota final.</> : `Queda ${maxLabel} % por asignar en esta materia.`)}
+            {error || (picker && !picker.value ? "" : scoreOk && weightOk ? <>Aporta <b className="num text-foreground">{fmt((s * w) / 100)}</b> a tu nota final.</> : `Queda ${maxLabel} % por asignar en esta materia.`)}
           </p>
 
           <div className="sheet-actions flex items-center gap-2">

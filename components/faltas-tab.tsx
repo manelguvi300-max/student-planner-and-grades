@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
-import { AlertTriangle, Ban, CalendarDays, Calculator, Check, CheckCircle2, ChevronDown, CircleAlert, CircleDashed, EyeOff, Hash, PenLine, Plus, SlidersHorizontal, Trash2 } from "lucide-react"
+import { AlertTriangle, BookOpen, CalendarDays, Calculator, Check, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Clock, EyeOff, Hash, PenLine, Plus, SlidersHorizontal, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -13,9 +13,13 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { cn, fmtDate, revealFromUrl } from "@/lib/utils"
+import { cn, fmtDate, reveal, revealFromUrl } from "@/lib/utils"
 import { useSettings } from "@/lib/settings"
+import { useSheetBack } from "@/lib/use-sheet-back"
 import { useToast } from "@/components/toast"
+import { Fab } from "@/components/fab"
+import { SubjectPicker } from "@/components/subject-picker"
+import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
 import { HiddenList } from "@/components/notas-tab"
 import { Ring } from "@/components/ui/ring"
 import {
@@ -70,9 +74,8 @@ const TONE: Record<Tone, { icon: React.ComponentType<{ className?: string }>; te
 
 export function FaltasTab({ subjects, absences, classes, setAbsences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoHorario }: Props) {
   const toast = useToast()
-  // fecha local (no UTC): de noche, toISOString ya daría el día siguiente
-  const [draftDate, setDraftDate] = useState<string>(() => ymd(new Date()))
-  const [draftAbsHours, setDraftAbsHours] = useState("") // horas que faltó (reglas en horas); vacío = un bloque
+  // «Anotar falta»: desde el botón flotante (eliges la materia) o desde una materia
+  const [sheet, setSheet] = useState({ open: false, subjectId: "" })
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const { settings } = useSettings()
   const [now, setNow] = useState<Date | null>(null)
@@ -93,6 +96,10 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
   const [draftMax, setDraftMax] = useState("")
   // Diálogo para escribir de una vez las horas de clase de todas las materias que no las tienen
   const [bulk, setBulk] = useState<Record<string, { h: string; b: string }> | null>(null)
+  const [ruleInit, setRuleInit] = useState("")
+  // «Atrás» en el celular cierra estas ventanas (si tienen cambios, primero pregunta)
+  useSheetBack(dialog.open, () => setDialog((d) => ({ ...d, open: false })))
+  useSheetBack(bulk !== null, () => setBulk(null))
 
   const globalCfg = subjectConfigs[GLOBAL_CONFIG_KEY]
   const globalBlock = globalCfg?.blockHours ?? globalCfg?.weeklyHours ?? DEFAULT_BLOCK_HOURS
@@ -120,11 +127,13 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
     setAbsences((prev) => [...prev, saved])
     toast(`Falta anotada en ${subject.name} (${fmtDate(dateOf(a.date))}).`, () => setAbsences((prev) => prev.filter((x) => x.id !== saved.id)))
   }
-  function handleAddAbsence(subject: Subject, unit: AbsenceUnit, block: number) {
-    if (!draftDate) return
-    const h = num(draftAbsHours)
-    const hours = unit === "hours" ? (h > 0 ? h : block) : undefined
-    addAbsence(subject, { subjectId: subject.id, date: draftDate, ...(hours ? { hours } : {}) })
+  function saveSheet(a: Omit<Absence, "id">) {
+    const subject = subjects.find((s) => s.id === a.subjectId)
+    if (!subject) return
+    addAbsence(subject, a)
+    setSheet((x) => ({ ...x, open: false }))
+    if (hiddenSubjects.includes(subject.id)) onToggleHidden(subject.id)
+    if (!expanded[subject.id]) { setExpanded((prev) => ({ ...prev, [subject.id]: true })); reveal(subject.id) }
   }
   function removeAbsence(a: Absence) {
     setAbsences((prev) => prev.filter((x) => x.id !== a.id))
@@ -151,9 +160,13 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
     setDraftPercent(String(rule?.percent ?? DEFAULT_PERCENT))
     setDraftMax(rule?.maxAbsences !== undefined ? String(rule.maxAbsences) : "")
     const subj = scope === "global" ? undefined : subjectConfigs[scope]
-    setDraftBlock(String(subj?.blockHours ?? subj?.weeklyHours ?? rule?.blockHours ?? rule?.weeklyHours ?? DEFAULT_BLOCK_HOURS))
-    setDraftHours(subj?.directHours ? String(subj.directHours) : "")
+    const b = String(subj?.blockHours ?? subj?.weeklyHours ?? rule?.blockHours ?? rule?.weeklyHours ?? DEFAULT_BLOCK_HOURS)
+    const h = subj?.directHours ? String(subj.directHours) : ""
+    setDraftBlock(b)
+    setDraftHours(h)
+    setRuleInit(JSON.stringify([custom, rule?.mode ?? "calc", rule?.unit ?? "classes", h, b, String(rule?.percent ?? DEFAULT_PERCENT), rule?.maxAbsences !== undefined ? String(rule.maxAbsences) : ""]))
   }
+  const ruleDirty = dialog.open && JSON.stringify([draftCustom, draftMode, draftUnit, draftHours, draftBlock, draftPercent, draftMax]) !== ruleInit
 
   // Lo que vale en el diálogo: la regla propia que se está editando, o la general si la materia usa esa
   const usesGeneral = !isGlobalScope && !draftCustom
@@ -221,9 +234,9 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
   const head =
     lostN || riskN
       ? { icon: lostN ? CircleAlert : AlertTriangle, iconClass: lostN ? "text-destructive" : "text-warning",
-          title: [lostN ? `${lostN} ${plural(lostN, "materia perdida", "materias perdidas")}` : "", riskN ? `${riskN} en riesgo` : ""].filter(Boolean).join(" · ") }
+          title: [lostN ? `${lostN} ${plural(lostN, "perdida", "perdidas")}` : "", riskN ? `${riskN} en riesgo` : ""].filter(Boolean).join(" · ") }
       : sts.some((st) => st.limit !== null)
-        ? { icon: CheckCircle2, iconClass: "text-success", title: "Vas bien: ninguna materia en riesgo" }
+        ? { icon: CheckCircle2, iconClass: "text-success", title: "Vas bien: ninguna en riesgo" }
         : { icon: Hash, iconClass: "text-muted-foreground", title: "Tus faltas" }
   const visibleAbs = absences.filter((a) => visible.some((s) => s.id === a.subjectId)).length
 
@@ -333,10 +346,9 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
           >
             <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: subject.border }} />
             <span className="min-w-0 flex-1">
-              <span className="line-clamp-2 font-semibold leading-snug">{subject.name}</span>
-              <span className={cn("mt-0.5 flex items-center gap-1.5 text-sm", t.text)}>
-                <t.icon aria-hidden className={cn("size-4 shrink-0", t.iconClass)} />
-                <span className="min-w-0">{status}</span>
+              <span className="line-clamp-2 font-semibold leading-snug hyphens-auto">{subject.name}</span>
+              <span className={cn("mt-0.5 block text-sm", t.text)}>
+                <t.icon aria-hidden className={cn("mr-1.5 inline size-4 align-[-3px]", t.iconClass)} />{status}
               </span>
             </span>
             {limit !== null && !st.needsHours && (
@@ -379,22 +391,9 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
                 </div>
               )}
 
-              {/* Anotar una falta (por defecto, hoy) */}
-              <div className="flex items-end gap-2">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <Label htmlFor={`${bodyId}-date`} className="text-sm font-normal text-muted-foreground">Fecha de la falta</Label>
-                  <Input id={`${bodyId}-date`} type="date" value={draftDate} onChange={(e) => setDraftDate(e.target.value)} className="h-11 px-3 text-base" />
-                </div>
-                {hoursUnit && (
-                  <div className="w-20 shrink-0 space-y-1">
-                    <Label htmlFor={`${bodyId}-h`} className="text-sm font-normal text-muted-foreground">Horas</Label>
-                    <Input id={`${bodyId}-h`} inputMode="decimal" value={draftAbsHours} onChange={(e) => setDraftAbsHours(e.target.value)} placeholder={fh(block)} className="num h-11 px-2 text-center text-base" />
-                  </div>
-                )}
-                <Button className="h-11 shrink-0 px-4" onClick={() => handleAddAbsence(subject, unit, block)}>
-                  <Plus className="size-4" />Anotar
-                </Button>
-              </div>
+              <Button variant="outline" className="h-11 w-full" onClick={() => setSheet({ open: true, subjectId: subject.id })}>
+                <Plus className="size-4" />Anotar falta
+              </Button>
 
               {/* Faltas anotadas, la más reciente primero */}
               {count > 0 ? (
@@ -446,57 +445,58 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
 
   return (
     <div className="space-y-6">
-      {/* 1. Cómo vas en todas, en una frase; la regla queda detrás de un botón */}
-      <section className="surface rounded-xl border bg-card p-4 sm:p-5">
-        <div className="flex items-start gap-3">
-          <head.icon aria-hidden className={cn("mt-1 size-5 shrink-0", head.iconClass)} />
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-semibold leading-snug tracking-tight text-balance sm:text-xl">{head.title}</h2>
-            <p className="text-sm text-muted-foreground">{visibleAbs === 0 ? "Aún no has anotado faltas" : `${visibleAbs} ${plural(visibleAbs, "falta anotada", "faltas anotadas")} este semestre`}</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => openRule("global")} className="h-11 shrink-0 px-3" aria-label="Regla de faltas">
+      {/* 1. Cómo vas en todas, en una línea; la regla queda detrás de un botón */}
+      <section className="surface rounded-xl border bg-card">
+        <div className="flex items-center gap-3 py-2 pr-2 pl-4">
+          <head.icon aria-hidden className={cn("size-5 shrink-0", head.iconClass)} />
+          <h2 className="min-w-0 flex-1 py-1 font-semibold leading-snug">
+            {head.title}
+            <span className="font-normal text-muted-foreground"> · {visibleAbs === 0 ? "sin faltas anotadas" : `${visibleAbs} ${plural(visibleAbs, "falta", "faltas")}`}</span>
+          </h2>
+          <Button variant="ghost" onClick={() => openRule("global")} className="h-11 shrink-0 px-3 text-muted-foreground" aria-label="Regla de faltas">
             <SlidersHorizontal className="size-4" /><span className="max-sm:sr-only">Regla</span>
           </Button>
         </div>
+        {/* Aviso pequeño: toda la fila es el botón */}
         {unset.length > 0 && (
-          <div className="mt-4 flex flex-col gap-3 rounded-lg bg-muted/60 p-3 sm:flex-row sm:items-center">
-            <p className="flex min-w-0 flex-1 items-start gap-2 text-sm">
-              <CircleDashed aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              {unset.length === visible.length
-                ? "Para saber cuántas faltas puedes tener, escribe las horas de clase de tus materias."
-                : `Falta el límite de ${unset.length} ${plural(unset.length, "materia", "materias")}: escribe sus horas de clase.`}
-            </p>
-            <Button size="sm" onClick={openBulk} className="h-11 self-start px-4 sm:self-auto">Escribir horas</Button>
-          </div>
+          <button type="button" onClick={openBulk} className="lift flex min-h-11 w-full items-center gap-2 rounded-b-xl border-t py-2 pr-3 pl-4 text-left text-sm text-muted-foreground">
+            <CircleDashed aria-hidden className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              {unset.length === visible.length ? "Falta saber cuántas faltas puedes tener" : `Falta el límite de ${unset.length} ${plural(unset.length, "materia", "materias")}`}
+              {": "}<span className="font-medium text-foreground">escribe sus horas de clase</span>
+            </span>
+            <ChevronRight aria-hidden className="size-4 shrink-0" />
+          </button>
         )}
       </section>
 
       {/* 2. Hoy: tus clases con un botón para anotar la falta (y quitarla si te equivocaste) */}
       {now && items.length > 0 && (
-        <section aria-labelledby={`${uid}-hoy`} className="surface rounded-xl border bg-card p-4 sm:p-5">
+        <section aria-labelledby={`${uid}-hoy`} className="surface rounded-xl border bg-card px-4 pt-3 pb-1 sm:px-5">
           <h2 id={`${uid}-hoy`} className="font-semibold">¿Faltaste hoy?</h2>
-          <p className="text-sm text-muted-foreground">Toca «Falté» en la clase a la que no fuiste.</p>
-          <ul className="stagger mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {items.map((i) => (
-              <li key={i.cls.id} className={cn("relative flex items-center gap-3 rounded-lg border p-3 transition-colors", i.marked && "bg-muted/50")}>
-                <span aria-hidden className="w-1 self-stretch rounded-full" style={{ background: i.subject.border }} />
-                <span className="min-w-0 flex-1">
-                  <span className="num block text-sm text-muted-foreground">{label(i.cls.startTime)}–{label(i.cls.endTime)}</span>
-                  <span className="line-clamp-2 font-medium leading-snug">{i.subject.name}</span>
-                  {!i.marked && !i.past && i.level === "block" && (
-                    <span className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-destructive"><Ban aria-hidden className="size-4 shrink-0" />Una falta más y la pierdes</span>
-                  )}
-                  {!i.marked && !i.past && i.level === "last" && (
-                    <span className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-warning"><AlertTriangle aria-hidden className="size-4 shrink-0" />Sería tu última falta</span>
-                  )}
-                </span>
-                <Button variant="outline" aria-pressed={i.marked} onClick={() => (i.marked ? unmarkToday(i) : markToday(i))}
-                  aria-label={i.marked ? `Quitar la falta de hoy en ${i.subject.name}` : `Falté hoy a ${i.subject.name}`}
-                  className={cn("h-11 shrink-0 px-3", i.marked && "border-transparent bg-success/15 text-success hover:bg-success/25 hover:text-success")}>
-                  {i.marked ? <><Check aria-hidden className="size-4 animate-pop" />Anotada</> : "Falté"}
-                </Button>
-              </li>
-            ))}
+          <ul className="stagger divide-y divide-border/60">
+            {items.map((i) => {
+              const warn = i.marked || i.past ? null
+                : i.level === "block" ? { text: "Una falta más y la pierdes", cls: "text-destructive" }
+                : i.level === "last" ? { text: "Sería tu última falta", cls: "text-warning" } : null
+              return (
+                <li key={i.cls.id} className="flex min-h-14 items-center gap-3 py-2">
+                  <span aria-hidden className="w-1 self-stretch rounded-full" style={{ background: i.subject.border }} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{i.subject.name}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      <span className="num">{label(i.cls.startTime)}–{label(i.cls.endTime)}</span>
+                      {warn && <span className={cn("font-medium", warn.cls)}> · {warn.text}</span>}
+                    </span>
+                  </span>
+                  <Button variant="outline" aria-pressed={i.marked} onClick={() => (i.marked ? unmarkToday(i) : markToday(i))}
+                    aria-label={i.marked ? `Quitar la falta de hoy en ${i.subject.name}` : `Falté hoy a ${i.subject.name}`}
+                    className={cn("h-11 shrink-0 px-3", i.marked && "border-transparent bg-success/15 text-success hover:bg-success/25 hover:text-success")}>
+                    {i.marked ? <><Check aria-hidden className="size-4 animate-pop" />Anotada</> : "Falté"}
+                  </Button>
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}
@@ -510,8 +510,19 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
 
       {hiddenList.length > 0 && <HiddenList list={hiddenList} onShow={onToggleHidden} />}
 
+      <Fab label="Anotar falta" onClick={() => setSheet({ open: true, subjectId: visible.length === 1 ? visible[0].id : "" })} />
+      <AbsenceSheet
+        open={sheet.open}
+        subjects={[...visible, ...hiddenList]}
+        subjectId={sheet.subjectId}
+        onSubject={(id) => setSheet((x) => ({ ...x, subjectId: id }))}
+        unitOf={(id) => { const st = absenceStatus(subjectConfigs[id], globalCfg, listOf(id)); return { unit: st.unit, block: st.block } }}
+        onClose={() => setSheet((x) => ({ ...x, open: false }))}
+        onSave={saveSheet}
+      />
+
       {/* Diálogo: horas de clase de todas las materias que no las tienen, de una vez */}
-      <Dialog open={bulk !== null} onOpenChange={(o) => { if (!o) setBulk(null) }}>
+      <Dialog open={bulk !== null} dirty={!!bulk && Object.values(bulk).some((v) => v.h.trim() !== "")} onOpenChange={(o) => { if (!o) setBulk(null) }}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle>Horas de clase</DialogTitle>
@@ -547,7 +558,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
       </Dialog>
 
       {/* Diálogo: regla general, o el límite de una materia (sus horas y, si quiere, una regla propia) */}
-      <Dialog open={dialog.open} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))}>
+      <Dialog open={dialog.open} dirty={ruleDirty} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[460px]">
           <DialogHeader>
             <DialogTitle>{isGlobalScope ? "Regla de faltas" : "Límite de faltas"}</DialogTitle>
@@ -703,5 +714,86 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+/** «Anotar falta»: la materia, el día (hoy, si no eliges otro) y, si la materia cuenta en horas, cuántas. */
+function AbsenceSheet({ open, subjects, subjectId, onSubject, unitOf, onClose, onSave }: {
+  open: boolean
+  subjects: Subject[]
+  subjectId: string
+  onSubject: (id: string) => void
+  unitOf: (id: string) => { unit: AbsenceUnit; block: number }
+  onClose: () => void
+  onSave: (a: Omit<Absence, "id">) => void
+}) {
+  // fecha local (no UTC): de noche, toISOString ya daría el día siguiente
+  const [today, setToday] = useState("")
+  const [date, setDate] = useState("")
+  const [hrs, setHrs] = useState("") // vacío = una clase completa
+  const [error, setError] = useState("")
+  useSheetBack(open, onClose)
+  useEffect(() => {
+    if (!open) return
+    const t = ymd(new Date())
+    setToday(t); setDate(t); setHrs(""); setError("")
+  }, [open])
+
+  const sub = subjects.find((s) => s.id === subjectId)
+  const { unit, block } = sub ? unitOf(sub.id) : { unit: "classes" as AbsenceUnit, block: 0 }
+  const ago = date && today ? Math.round((dateOf(today).getTime() - dateOf(date).getTime()) / 864e5) : null
+  const when = !date ? "Elige el día" : `${ago === 0 ? "Hoy · " : ago === 1 ? "Ayer · " : ""}${fmtDate(dateOf(date))}`
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!sub) return setError("Elige la materia.")
+    if (!date) return setError("Elige el día.")
+    const h = num(hrs)
+    if (unit === "hours" && hrs.trim() !== "" && !(h > 0)) return setError("Las horas deben ser más de 0.")
+    const hours = unit === "hours" ? (h > 0 ? h : block) : undefined
+    onSave({ subjectId: sub.id, date, ...(hours ? { hours } : {}) })
+  }
+
+  return (
+    <Dialog open={open} dirty={open && (date !== today || hrs !== "")} onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent className="gap-5 sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Anotar falta</DialogTitle>
+          <DialogDescription>{sub ? sub.name : "Elige la materia y el día en que faltaste."}</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <FieldGroup>
+            <FieldRow icon={sub ? <span className="size-3.5 rounded-full" style={{ backgroundColor: sub.bg, boxShadow: `0 0 0 1.5px ${sub.border}` }} /> : <BookOpen />}>
+              <SubjectPicker bare id="abs-subject" subjects={subjects} value={subjectId} onChange={(id) => { onSubject(id); setError("") }} invalid={!!error && !sub} />
+            </FieldRow>
+            {/* El día se ve en palabras («Ayer · dom 6 dic»); tocar la fila abre el calendario del sistema */}
+            <FieldRow icon={<CalendarDays />} label="Día" htmlFor="abs-date" className="cursor-pointer">
+              <span className={cn("block truncate text-right font-medium", !date && "text-muted-foreground")}>{when}</span>
+              <input id="abs-date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setError("") }}
+                onClick={(e) => { try { e.currentTarget.showPicker() } catch { /* sin showPicker: se abre con el teclado */ } }}
+                className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
+            </FieldRow>
+            {sub && unit === "hours" && (
+              <FieldRow icon={<Clock />} label="Horas" htmlFor="abs-hours">
+                <span className="flex items-center gap-2">
+                  <Input id="abs-hours" inputMode="decimal" enterKeyHint="done" maxLength={5} value={hrs} onChange={(e) => { setHrs(e.target.value); setError("") }}
+                    placeholder={fh(block)} aria-describedby="abs-hours-h" className={cn(BARE, "w-16 text-right font-medium tabular-nums")} />
+                  <span id="abs-hours-h" className="truncate text-muted-foreground">h que faltaste</span>
+                </span>
+              </FieldRow>
+            )}
+          </FieldGroup>
+
+          <p aria-live="polite" className={cn("min-h-6 text-sm", error ? "font-medium text-destructive" : "text-muted-foreground")}>
+            {error || (sub && unit === "hours" && hrs.trim() === "" ? `Si no escribes las horas, cuenta una clase de ${fh(block)} h.` : "")}
+          </p>
+
+          <div className="sheet-actions flex items-center justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+            <Button type="submit">Anotar falta</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

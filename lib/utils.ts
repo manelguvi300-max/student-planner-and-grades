@@ -31,6 +31,11 @@ export function revealFromUrl() {
   if (!id) return
   url.searchParams.delete('ver')
   window.history.replaceState(null, '', url)
+  reveal(id)
+}
+
+/** Lleva al elemento con data-ver="<id>" (el visible), le pone el foco y lo resalta un momento. */
+export function reveal(id: string) {
   window.setTimeout(() => {
     const el = [...document.querySelectorAll<HTMLElement>(`[data-ver="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length > 0)
     if (!el) return

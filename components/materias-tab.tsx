@@ -26,7 +26,6 @@ export function pickDefaultColor(subjects: Subject[]): ColorSwatch {
 
 const hoursText = (min: number) => { const h = min / 60; return `${Number.isInteger(h) ? h : h.toFixed(1).replace(".", ",")} h` }
 const COLOR_NAMES = ["Crema", "Salmón", "Azul", "Azul claro", "Naranja", "Verde", "Lila", "Rosa", "Menta", "Lima", "Arena", "Pizarra"]
-const DAY_LETTER = ["L", "M", "X", "J", "V", "S", "D"]
 
 /* ───────────── Selector de color (paleta + personalizados) ───────────── */
 
@@ -247,34 +246,22 @@ export function MateriasTab({
     const cl = classesOf(s.id)
     const own = teachersOf(s, teachers)
     const weekMin = cl.reduce((n, c) => n + (c.endTime - c.startTime), 0)
-    const on = new Set(cl.map((c) => c.day))
-    const letters = on.has(6) ? 7 : 6 // el domingo solo si tiene clase ese día
+    const days = [...new Set(cl.map((c) => c.day))].sort((a, b) => a - b).map((d) => DAY_SHORT[d])
+    // El color de la materia, solo en la barra del borde; el resto en gris
     return (
       <button
         key={s.id}
         type="button"
         onClick={() => open({ subjectId: s.id, view: "detail" })}
-        className="group surface flex w-full flex-col overflow-hidden rounded-xl border bg-card text-left transition duration-200 hover:border-foreground/25 active:scale-[0.99]"
+        className="group surface relative flex w-full items-center gap-3 overflow-hidden rounded-xl border bg-card py-3 pr-3 pl-5 text-left transition duration-200 hover:border-foreground/25 active:scale-[0.99]"
       >
-        <span className="subject-fill flex min-h-[5.25rem] w-full items-start gap-2 border-b px-4 py-3" style={subjectVars(s)}>
-          <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 font-semibold leading-snug">{s.name}</span>
-            {s.credits ? <span className="mt-0.5 block text-sm opacity-75">{s.credits} {s.credits === 1 ? "crédito" : "créditos"}</span> : null}
+        <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: s.border }} />
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 font-semibold leading-snug">{s.name}</span>
+          <span className="mt-0.5 block text-sm text-muted-foreground">
+            {[cl.length ? `${days.join(", ")} · ${hoursText(weekMin)} a la semana` : "Sin clases aún", s.credits && `${s.credits} ${s.credits === 1 ? "crédito" : "créditos"}`].filter(Boolean).join(" · ")}
           </span>
-        </span>
-        <span className="flex w-full flex-col gap-2.5 px-4 py-3">
-          <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-            <span className="flex gap-1" aria-hidden>
-              {DAY_LETTER.slice(0, letters).map((l, d) => (
-                <span key={d} className={cn("grid size-6 place-items-center rounded-md border text-xs font-semibold", on.has(d) ? "subject-fill" : "border-transparent text-muted-foreground/50")} style={on.has(d) ? subjectVars(s) : undefined}>{l}</span>
-              ))}
-            </span>
-            <span className="text-sm tabular-nums text-muted-foreground">
-              <span className="sr-only">{cl.length ? `Clases: ${DAY_SHORT.filter((_, d) => on.has(d)).join(", ")}. ` : ""}</span>
-              {cl.length ? `${hoursText(weekMin)} a la semana` : "Sin clases aún"}
-            </span>
-          </span>
-          <span className="flex min-w-0 items-center gap-2 text-sm">
+          <span className="mt-1.5 flex min-w-0 items-center gap-2 text-sm">
             {own.length ? (
               <>
                 <Avatar name={own[0].name || "?"} color={teacherColor(own[0], subjects)} size="size-6 text-[10px]" />
@@ -284,9 +271,9 @@ export function MateriasTab({
             ) : (
               <span className="flex items-center gap-2 text-muted-foreground"><Users aria-hidden className="size-4" />Sin profesor</span>
             )}
-            <ChevronRight aria-hidden className="ml-auto size-4 shrink-0 text-muted-foreground/50 transition group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
           </span>
         </span>
+        <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground/60 transition group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
       </button>
     )
   }
@@ -325,13 +312,16 @@ export function MateriasTab({
     body = (
       <>
         <DialogHeader className="space-y-0">
-          <div className="subject-fill mr-8 rounded-xl border p-4" style={subjectVars(s)}>
+          <div className="mr-8 flex gap-3">
+            <span aria-hidden className="w-1.5 shrink-0 self-stretch rounded-full" style={{ background: s.border }} />
+            <div className="min-w-0">
             <DialogTitle className="line-clamp-3 break-words text-lg leading-snug">{s.name}</DialogTitle>
-            <DialogDescription className="mt-1 text-sm text-current opacity-80">
+            <DialogDescription className="mt-1 text-sm">
               {[cl.length ? `${cl.length} clase${cl.length === 1 ? "" : "s"} · ${hoursText(cl.reduce((n, c) => n + c.endTime - c.startTime, 0))} a la semana` : "Sin clases aún", s.credits && `${s.credits} ${s.credits === 1 ? "crédito" : "créditos"}`].filter(Boolean).join(" · ")}
             </DialogDescription>
+            </div>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={() => open({ subjectId: s.id, view: "subject" })} className="self-start">
+          <Button type="button" variant="outline" size="sm" onClick={() => open({ subjectId: s.id, view: "subject" })} className="mt-3 self-start">
             <Pencil className="size-4" />Editar
           </Button>
         </DialogHeader>
@@ -370,7 +360,7 @@ export function MateriasTab({
                   <li key={c.id}>
                     <button type="button" onClick={() => { close(); onEditClass(c) }}
                       className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-foreground/[0.05] active:scale-[0.99]">
-                      <span className="subject-fill grid h-8 w-12 shrink-0 place-items-center rounded-lg border text-sm font-semibold" style={subjectVars(s)}>{DAY_SHORT[c.day]}</span>
+                      <span className="grid h-8 w-12 shrink-0 place-items-center rounded-lg bg-foreground/[0.07] text-sm font-semibold">{DAY_SHORT[c.day]}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium tabular-nums">{timeLabel(c.startTime)} – {timeLabel(c.endTime)}</span>
                         <span className="block truncate text-sm text-muted-foreground">{[c.room, c.group && `Grupo ${c.group}`, t?.name].filter(Boolean).join(" · ") || "Sin salón asignado"}</span>
