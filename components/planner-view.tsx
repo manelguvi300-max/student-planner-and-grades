@@ -408,7 +408,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
               setSubjectConfigs={setSubjectConfigs}
               hiddenSubjects={hiddenSubjectsByTab.notas}
               onToggleHidden={(id) => toggleHidden("notas", id)}
-              onGoHorario={() => go("horario")}
+              onGoMaterias={() => go("materias")}
             />
           </TabsContent>
           <TabsContent value="examenes" className="animate-rise">
@@ -432,7 +432,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
               setSubjectConfigs={setSubjectConfigs}
               hiddenSubjects={hiddenSubjectsByTab.faltas}
               onToggleHidden={(id) => toggleHidden("faltas", id)}
-              onGoHorario={() => go("horario")}
+              onGoMaterias={() => go("materias")}
             />
           </TabsContent>
           <TabsContent value="ajustes">

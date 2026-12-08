@@ -37,7 +37,7 @@ type Props = {
   setSubjectConfigs: React.Dispatch<React.SetStateAction<Record<string, SubjectConfig>>>
   hiddenSubjects: string[]
   onToggleHidden: (subjectId: string) => void
-  onGoHorario: () => void
+  onGoMaterias: () => void
 }
 
 const MODES: { value: AbsenceMode; title: string; desc: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -72,7 +72,7 @@ const TONE: Record<Tone, { icon: React.ComponentType<{ className?: string }>; te
   none: { icon: CircleDashed, text: "text-muted-foreground" },
 }
 
-export function FaltasTab({ subjects, absences, classes, setAbsences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoHorario }: Props) {
+export function FaltasTab({ subjects, absences, classes, setAbsences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoMaterias }: Props) {
   const toast = useToast()
   // «Anotar falta»: desde el botón flotante (eliges la materia) o desde una materia
   const [sheet, setSheet] = useState({ open: false, subjectId: "" })
@@ -213,9 +213,9 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
       <section className="rounded-xl border bg-card px-6 py-12 text-center">
         <h2 className="text-xl font-semibold">Aún no tienes materias</h2>
         <p className="mx-auto mt-2 max-w-md text-muted-foreground">
-          Crea tus materias en Horario para llevar tus faltas y saber cuántas te quedan en cada una.
+          Crea tus materias para llevar tus faltas y saber cuántas te quedan en cada una.
         </p>
-        <Button onClick={onGoHorario} className="mt-6 h-12 px-5 text-base"><CalendarDays className="size-5" />Ir a Horario</Button>
+        <Button onClick={onGoMaterias} className="mt-6 h-12 px-5 text-base"><Plus className="size-5" />Crear mis materias</Button>
       </section>
     )
   }

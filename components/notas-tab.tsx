@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
-import { AlertTriangle, BookOpen, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Eye, EyeOff, Hash, Percent, Plus, RotateCcw, Target, Trash2, Type } from "lucide-react"
+import { AlertTriangle, BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Eye, EyeOff, Hash, Percent, Plus, RotateCcw, Target, Trash2, Type } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -38,7 +38,7 @@ type Props = {
   setSubjectConfigs: React.Dispatch<React.SetStateAction<Record<string, SubjectConfig>>>
   hiddenSubjects: string[]
   onToggleHidden: (subjectId: string) => void
-  onGoHorario: () => void
+  onGoMaterias: () => void
 }
 
 /** Nota con dos decimales y coma: 3,12 */
@@ -74,7 +74,7 @@ function verdictOf(grades: Grade[]): { tone: Tone; text: string } {
     : { tone: "ok", text: `Necesitas ${fmt(up(p.needed))} para aprobar` }
 }
 
-export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoHorario }: Props) {
+export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoMaterias }: Props) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const toggleExpanded = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
 
@@ -134,9 +134,9 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
       <section className="rounded-xl border bg-card px-6 py-12 text-center">
         <h2 className="text-xl font-semibold">Aún no tienes materias</h2>
         <p className="mx-auto mt-2 max-w-md text-muted-foreground">
-          Crea tus materias en Horario y aquí llevarás sus notas: cuánto llevas y cuánto necesitas para aprobar.
+          Crea tus materias y aquí llevarás sus notas: cuánto llevas y cuánto necesitas para aprobar.
         </p>
-        <Button onClick={onGoHorario} className="mt-6 h-12 px-5 text-base"><CalendarDays className="size-5" />Ir a Horario</Button>
+        <Button onClick={onGoMaterias} className="mt-6 h-12 px-5 text-base"><Plus className="size-5" />Crear mis materias</Button>
       </section>
     )
   }

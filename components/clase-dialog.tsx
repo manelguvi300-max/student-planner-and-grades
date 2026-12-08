@@ -246,7 +246,7 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
       ))}
 
       {/* Salón y grupo */}
-      {section("Salón y grupo (opcional)", <Home className="size-3.5" />, (
+      {section("Salón y grupo", <Home className="size-3.5" />, (
         <div className="space-y-2.5">
           <div className="grid grid-cols-[1fr_6.5rem] items-end gap-3">
             {perDay && days.length > 1 ? (

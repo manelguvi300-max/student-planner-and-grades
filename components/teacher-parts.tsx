@@ -171,7 +171,7 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
           <Plus className="size-4" />{slots.length ? "Agregar otro horario" : "Agregar horario de asesoría"}
         </button>
       )}
-      <Input id="t-hours" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota (opcional): previa cita por correo…" aria-label="Nota de asesorías" />
+      <Input id="t-hours" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota: previa cita por correo…" aria-label="Nota de asesorías" />
     </div>
   )
 }

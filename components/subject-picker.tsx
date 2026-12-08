@@ -108,7 +108,7 @@ export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, no
             ))}
             {matches.length === 0 && (q || !onCreate) && (
               <li className="px-3 py-3 text-center text-muted-foreground">
-                {subjects.length ? `Ninguna materia se llama «${query.trim()}».` : "Aún no hay materias. Créalas en Horario → Materias."}
+                {subjects.length ? `Ninguna materia se llama «${query.trim()}».` : "Aún no hay materias: créalas en Materias."}
               </li>
             )}
             {onCreate && (
