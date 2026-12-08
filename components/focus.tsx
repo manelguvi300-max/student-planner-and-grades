@@ -304,50 +304,47 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
               </div>
             </section>
 
-            {/* Semana */}
+            {/* Últimos 7 días: el gráfico por día y, debajo, a qué materia se fue el tiempo (una sola tarjeta) */}
             <section>
               <Heading title="Últimos 7 días" note={fmtMin(stats.week)} />
-              <div className={cn(card, "p-4")}>
-                <div className="relative flex h-24 items-end gap-2" role="img" aria-label={`Minutos estudiados por día: ${stats.days.map((d) => `${d.letter} ${fmtMin(d.min)}`).join(", ")}. Meta diaria: ${fmtMin(goal)}.`}>
-                  <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-foreground/20" style={{ bottom: `${(goal / peak) * 100}%` }} />
-                  {stats.days.map((d, i) => (
-                    <div key={d.key} className="flex h-full flex-1 flex-col justify-end">
-                      <div className={cn("bar-grow w-full rounded-md", d.min >= goal ? "bg-emerald-500" : i === 6 ? "bg-brand" : "bg-foreground/25")}
-                        style={{ height: `${Math.max(d.min ? 6 : 3, (d.min / peak) * 100)}%`, opacity: d.min ? 1 : 0.4, animationDelay: `${i * 40}ms` }} />
-                    </div>
-                  ))}
+              <div className={card}>
+                <div className="p-4">
+                  <div className="relative flex h-24 items-end gap-2" role="img" aria-label={`Minutos estudiados por día: ${stats.days.map((d) => `${d.letter} ${fmtMin(d.min)}`).join(", ")}. Meta diaria: ${fmtMin(goal)}.`}>
+                    <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-foreground/20" style={{ bottom: `${(goal / peak) * 100}%` }} />
+                    {stats.days.map((d, i) => (
+                      <div key={d.key} className="flex h-full flex-1 flex-col justify-end">
+                        <div className={cn("bar-grow w-full rounded-md", d.min >= goal ? "bg-emerald-500" : i === 6 ? "bg-brand" : "bg-foreground/25")}
+                          style={{ height: `${Math.max(d.min ? 6 : 3, (d.min / peak) * 100)}%`, opacity: d.min ? 1 : 0.4, animationDelay: `${i * 40}ms` }} />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-1.5 flex gap-2">
+                    {stats.days.map((d, i) => <span key={d.key} aria-hidden className={cn("flex-1 text-center text-xs uppercase", i === 6 ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.letter}</span>)}
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">La línea punteada es tu meta diaria; en verde, los días que la cumpliste.</p>
                 </div>
-                <div className="mt-1.5 flex gap-2">
-                  {stats.days.map((d, i) => <span key={d.key} aria-hidden className={cn("flex-1 text-center text-xs uppercase", i === 6 ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.letter}</span>)}
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">La línea punteada es tu meta diaria; en verde, los días que la cumpliste.</p>
+                {subjectsShown.length === 0 ? (
+                  <p className="border-t px-4 py-3 text-sm text-muted-foreground">Cuando termines una sesión verás aquí a qué materia le dedicas más tiempo.</p>
+                ) : (
+                  <ul aria-label="Por materia" className="space-y-3 border-t p-4">
+                    {subjectsShown.map(([id, min]) => {
+                      const s = subjects.find((x) => x.id === id)
+                      return (
+                        <li key={id || "none"}>
+                          <div className="mb-1 flex items-center gap-2 text-sm">
+                            <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: s?.border ?? "var(--muted-foreground)" }} />
+                            <span className="min-w-0 flex-1 truncate">{s?.name ?? "Sin materia"}</span>
+                            <span className="num shrink-0 text-sm text-muted-foreground">{fmtMin(min)}</span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-foreground/10">
+                            <div className="bar-fill h-full rounded-full" style={{ width: `${(min / maxSub) * 100}%`, background: s?.border ?? "var(--muted-foreground)" }} />
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
               </div>
-            </section>
-
-            {/* Por materia */}
-            <section>
-              <Heading title="Por materia" note="esta semana" />
-              {subjectsShown.length === 0 ? (
-                <p className="rounded-2xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">Cuando termines una sesión verás aquí a qué le dedicas más tiempo.</p>
-              ) : (
-                <ul className={cn(card, "space-y-3 p-4")}>
-                  {subjectsShown.map(([id, min]) => {
-                    const s = subjects.find((x) => x.id === id)
-                    return (
-                      <li key={id || "none"}>
-                        <div className="mb-1 flex items-center gap-2 text-sm">
-                          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: s?.border ?? "var(--muted-foreground)" }} />
-                          <span className="min-w-0 flex-1 truncate">{s?.name ?? "Sin materia"}</span>
-                          <span className="num shrink-0 text-xs text-muted-foreground">{fmtMin(min)}</span>
-                        </div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-foreground/10">
-                          <div className="bar-fill h-full rounded-full" style={{ width: `${(min / maxSub) * 100}%`, background: s?.border ?? "var(--muted-foreground)" }} />
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
             </section>
           </div>
         )}
