@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, clock } from "@/components/focus"
-import { CalendarDays, GraduationCap, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle } from "lucide-react"
+import { CalendarDays, GraduationCap, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Users, Pencil, ChevronRight, type LucideIcon } from "lucide-react"
 import { clearOfflineCache } from "@/components/sw-register"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { HoyTab } from "@/components/hoy-tab"
@@ -31,22 +31,32 @@ const ExamenesTab = dynamic(tabLoaders.examenes, { loading: TabSkeleton })
 const FaltasTab = dynamic(tabLoaders.faltas, { loading: TabSkeleton })
 const SettingsTab = dynamic(tabLoaders.ajustes, { loading: TabSkeleton })
 
-// Escritorio: lista completa (atajos 1–7). "ajustes" va al final: en móvil se abre desde el engranaje del encabezado.
-const NAV_ITEMS = [
+type NavItem = { value: string; label: string; icon: LucideIcon }
+// Escritorio: lista completa (atajos 1–9). Notas, Faltas, Profesores y Mis materias van bajo el título «Materias».
+const NAV_ITEMS: NavItem[] = [
   { value: "hoy", label: "Hoy", icon: House },
   { value: "horario", label: "Horario", icon: CalendarDays },
   { value: "examenes", label: "Agenda", icon: ClipboardList },
-  { value: "notas", label: "Notas", icon: GraduationCap },
-  { value: "faltas", label: "Faltas", icon: UserX },
   { value: "enfoque", label: "Enfoque", icon: Timer },
+  { value: "notas", label: "Notas", icon: BookCheck },
+  { value: "faltas", label: "Faltas", icon: UserX },
+  { value: "profesores", label: "Profesores", icon: Users },
+  { value: "materias", label: "Mis materias", icon: BookOpen },
   { value: "ajustes", label: "Ajustes", icon: Settings },
-] as const
-const TAB_KEYS: string[] = NAV_ITEMS.map((n) => n.value)
-// Móvil y tablet: cinco destinos con Enfoque al centro (como el original); Faltas vive junto a Notas (selector arriba de la vista).
-const MOBILE_ITEMS = (["hoy", "horario", "enfoque", "notas", "examenes"] as const).map((v) => NAV_ITEMS.find((n) => n.value === v)!)
-const NOTAS_GROUP = ["notas", "faltas"]
+]
+const TAB_KEYS = NAV_ITEMS.map((n) => n.value)
+// Todo lo que se lleva por materia: en el celular es un solo destino («Materias») con selector arriba
+const MATERIAS_GROUP = ["notas", "faltas", "profesores", "materias"]
+// Materias y Profesores las muestra HorarioTab (comparten con el horario la ventana de clase)
+const HORARIO_HOST = ["horario", "materias", "profesores"]
+const nav = (v: string) => NAV_ITEMS.find((n) => n.value === v)!
+// Móvil y tablet: cinco destinos del mismo estilo
+const MOBILE_ITEMS: NavItem[] = [nav("hoy"), nav("horario"), nav("examenes"), { value: "notas", label: "Materias", icon: BookOpen }, nav("enfoque")]
+const TITLES: Record<string, string> = { hoy: "Hoy", horario: "Horario", examenes: "Agenda", enfoque: "Enfoque", ajustes: "Ajustes", notas: "Materias", faltas: "Materias", profesores: "Materias", materias: "Materias" }
 const tabFromUrl = () => {
-  const t = new URLSearchParams(window.location.search).get("tab")
+  const q = new URLSearchParams(window.location.search)
+  const t = q.get("tab"), v = q.get("vista")
+  if (t === "horario" && (v === "materias" || v === "profesores")) return v // enlaces de antes: ?tab=horario&vista=materias
   return t && TAB_KEYS.includes(t) ? t : null
 }
 
@@ -125,7 +135,8 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
     if (!loaded) return
     // los atajos del icono (/?tab=examenes) mandan sobre la pestaña de inicio elegida en Ajustes
     const wanted = tabFromUrl()
-    if (wanted) setTab(wanted)
+    if (wanted && new URLSearchParams(window.location.search).get("vista")) go(wanted, true)
+    else if (wanted) setTab(wanted)
     else go(settings.startTab, true)
     const onPop = () => setTab(tabFromUrl() ?? settings.startTab)
     window.addEventListener("popstate", onPop)
@@ -191,8 +202,13 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
   // el engranaje del móvil vuelve a la vista desde la que se abrió Ajustes
   const beforeSettings = useRef("hoy")
   if (!inSettings) beforeSettings.current = tab
-  // en móvil/tablet «Notas» queda activo también al ver Faltas
-  const isActive = (value: string) => value === tab || (value === "notas" && tab === "faltas")
+  // en móvil/tablet «Materias» queda activo en Notas, Faltas, Profesores y Mis materias, y vuelve a la última que viste
+  const inMaterias = MATERIAS_GROUP.includes(tab)
+  const lastMaterias = useRef("notas")
+  if (inMaterias) lastMaterias.current = tab
+  const isActive = (value: string) => value === tab || (value === "notas" && inMaterias)
+  const [imgFailed, setImgFailed] = useState(false)
+  const initialLetter = (userName || userEmail || "?").trim().charAt(0).toUpperCase()
   const firstName = userName ? userName.split(" ")[0] : ""
   // se calcula tras montar para evitar diferencias servidor/cliente por zona horaria
   const [today, setToday] = useState("")
@@ -207,37 +223,30 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
       onRename={renameSemester} onDelete={deleteSemester} />
   )
 
-  const navButton = (item: (typeof NAV_ITEMS)[number], compact: boolean) => {
+  const navButton = (item: NavItem, compact: boolean) => {
     const active = compact ? isActive(item.value) : item.value === tab
     const running = item.value === "enfoque" && focus.run
-    // Como en el diseño original: Enfoque es el botón central, en relieve sobre la barra (móvil) o en un mosaico (tablet).
-    const hero = compact && item.value === "enfoque"
     return (
       <button
-        key={item.value}
+        key={item.value + (compact ? "-m" : "")}
         type="button"
-        onClick={() => go(item.value)}
+        onClick={() => go(compact && item.value === "notas" ? lastMaterias.current : item.value)}
         aria-current={active ? "page" : undefined}
         aria-label={running ? `Enfoque: quedan ${clock(focus.remaining)}` : undefined}
         className={cn(
           compact
-            ? "flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors md:w-[4.5rem] md:flex-none md:py-2"
+            ? "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium leading-tight tracking-tight transition-colors md:w-[4.5rem] md:flex-none md:py-2"
             : "group flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-          hero && "max-md:justify-end max-md:pb-1.5",
           active ? (compact ? "text-brand" : "bg-brand/10 text-brand") : "text-muted-foreground hover:text-foreground",
           !compact && !active && "hover:bg-muted"
         )}
       >
-        {hero ? (
-          <span className={cn("brand-fill grid size-14 place-items-center rounded-full shadow-lg shadow-black/25 ring-4 ring-background transition-transform duration-300 max-md:-mt-7 md:size-12 md:rounded-2xl md:ring-0", active && "scale-105")}>
-            {running ? <FocusNavBadge focus={focus} size={44} /> : <item.icon className="size-6" />}
-          </span>
-        ) : compact ? (
-          <span className={cn("grid h-8 w-14 place-items-center rounded-lg transition-[background-color,scale] duration-200", active ? "bg-brand/10" : "scale-95")}>
-            <item.icon className="size-[22px]" />
+        {compact ? (
+          <span className={cn("grid h-8 w-14 place-items-center rounded-full transition-[background-color,scale] duration-200", active ? "bg-brand/10" : "scale-95")}>
+            {running ? <FocusNavBadge focus={focus} size={30} /> : <item.icon className="size-[22px]" />}
           </span>
         ) : <item.icon className="size-5" />}
-        {compact ? item.label : <span className="flex-1 text-left">{item.label}</span>}
+        {compact ? <span className="max-w-full truncate">{item.label}</span> : <span className="flex-1 text-left">{item.label}</span>}
         {!compact && (running ? (
           <span className={cn("num rounded-md bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand", focus.run?.pausedAt && "animate-glow")}>{clock(focus.remaining)}</span>
         ) : (
@@ -262,35 +271,40 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         </div>
         <div className="-mt-1 mb-3 px-1">{semesterSwitcher}</div>
         <nav aria-label="Secciones" className="flex flex-col gap-1">
-          {NAV_ITEMS.map((item) => navButton(item, false))}
+          {NAV_ITEMS.filter((n) => !MATERIAS_GROUP.includes(n.value) && n.value !== "ajustes").map((item) => navButton(item, false))}
+          <p className="mt-3 mb-0.5 px-3 text-xs font-semibold text-muted-foreground">Materias</p>
+          {NAV_ITEMS.filter((n) => MATERIAS_GROUP.includes(n.value)).map((item) => navButton(item, false))}
+          <span className="mt-3" />
+          {navButton(nav("ajustes"), false)}
         </nav>
         <div className="mt-auto"><SaveLine status={status} offline={offline} onRetry={retry} /></div>
       </aside>
 
       <main className="pb-nav mx-auto w-full max-w-6xl px-4 sm:px-6 md:pl-28 lg:px-10 lg:pt-10">
-        {/* Móvil y tablet: barra superior fija y compacta (marca · semestre · ajustes). En tablet la marca vive en el riel lateral. */}
+        {/* Móvil y tablet: barra superior fija y compacta (sección · enfoque en curso · semestre · cuenta) */}
         <div className="sticky top-0 z-30 -mx-4 mb-4 border-b bg-background px-4 pt-[env(safe-area-inset-top)] sm:-mx-6 sm:px-6 lg:hidden">
-          <div className="flex h-14 items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2.5 md:hidden">
-                <div className="brand-fill grid size-8 shrink-0 place-items-center rounded-lg">
-                  <GraduationCap className="size-[18px]" />
-                </div>
-                <p className="truncate font-semibold">Mi semestre</p>
-              </div>
-            </div>
+          <div className="flex h-14 items-center gap-2">
+            <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{TITLES[tab] ?? "Mi semestre"}</p>
+            {focus.run && tab !== "enfoque" && (
+              <button type="button" onClick={() => focus.setOpen(true)} aria-label={`Sesión de enfoque: quedan ${clock(focus.remaining)}. Abrir`}
+                className={cn("num flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand/10 px-3 text-sm font-semibold text-brand", focus.run.pausedAt && "animate-glow")}>
+                <Timer aria-hidden className="size-4" />{Math.max(0, Math.ceil(focus.remaining / 60000))}′
+              </button>
+            )}
             {semesterSwitcher}
             <button
               type="button"
               onClick={() => go(inSettings ? beforeSettings.current : "ajustes")}
-              aria-label={inSettings ? "Cerrar ajustes" : "Ajustes"}
+              aria-label={inSettings ? "Cerrar ajustes" : "Tu cuenta y ajustes"}
               aria-pressed={inSettings}
-              className={cn(
-                "grid size-11 shrink-0 place-items-center rounded-lg transition-colors",
-                inSettings ? "bg-brand/10 text-brand" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
+              className="grid size-11 shrink-0 place-items-center rounded-full"
             >
-              <Settings className="size-5" />
+              <span className={cn("grid size-9 place-items-center overflow-hidden rounded-full text-sm font-semibold ring-2 transition", inSettings ? "ring-brand" : "ring-transparent")}>
+                {userImage && !imgFailed
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={userImage} alt="" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} className="size-full object-cover" />
+                  : <span className="grid size-full place-items-center bg-foreground text-background">{initialLetter}</span>}
+              </span>
             </button>
           </div>
         </div>
@@ -323,7 +337,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
 
         {/* Saludo: solo en Hoy y en Ajustes; las demás vistas abren directo con su propio título */}
         {(tab === "hoy" || inSettings) && (
-          <header className="mb-5 lg:mb-8">
+          <header className={cn("mb-5 lg:mb-8", inSettings && "max-lg:hidden")}>
             <h1 className="text-2xl font-semibold tracking-tight text-balance lg:text-3xl">
               {inSettings ? "Ajustes" : firstName ? `Hola, ${firstName}` : "Mi semestre"}
             </h1>
@@ -333,14 +347,16 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
           </header>
         )}
 
-        {NOTAS_GROUP.includes(tab) && (
-          <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 lg:hidden" role="group" aria-label="Ver notas o faltas">
-            {[{ v: "notas", label: "Notas", Icon: GraduationCap }, { v: "faltas", label: "Faltas", Icon: UserX }].map(({ v, label, Icon }) => (
-              <button key={v} type="button" aria-pressed={tab === v} onClick={() => go(v, true)}
-                className={cn("flex h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors", tab === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
-                <Icon className={cn("size-4", tab === v && "text-brand")} />{label}
-              </button>
-            ))}
+        {inMaterias && (
+          <div className="mb-4 lg:hidden">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Qué ver de tus materias">
+              {[{ v: "notas", label: "Notas", Icon: BookCheck }, { v: "faltas", label: "Faltas", Icon: UserX }, { v: "profesores", label: "Profesores", Icon: Users }].map(({ v, label, Icon }) => (
+                <button key={v} type="button" aria-pressed={tab === v} onClick={() => go(v, true)}
+                  className={cn("flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-sm font-semibold transition-colors", tab === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
+                  <Icon aria-hidden className={cn("size-4 shrink-0 max-[400px]:hidden", tab === v && "text-brand")} /><span className="truncate">{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -362,8 +378,10 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
           <TabsContent value="enfoque" className="animate-rise">
             <FocusTab focus={focus} subjects={subjects} subjectConfigs={subjectConfigs} onGoal={(g) => setSubjectConfigs((prev) => withStudyGoal(prev, g))} />
           </TabsContent>
-          <TabsContent value="horario" className="animate-rise">
+          <TabsContent value={HORARIO_HOST.includes(tab) ? tab : "horario"} className="animate-rise">
             <HorarioTab
+              view={tab === "materias" || tab === "profesores" ? tab : "semana"}
+              onView={(v) => go(v === "semana" ? "horario" : v)}
               subjects={subjects}
               setSubjects={setSubjects}
               classes={classes}
@@ -427,6 +445,17 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
           </TabsContent>
         </Tabs>
 
+        {/* Celular: la lista de materias (color, créditos, profesores) se edita desde aquí; en PC está en la barra lateral */}
+        {(tab === "notas" || tab === "faltas") && subjects.length > 0 && (
+          <button type="button" onClick={() => go("materias")}
+            className="mt-6 flex min-h-13 w-full items-center gap-3 rounded-xl border bg-card px-4 text-left font-medium transition-colors active:bg-muted lg:hidden">
+            <Pencil aria-hidden className="size-4 text-muted-foreground" />
+            <span className="flex-1">Editar materias</span>
+            <span className="num text-sm text-muted-foreground">{subjects.length}</span>
+            <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+          </button>
+        )}
+
         <footer className={cn("mt-10 text-center text-xs text-muted-foreground", !inSettings && "hidden")}>
           <p>Por Manuel Gutiérrez. Todos los derechos reservados.</p>
         </footer>
@@ -446,7 +475,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
 
       {/* Móvil: barra inferior anclada al borde (no tapa el contenido) */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Secciones">
-        <div className="mx-auto flex h-16 max-w-md">
+        <div className="mx-auto flex min-h-16 max-w-md">
           {MOBILE_ITEMS.map((item) => navButton(item, true))}
         </div>
       </nav>

@@ -45,6 +45,8 @@ function applyToDocument(s: Settings) {
   const dark = s.theme === "dark" || (s.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)
   document.documentElement.dataset.theme = dark ? "dark" : "light"
   document.documentElement.dataset.motion = s.motion
+  // la barra de estado del teléfono sigue el tema de la app, no solo el del sistema
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = dark ? "#080808" : "#f2f2f2" })
 }
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {

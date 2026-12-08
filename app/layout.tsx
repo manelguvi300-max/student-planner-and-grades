@@ -65,10 +65,13 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   width: 'device-width',
   initialScale: 1,
+  // Barra de estado del color del fondo (--background); lib/settings la cambia según el tema elegido en la app
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f6f8fc' },
-    { media: '(prefers-color-scheme: dark)', color: '#0e1018' },
+    { media: '(prefers-color-scheme: light)', color: '#f2f2f2' },
+    { media: '(prefers-color-scheme: dark)', color: '#080808' },
   ],
+  // En Android el teclado achica la página: la barra de «Guardar» de las hojas queda encima del teclado
+  interactiveWidget: 'resizes-content',
 }
 
 export default function RootLayout({

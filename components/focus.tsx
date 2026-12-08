@@ -211,7 +211,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
     <div className="space-y-5 animate-fade-in">
       {/* Cabecera: mismo formato que Horario o Agenda (título + resumen en una línea) */}
       <header className="min-w-0">
-        <h2 className="text-xl font-semibold tracking-tight">Enfoque</h2>
+        <h2 className="text-xl font-semibold tracking-tight max-lg:sr-only">Enfoque</h2>
         <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
           <span className="whitespace-nowrap">{stats ? <>Hoy {fmtMin(stats.today)} de {fmtMin(goal)}</> : "Estudia por bloques: elige cuánto tiempo y empieza."}</span>
           {stats && stats.streak > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><Flame aria-hidden className="size-4 text-orange-500" />{stats.streak} {stats.streak === 1 ? "día" : "días"} seguidos</span>}

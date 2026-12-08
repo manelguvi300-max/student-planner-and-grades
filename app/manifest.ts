@@ -12,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     display: 'standalone',
     orientation: 'portrait',
     categories: ['education', 'productivity'],
-    background_color: '#0e1018',
-    theme_color: '#0e1018',
+    background_color: '#080808',
+    theme_color: '#080808',
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -22,10 +22,10 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     // Atajos al mantener pulsado el icono (Android)
     shortcuts: [
-      { name: 'Enfocarme', url: '/?tab=enfoque', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
-      { name: 'Agenda', url: '/?tab=examenes', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
       { name: 'Horario', url: '/?tab=horario', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
+      { name: 'Agenda', url: '/?tab=examenes', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
       { name: 'Notas', url: '/?tab=notas', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
+      { name: 'Faltas', url: '/?tab=faltas', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
     ],
   }
 }

@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
-import { Plus, CalendarDays, GraduationCap, Download, Users, CalendarPlus, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, TriangleAlert } from "lucide-react"
+import { Plus, Download, CalendarPlus, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, TriangleAlert } from "lucide-react"
 import { ArmarHorario, type PlanPick } from "./armar-horario"
 import { pickDefaultColor } from "./materias-tab"
 import { withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
@@ -61,7 +61,11 @@ type Props = {
   plan: SavedPlan | undefined
   planning: boolean
   setPlanning: (v: boolean) => void
+  /** Qué se ve: el horario, la lista de materias o los profesores (cada una con su dirección: ?tab=horario|materias|profesores) */
+  view: HorarioView
+  onView: (v: HorarioView) => void
 }
+type HorarioView = "semana" | "materias" | "profesores"
 
 const norm = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim()
 
@@ -77,7 +81,7 @@ function useNowMinutes() {
   return now
 }
 
-export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, teachers, setTeachers, plan, planning, setPlanning }: Props) {
+export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView }: Props) {
   const { settings } = useSettings()
   const toast = useToast()
   const PX_PER_HOUR = ROW_PX[settings.rowHeight]
@@ -87,7 +91,6 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const mounted = nowMin !== null
   const todayIdx = mounted ? todayIndex() : -1
   const [dialog, setDialog] = useState<ClassDialogState | null>(null)
-  const [view, setView] = useState<"semana" | "materias" | "profesores">("semana")
   const [request, setRequest] = useState<MateriasRequest | null>(null)
   const [teacherRequest, setTeacherRequest] = useState<ProfesoresRequest | null>(null)
   const clearRequest = useCallback(() => setRequest(null), [])
@@ -102,15 +105,6 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const clashes = useMemo(() => clashesOf(classes), [classes])
   const clashCount = [...clashes.values()].reduce((n, l) => n + l.length, 0) / 2
 
-  /** Vista (Semana / Materias / Profesores) en la dirección, para que recargar no te devuelva a Semana. */
-  const changeView = useCallback((v: "semana" | "materias" | "profesores") => {
-    setView(v)
-    const url = new URL(window.location.href)
-    if (v === "semana") url.searchParams.delete("vista")
-    else url.searchParams.set("vista", v)
-    window.history.replaceState(null, "", url)
-  }, [])
-
   // Al abrir: la vista y el día pedidos en la dirección (desde Hoy se llega a una clase concreta), o el día de hoy.
   // Una sola vez: revealFromUrl quita ?ver= y en desarrollo React repite los efectos al montar.
   const opened = useRef(false)
@@ -118,8 +112,6 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     if (opened.current) return
     opened.current = true
     const params = new URL(window.location.href).searchParams
-    const v = params.get("vista")
-    if (v === "materias" || v === "profesores") setView(v)
     const target = classes.find((c) => c.id === params.get("ver"))
     const t = todayIndex()
     setSelectedMobileDay(target ? target.day : visibleDays(classes.map((c) => c.day)).includes(t) ? t : 0)
@@ -214,12 +206,6 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const [mobileView, setMobileView] = useState<"lista" | "semana">("lista")
   // fantasma "+" al pasar el cursor por un hueco de la semana (escritorio): clic = nueva clase ahí
   const [ghost, setGhost] = useState<{ day: number; min: number } | null>(null)
-
-  const tabs = [
-    ["semana", "Semana", CalendarDays],
-    ["materias", "Materias", GraduationCap],
-    ["profesores", "Profesores", Users],
-  ] as const
 
   const totalHours = classes.reduce((n, c) => n + (c.endTime - c.startTime), 0) / 60
   const durText = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`)
@@ -350,7 +336,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     )
   }
 
-  if (planning) return (
+  if (planning && view === "semana") return (
     <div className="space-y-5 animate-fade-in">
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
@@ -398,7 +384,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       {/* Cabecera */}
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold tracking-tight">{view === "semana" ? "Mi horario" : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
+          <h2 className={cn("text-xl font-semibold tracking-tight", view !== "materias" && "max-lg:sr-only")}>{view === "semana" ? "Mi horario" : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
           <p className="hidden tabular-nums text-muted-foreground md:block">
             {view === "materias"
               ? plural(subjects.length, "materia", "materias")
@@ -438,17 +424,6 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       {view === "semana" && classes.length > 0 && <Fab label="Nueva clase" onClick={() => openNew()} />}
       {view === "materias" && subjects.length > 0 && <Fab label="Nueva materia" onClick={() => setRequest({ kind: "new" })} />}
       {view === "profesores" && teachers.length > 0 && <Fab label="Nuevo profesor" onClick={() => setTeacherRequest({ kind: "new" })} />}
-
-      {/* Semana | Materias | Profesores */}
-      <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:inline-grid sm:w-[26rem]" role="group" aria-label="Qué ver">
-        {tabs.map(([v, label, Icon]) => (
-          <button key={v} type="button" aria-pressed={view === v} onClick={() => { setRequest(null); setTeacherRequest(null); changeView(v) }}
-            className={cn("flex h-10 items-center justify-center gap-1.5 rounded-md font-medium transition-colors pointer-coarse:h-11",
-              view === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
-            <Icon aria-hidden className="size-4 max-[400px]:hidden" />{label}
-          </button>
-        ))}
-      </div>
 
       {view === "profesores" ? (
         <ProfesoresTab

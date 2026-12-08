@@ -803,7 +803,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
     <>
     <div className={cn("flex flex-col gap-4 pb-20 animate-fade-in md:pb-0", viewMode === "list" && "lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-8 lg:gap-y-5")}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:col-start-1">
-        <h2 className="text-xl font-semibold tracking-tight lg:text-2xl">Agenda</h2>
+        <h2 className="text-xl font-semibold tracking-tight max-lg:sr-only lg:text-2xl">Agenda</h2>
         <div className="flex shrink-0 items-center gap-2">
           <div className="flex items-center gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver la agenda">
             {([["list", "Lista"], ["calendar", "Calendario"]] as const).map(([v, label]) => (

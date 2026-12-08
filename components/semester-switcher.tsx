@@ -54,7 +54,7 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
     <>
       <button type="button" onClick={show} aria-label={`Semestre ${active.name}. Cambiar de semestre`}
         className={cn("tap group/sem inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-foreground/30 hover:text-foreground active:scale-95", className)}>
-        <CalendarRange className="size-3.5 shrink-0" />
+        <CalendarRange className="size-3.5 shrink-0 max-[400px]:hidden" />
         <span className="num truncate"><span className="max-[420px]:hidden">Semestre </span>{active.name}</span>
         <ChevronDown className="size-3.5 shrink-0 opacity-60 transition-transform group-hover/sem:translate-y-px" />
       </button>
