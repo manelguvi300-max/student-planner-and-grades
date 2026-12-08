@@ -6,6 +6,8 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // En desarrollo, abrir la app desde el reenvío de puertos de VS Code (dev tunnels); sin esto Next bloquea sus scripts
+  allowedDevOrigins: ['**.devtunnels.ms'],
   // Vercel marca el alias *.vercel.app con "X-Robots-Tag: noindex"; solo el dominio público (SITE_URL en lib/utils.ts)
   // pide ser indexado. Las URLs de cada despliegue y las previews conservan el noindex de Vercel.
   async headers() {
