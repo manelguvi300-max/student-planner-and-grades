@@ -361,13 +361,15 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
   const Icon = KIND_ICON[kind.id] ?? Tag
   const title = exam.title || subject?.name || kind.name
   const time = exam.time ? minutesToLabel(timeToMinutes(exam.time), settings.timeFormat) : ""
-  const meta = [exam.title && subject ? subject.name : "", exam.group === "grupal" ? "En grupo" : "", exam.weight > 0 ? `vale ${exam.weight} %` : ""].filter(Boolean)
+  const what = [kind.name, exam.title && subject ? subject.name : ""].filter(Boolean).join(" · ")
+  // en el celular la tarjeta es corta: el grupo y el valor se ven al abrir el evento
+  const extras = [exam.group === "grupal" ? "En grupo" : "", exam.weight > 0 ? `vale ${exam.weight} %` : ""].filter(Boolean)
 
   return (
     <div className={cn("surface flex overflow-hidden rounded-xl border bg-card transition-opacity", exam.done && "opacity-75")}>
       <button type="button" onClick={onEdit} data-ver={exam.id} aria-label={`Editar: ${title}${overdue ? " (atrasado)" : ""}`}
         className="lift relative flex min-w-0 flex-1 items-stretch gap-3 py-3 pl-3 pr-1 text-left lg:gap-4 lg:pl-4">
-        <span className={cn("flex w-12 shrink-0 justify-center pt-0.5 lg:w-14", !time && "max-sm:hidden")}>
+        <span className="flex w-12 shrink-0 justify-center pt-0.5 max-sm:hidden lg:w-14">
           {time
             ? <span className="num text-sm font-semibold">{time}</span>
             : <span aria-hidden className="grid size-8 place-items-center rounded-md" style={{ background: tint(kind.color, 18), color: KIND_COLORS[kind.color] }}><Icon className="size-4" /></span>}
@@ -375,11 +377,13 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
         <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: subject?.border ?? KIND_COLORS[kind.color] }} />
         <span className="min-w-0 flex-1">
           <span className={cn("line-clamp-2 font-medium", exam.done && "text-muted-foreground line-through")}>{title}</span>
-          {overdue && <span className="mt-0.5 block text-sm font-semibold text-destructive">Atrasado · venció el {fmtDate(dateOf(exam.date))}</span>}
-          <span className="mt-0.5 block text-sm text-muted-foreground">
+          <span className="mt-0.5 block truncate text-sm text-muted-foreground sm:whitespace-normal">
+            {overdue && <span className="text-destructive">venció el {fmtDate(dateOf(exam.date))} · </span>}
             {showDate && !overdue && <span className="text-foreground/80">{fmtDate(dateOf(exam.date))} · </span>}
+            {time && !overdue && <span className="num text-foreground/80 sm:hidden">{time} · </span>}
             <Icon aria-hidden className="mr-1 inline size-3.5 -translate-y-px" style={{ color: KIND_COLORS[kind.color] }} />
-            {[kind.name, ...meta].join(" · ")}
+            {what}
+            {extras.length > 0 && <span className="max-sm:hidden"> · {extras.join(" · ")}</span>}
             {exam.notes?.trim() && <StickyNote className="ml-1.5 inline size-3.5 -translate-y-px" aria-label="Tiene notas" />}
           </span>
         </span>
@@ -644,6 +648,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [showPast, setShowPast] = useState(false)
   const [showLater, setShowLater] = useState(false)
+  const [allOverdue, setAllOverdue] = useState(false)
   const [activeDay, setActiveDay] = useState<string | null>(null)
   const [dialog, setDialog] = useState<{ open: boolean; editing?: Exam; date?: string }>({ open: false })
 
@@ -733,6 +738,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
     if (!target) return
     if (target.date < todayStr && target.done) setShowPast(true)
     if (daysUntil(target.date) >= 14) setShowLater(true)
+    if (target.date < todayStr && !target.done) setAllOverdue(true)
     revealFromUrl()
   }, []) // solo al abrir Agenda
 
@@ -799,6 +805,8 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
     )
   }
 
+  const canFilter = (filterSubjects.length + (subjectCount[NONE] ? 1 : 0) > 1 || filterKinds.length > 1)
+
   return (
     <>
     <div className={cn("flex flex-col gap-4 pb-20 animate-fade-in md:pb-0", viewMode === "list" && "lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-8 lg:gap-y-5")}>
@@ -813,6 +821,12 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
               </button>
             ))}
           </div>
+          {canFilter && (
+            <Button size="sm" variant="outline" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog" aria-label={filterCount ? `Filtrar (${filterCount} activos)` : "Filtrar"} className="relative max-sm:w-11 max-sm:px-0">
+              <SlidersHorizontal className="size-4" /><span className="max-sm:hidden">Filtrar</span>
+              {filterCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-foreground max-sm:absolute max-sm:-right-1 max-sm:-top-1">{filterCount}</span>}
+            </Button>
+          )}
           {toExport.length > 0 && (
             <Button variant="outline" size="sm" onClick={exportCalendar} title="Agrega los pendientes a Google Calendar, Apple u Outlook" className="hidden sm:inline-flex">
               <CalendarPlus className="size-4" />Exportar
@@ -850,12 +864,8 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
       </div>
 
       {/* Filtros: un solo botón; lo activo se ve como chips que se pueden quitar */}
-      {(filterSubjects.length + (subjectCount[NONE] ? 1 : 0) > 1 || filterKinds.length > 1) && (
+      {canFilter && filterCount > 0 && (
         <div className="flex flex-wrap items-center gap-2 lg:col-start-1">
-          <Button size="sm" variant="outline" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
-            <SlidersHorizontal className="size-4" />Filtrar
-            {filterCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-foreground">{filterCount}</span>}
-          </Button>
           {activeKinds.map((id) => {
             const k = findKind(kinds, id)
             return (
@@ -899,7 +909,13 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
                 <h3 id="ag-atrasados" className="flex items-center gap-2 px-1 pb-2 font-semibold text-destructive">
                   <CircleAlert aria-hidden className="size-4" />Atrasados<span className="font-normal tabular-nums">{overdue.length}</span>
                 </h3>
-                <div className="space-y-2">{overdue.map((e) => card(e, { showDate: true, overdue: true }))}</div>
+                <div className="space-y-2">{(allOverdue ? overdue : overdue.slice(0, 3)).map((e) => card(e, { showDate: true, overdue: true }))}</div>
+                {overdue.length > 3 && (
+                  <button type="button" onClick={() => setAllOverdue((o) => !o)} aria-expanded={allOverdue}
+                    className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-dashed text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+                    {allOverdue ? "Ver menos" : `Ver ${overdue.length - 3} más`}
+                  </button>
+                )}
               </section>
             )}
 
