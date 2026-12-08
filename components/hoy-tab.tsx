@@ -216,10 +216,15 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const FaltasIcon = faltasTone === "bad" ? CircleAlert : faltasTone === "warn" ? AlertTriangle : CheckCircle2
   const faltasInk = faltasTone === "bad" ? "text-destructive" : faltasTone === "warn" ? "text-warning" : "text-muted-foreground"
 
+  // La clase de «Ahora/Sigue» se ve como su bloque del Horario: la tarjeta toma el color de la materia (pastel plano en
+  // claro; en oscuro, translúcido con borde de color). Al pasar a la siguiente clase, el color cambia con una transición.
+  const tint = heroCls && heroSubject ? subjectVars(heroSubject) : undefined
+  // texto secundario sobre el color: la misma tinta con menos peso, no el gris de siempre
+  const soft = tint ? "opacity-80" : "text-muted-foreground"
   const hero = (
-    <section aria-labelledby="h-ahora" className={card}>
-      <div className="p-4 sm:p-6">
-        <p className={cn("flex items-center gap-2 text-sm font-medium", current ? "text-foreground" : "text-muted-foreground")}>
+    <section aria-labelledby="h-ahora" className={cn(card, tint && "border-[color:var(--sb)] transition-colors duration-700")} style={tint}>
+      <div className={cn("p-4 sm:p-6", tint && "subject-fill transition-colors duration-700")}>
+        <p className={cn("flex items-center gap-2 text-sm font-medium", current ? (tint ? "" : "text-foreground") : soft)}>
           {current && heroSubject && (
             <span aria-hidden className="relative flex size-2.5">
               <span className="absolute inset-0 animate-ping rounded-full opacity-60" style={{ background: heroSubject.border }} />
@@ -230,22 +235,20 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
         </p>
         {heroCls && heroSubject ? (
           <>
-            <h2 id="h-ahora" className="mt-1 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-              <span key={heroSubject.id} className="hl" style={subjectVars(heroSubject)}>{heroSubject.name}</span>
-            </h2>
-            <p className="mt-1 text-muted-foreground">
+            <h2 id="h-ahora" className="mt-1 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">{heroSubject.name}</h2>
+            <p className={cn("mt-1", soft)}>
               <span className="num">{label(heroCls.startTime)} – {label(heroCls.endTime)}</span>
               {heroCls.room && ` · ${heroCls.room}`}
             </p>
             {heroClash && (
-              <p className="mt-2 flex items-start gap-2 text-sm font-medium text-warning">
+              <p className={cn("mt-2 flex items-start gap-2 text-sm font-medium", !tint && "text-warning")}>
                 <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
                 Se cruza con {heroClash.map((c) => getSubject(subjects, c.subjectId)?.name).filter(Boolean).join(" y ")}
               </p>
             )}
             {current ? (
               <div className="mt-4">
-                <div className="h-2 overflow-hidden rounded-full bg-foreground/10" role="progressbar" aria-label="Avance de la clase" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                <div className={cn("h-2 overflow-hidden rounded-full", tint ? "bg-current/15" : "bg-foreground/10")} role="progressbar" aria-label="Avance de la clase" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                   <div className="bar-fill h-full rounded-full transition-[width] duration-1000" style={{ width: `${pct}%`, background: heroSubject.border }} />
                 </div>
                 <p className="mt-2 text-sm">Termina en <span className="whitespace-nowrap font-semibold">{fmtDur(current.endTime - nowMin)}</span></p>

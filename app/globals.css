@@ -212,7 +212,6 @@
 .bar-fill { transform-origin: left; animation: fill 0.3s var(--ease-out-soft) both; }
 @keyframes grow { from { transform: scaleY(0); } }
 @keyframes fill { from { transform: scaleX(0); } }
-@keyframes highlight { from { background-size: 0% var(--hl-h); } }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 @layer base {
@@ -252,17 +251,6 @@
      del color y texto claro. Uso: style={subjectVars(materia)} + clase "subject-fill" (ver lib/horario-data.ts) */
   .subject-fill { background: var(--sbg); border-color: var(--sb); color: var(--subject-ink); }
   [data-theme="dark"] .subject-fill { background: color-mix(in oklab, var(--sbg) 24%, var(--card)); }
-  /* Resaltador de agenda: una banda plana del color de la materia bajo el texto, como marcar la clase en la agenda de
-     papel (la imagen es un solo color, no un degradado). Uso: style={subjectVars(materia)} + clase "hl" en un <span>.
-     Se pinta de izquierda a derecha una vez; con movimiento reducido ya aparece puesta. */
-  .hl {
-    --hl: color-mix(in oklab, var(--sbg) 78%, var(--sb)); --hl-h: 0.62em;
-    background: linear-gradient(var(--hl), var(--hl)) 0 80% / 100% var(--hl-h) no-repeat;
-    -webkit-box-decoration-break: clone; box-decoration-break: clone;
-    padding-inline: 0.14em; margin-inline: -0.14em;
-    animation: highlight 0.6s var(--ease-out-soft) 0.2s both;
-  }
-  [data-theme="dark"] .hl { --hl: color-mix(in oklab, var(--sb) 55%, var(--card)); }
   /* Elemento al que se llegó desde un aviso o un enlace (?ver=): se resalta un momento */
   [data-reveal] { background-color: color-mix(in oklab, var(--brand) 12%, var(--card)) !important; transition: background-color 0.6s ease; }
   /* Profundidad: tarjeta (apenas separada del fondo) y elemento flotante (hojas, menús, botón +) */
