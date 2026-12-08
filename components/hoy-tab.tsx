@@ -1,11 +1,11 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { AlertTriangle, ArrowRight, Check, CheckCircle2, ChevronRight, CircleAlert, ClipboardList, FileUp, Flame, GraduationCap, Play, Plus, Timer, UserX } from "lucide-react"
+import { AlertTriangle, ArrowRight, BookCheck, Check, CheckCircle2, ChevronRight, CircleAlert, ClipboardList, FileUp, Flame, Play, Plus, Timer, UserX } from "lucide-react"
 import { Ring } from "@/components/ui/ring"
 import { CountUp } from "@/components/ui/count-up"
 import { dailyGoalOf, focusStats, fmtMin } from "@/components/focus"
-import { cn, fmt, fmtDate } from "@/lib/utils"
+import { cn, fmt } from "@/lib/utils"
 import { useSettings } from "@/lib/settings"
 import {
   DAYS,
@@ -132,7 +132,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   type Alert = { id: string; level: "bad" | "warn"; tag: string; title: string; text?: string; tab: string; ver: string }
   const alerts: Alert[] = []
   for (const e of overdue) {
-    alerts.push({ id: `e${e.id}`, level: "bad", tag: "Atrasado", title: eventName(e), text: `venció el ${fmtDate(dateOf(e.date))}`, tab: "examenes", ver: e.id })
+    alerts.push({ id: `e${e.id}`, level: "bad", tag: "Atrasado", title: eventName(e), text: `venció el ${dateOf(e.date).toLocaleDateString("es-CO", { day: "numeric", month: "short" }).replace(/[.,]/g, "").replace(/ de /g, " ")}`, tab: "examenes", ver: e.id })
   }
   let absRisk = 0, absLost = 0, gradeRisk = 0
   for (const s of subjects) {
@@ -154,7 +154,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
     }
   }
   alerts.sort((a, b) => (a.level === b.level ? 0 : a.level === "bad" ? -1 : 1))
-  const shownAlerts = allAlerts ? alerts : alerts.slice(0, 3)
+  const shownAlerts = allAlerts ? alerts : alerts.slice(0, 2)
 
   if (subjects.length === 0 && classes.length === 0) {
     return (
@@ -191,11 +191,13 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const dayClasses = showNext ? live.filter((c) => c.day === later!.day).sort(byStart) : todays
   const dayEvents = showNext ? upcoming.filter((e) => daysUntil(e.date) === later!.off) : todayEvents
   type Item = { at: number; cls?: ClassSession; ev?: Exam }
+  // hoy: solo lo que falta (las clases que ya terminaron y los eventos hechos se van)
   const dayLine: Item[] = [
-    ...dayClasses.map((c) => ({ at: c.startTime, cls: c })),
-    ...dayEvents.map((e) => ({ at: tmin(e.time) ?? 24 * 60, ev: e })),
+    ...dayClasses.filter((c) => showNext || c.endTime > nowMin).map((c) => ({ at: c.startTime, cls: c })),
+    ...dayEvents.filter((e) => showNext || !e.done).map((e) => ({ at: tmin(e.time) ?? 24 * 60, ev: e })),
   ].sort((a, b) => a.at - b.at)
-  const dayTitle = showNext ? (later!.off === 1 ? "Mañana" : `Tu ${dayName(later!.day)}`) : `Tu ${dayName(todayIdx)}`
+  const dayTitle = showNext ? (later!.off === 1 ? "Mañana" : `Tu ${dayName(later!.day)}`) : "Lo que sigue hoy"
+  const dayDone = !showNext && dayLine.length === 0 && dayClasses.length + dayEvents.length > 0
   // la agenda de al lado no repite lo que ya está en el día
   const agenda = upcoming.filter((e) => !dayEvents.includes(e))
   const teaser = agenda[0]
@@ -278,47 +280,46 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   )
 
   // ── Cifras del semestre: estudio, promedio y faltas ──
-  const studyText = goalMet ? "Meta cumplida" : `Te faltan ${fmtMin(studyGoal - studied)}`
   const stats = (
     <div>
-      {/* Teléfono: un bloque. Arriba el estudio de hoy con acceso directo a Enfoque; abajo promedio y faltas */}
-      <section aria-label="Tu semestre" className={cn(card, "md:hidden")}>
-        <button type="button" onClick={onFocus} aria-label={`Estudiar ahora. Hoy llevas ${fmtMin(studied)} de ${fmtMin(studyGoal)}`} className="lift flex w-full items-center gap-4 p-4 text-left">
-          <Ring value={studied / studyGoal} size={56} stroke={5} className={goalMet ? "text-success" : "text-brand"}>
-            <Timer aria-hidden className={cn("size-5", goalMet ? "text-success" : "text-brand")} />
-          </Ring>
+      {/* Teléfono: una tarjeta con tres filas (aguantan el texto grande sin partirse en columnas) */}
+      <section aria-label="Resumen" className={cn(card, "divide-y md:hidden")}>
+        <button type="button" onClick={() => onNavigate("notas")} className={cn(row, "min-h-16")}>
+          <BookCheck aria-hidden className="size-5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1">
-            <span className="block text-sm text-muted-foreground">Estudio de hoy</span>
-            <span className="block text-xl font-semibold leading-tight">
-              <span className="whitespace-nowrap">{fmtMin(studied)}</span>
-              <span className="whitespace-nowrap text-sm font-normal text-muted-foreground"> de {fmtMin(studyGoal)}</span>
-            </span>
-            <span className="flex flex-wrap items-center gap-x-2.5 text-xs text-muted-foreground">
-              <span>{studyText}</span>
-              {streak > 1 && <span className="inline-flex items-center gap-0.5"><Flame aria-hidden className="size-3.5 text-warning" />{streak} días seguidos</span>}
+            <span className="block font-medium">Promedio</span>
+            <span className={cn("block text-sm", gradeRisk ? "font-medium text-warning" : "text-muted-foreground")}>
+              {notas.graded === null ? "Aún sin notas" : gradeRisk ? `${gradeRisk} en riesgo` : "De lo calificado"}
             </span>
           </span>
-          <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground">
-            <Play className="size-5 translate-x-px fill-current" />
-          </span>
+          {notas.graded === null
+            ? <span className="text-xl font-semibold text-muted-foreground">—</span>
+            : <CountUp value={notas.graded} decimals={2} className="num text-xl font-semibold" />}
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
-        <div className="grid grid-cols-2 divide-x border-t">
-          <button type="button" onClick={() => onNavigate("notas")} className="lift flex min-w-0 items-center gap-3 px-4 py-3.5 text-left">
-            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground"><GraduationCap className="size-5" /></span>
-            <span className="min-w-0">
-              {notas.graded === null
-                ? <span className="block font-semibold leading-tight">Sin notas</span>
-                : <CountUp value={notas.graded} decimals={2} className="block text-xl font-semibold leading-tight" />}
-              <span className="block text-xs text-muted-foreground">{notas.graded === null ? "Agrega la primera" : "Promedio"}</span>
-              {gradeRisk > 0 && <span className="block text-xs font-medium text-warning">{gradeRisk} en riesgo</span>}
+        <button type="button" onClick={() => onNavigate("faltas")} className={cn(row, "min-h-16")}>
+          <UserX aria-hidden className={cn("size-5 shrink-0", faltasTone === "ok" ? "text-muted-foreground" : faltasInk)} />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">Faltas</span>
+            <span className={cn("block text-sm", faltasTone !== "ok" ? cn("font-medium", faltasInk) : "text-muted-foreground")}>{faltasText}</span>
+          </span>
+          <CountUp value={absences.length} className="num text-xl font-semibold" />
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+        <div className="flex items-center">
+          <button type="button" onClick={onFocus} className={cn(row, "min-h-16 flex-1 pr-2")}>
+            <Timer aria-hidden className={cn("size-5 shrink-0", goalMet ? "text-success" : "text-brand")} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Estudio de hoy</span>
+              <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                <span>{fmtMin(studied)} de {fmtMin(studyGoal)}</span>
+                {streak > 1 && <span className="inline-flex items-center gap-0.5"><Flame aria-hidden className="size-3.5 text-warning" />{streak} días</span>}
+              </span>
             </span>
           </button>
-          <button type="button" onClick={() => onNavigate("faltas")} className="lift flex min-w-0 items-center gap-3 px-4 py-3.5 text-left">
-            <span aria-hidden className={cn("grid size-10 shrink-0 place-items-center rounded-xl", faltasTone === "bad" ? "bg-destructive/12 text-destructive" : faltasTone === "warn" ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground")}><UserX className="size-5" /></span>
-            <span className="min-w-0">
-              <span className="block text-xl font-semibold leading-tight"><CountUp value={absences.length} /> <span className="text-sm font-normal text-muted-foreground">{absences.length === 1 ? "falta" : "faltas"}</span></span>
-              <span className={cn("block text-xs", faltasTone !== "ok" ? cn("font-medium", faltasInk) : "text-muted-foreground")}>{faltasText}</span>
-            </span>
+          <button type="button" onClick={onFocus} aria-label={`Estudiar ahora. Hoy llevas ${fmtMin(studied)} de ${fmtMin(studyGoal)}`}
+            className="mr-3 grid size-11 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground transition active:scale-95">
+            <Play className="size-5 translate-x-px fill-current" />
           </button>
         </div>
       </section>
@@ -326,7 +327,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
       {/* Tablet y PC: tres mosaicos */}
       <div className="hidden grid-cols-3 gap-3 md:grid">
         <button type="button" onClick={() => onNavigate("notas")} className={tile}>
-          <span className="flex items-center justify-between text-sm text-muted-foreground">Promedio <GraduationCap aria-hidden className="size-4" /></span>
+          <span className="flex items-center justify-between text-sm text-muted-foreground">Promedio <BookCheck aria-hidden className="size-4" /></span>
           {notas.graded === null
             ? <span className="mt-1 block text-2xl font-semibold">—</span>
             : <CountUp value={notas.graded} decimals={2} className="mt-1 block text-2xl font-semibold" />}
@@ -379,10 +380,10 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
             </li>
           )
         })}
-        {alerts.length > 3 && (
+        {alerts.length > 2 && (
           <li>
             <button type="button" onClick={() => setAllAlerts((v) => !v)} aria-expanded={allAlerts} className="lift h-12 w-full text-sm font-medium text-muted-foreground hover:text-foreground">
-              {allAlerts ? "Ver menos" : `Ver ${alerts.length - 3} más`}
+              {allAlerts ? "Ver menos" : `Ver ${alerts.length - 2} más`}
             </button>
           </li>
         )}
@@ -395,7 +396,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
     <section aria-labelledby="h-dia">
       <Heading id="h-dia" title={dayTitle} action="Ver horario" onAction={() => onNavigate("horario")} />
       {dayLine.length === 0 ? (
-        <p className={cn(card, "px-4 py-6 text-center text-muted-foreground")}>Sin clases hoy. Un buen día para ponerte al día.</p>
+        <p className={cn(card, "px-4 py-6 text-center text-muted-foreground")}>{dayDone ? "Ya pasó todo lo de hoy." : "Sin clases hoy. Un buen día para ponerte al día."}</p>
       ) : (
         <ol className={cn(card, "divide-y")}>
           {dayLine.map((it, i) => {
@@ -509,7 +510,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
         </div>
         <div className="min-w-0 space-y-6">
           {alertList && <div className="max-lg:hidden">{alertList}</div>}
-          {agendaList}
+          <div className="max-lg:hidden">{agendaList}</div>
         </div>
       </div>
     </div>
