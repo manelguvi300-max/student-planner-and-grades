@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
-import { Plus, Download, CalendarPlus, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, TriangleAlert } from "lucide-react"
+import { Plus, Download, CalendarPlus, Ellipsis, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, TriangleAlert } from "lucide-react"
 import { ArmarHorario, type PlanPick } from "./armar-horario"
 import { pickDefaultColor } from "./materias-tab"
 import { withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
@@ -295,8 +295,10 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     }))
   }
 
-  const [exportOpen, setExportOpen] = useState(false)
-  useSheetBack(exportOpen, () => setExportOpen(false))
+  // «menu»: en el celular, el botón ⋯ junta Armar horario y Exportar en una sola hoja
+  const [exportOpen, setExportOpenState] = useState<false | "export" | "menu">(false)
+  const setExportOpen = (o: boolean) => setExportOpenState(o ? "export" : false)
+  useSheetBack(!!exportOpen, () => setExportOpen(false))
   const [resetAsk, setResetAsk] = useState(false) // confirmación de «Empezar de cero» en la tarjeta de armar horario
 
   /** Pasa la propuesta elegida a Mi semestre: reutiliza las materias que ya existen (mismo vínculo o nombre), crea las que faltan
@@ -338,7 +340,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
 
   if (planning && view === "semana") return (
     <div className="space-y-5 animate-fade-in">
-      <header className="flex items-end justify-between gap-3">
+      <header className="flex items-end justify-between gap-3 max-sm:gap-0">
         <div className="min-w-0">
           <h2 className="text-xl font-semibold tracking-tight">Armar horario</h2>
           <p className="hidden text-muted-foreground md:block">Desde la oferta de tu universidad, con la menor cantidad de huecos.</p>
@@ -358,14 +360,15 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   return (
     <div className="space-y-5 pb-16 animate-fade-in md:pb-0">
       {mounted && <HorarioPrint subjects={subjects} classes={classes} format={settings.timeFormat} />}
-      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+      <Dialog open={!!exportOpen} onOpenChange={setExportOpen}>
         <DialogContent className="gap-4 sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Exportar horario</DialogTitle>
-            <DialogDescription>Lleva tus clases a tu calendario o guárdalas en PDF.</DialogDescription>
+            <DialogTitle>{exportOpen === "menu" ? "Tu horario" : "Exportar horario"}</DialogTitle>
+            <DialogDescription>{exportOpen === "menu" ? "Ármalo de nuevo desde el PDF o llévalo a tu calendario." : "Lleva tus clases a tu calendario o guárdalas en PDF."}</DialogDescription>
           </DialogHeader>
           <div className="divide-y overflow-hidden rounded-lg border">
             {[
+              ...(exportOpen === "menu" ? [{ Icon: CalendarCog, title: "Armar horario", sub: "Desde el PDF de tu universidad, sin cruces.", run: () => setPlanning(true) }] : []),
               { Icon: CalendarPlus, title: "Agregar a mi calendario", sub: "Google, Apple u Outlook. Se repite 16 semanas.", run: exportIcs },
               { Icon: Download, title: "Guardar como PDF", sub: "Para imprimir o compartir.", run: exportPdf },
             ].map(({ Icon, title, sub, run }) => (
@@ -382,7 +385,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         </DialogContent>
       </Dialog>
       {/* Cabecera */}
-      <header className="flex items-end justify-between gap-3">
+      <header className="flex items-end justify-between gap-3 max-sm:gap-0">
         <div className="min-w-0">
           <h2 className={cn("text-xl font-semibold tracking-tight", view !== "materias" && "max-lg:sr-only")}>{view === "semana" ? "Mi horario" : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
           <p className="hidden tabular-nums text-muted-foreground md:block">
@@ -405,7 +408,22 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
           <Button onClick={() => setTeacherRequest({ kind: "new" })} size="sm" className="hidden shrink-0 md:inline-flex"><Plus className="mr-1 size-4" /> Profesor</Button>
         )}
         {view === "semana" && classes.length > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-1 items-center justify-between gap-2 sm:hidden">
+            <div className="flex gap-0.5 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver el horario">
+              {([["lista", "Día"], ["semana", "Semana"]] as const).map(([v, label]) => (
+                <button key={v} type="button" aria-pressed={mobileView === v} onClick={() => setMobileView(v)}
+                  className={cn("h-9 rounded-md px-3.5 text-sm font-medium transition-colors", mobileView === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground")}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Button onClick={() => setExportOpenState("menu")} variant="outline" size="icon" aria-label="Más opciones: armar o exportar el horario" className="size-11">
+              <Ellipsis className="size-5" />
+            </Button>
+          </div>
+        )}
+        {view === "semana" && classes.length > 0 && (
+          <div className="flex items-center gap-2 max-sm:hidden">
             <Button onClick={() => setPlanning(true)} variant="outline" size="sm">
               <CalendarCog className="mr-1 size-4" />Armar horario
             </Button>
@@ -534,24 +552,11 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="whitespace-nowrap tabular-nums text-muted-foreground" aria-live="polite">
-                {mobileView === "semana" ? <b className="font-semibold text-foreground">Toda la semana</b> : <>
+                {mobileView === "semana" ? <>{plural(classes.length, "clase", "clases")} · {hoursText(totalHours)}{" "}h por semana</> : <>
                 <b className="font-semibold text-foreground">{DAYS[day]}</b>
                 {` · ${dayList.length === 0 ? "sin clases" : plural(dayList.length, "clase", "clases").replace(" ", "\u00a0")}${dayList.length ? ` · ${hoursText(dayHours)}\u00a0h` : ""}`}
               </>}
               </p>
-              <div className="flex shrink-0 gap-0.5 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver el horario">
-                {([["lista", "Día"], ["semana", "Semana"]] as const).map(([v, label]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-pressed={mobileView === v}
-                    onClick={() => setMobileView(v)}
-                    className={cn("h-9 rounded-md px-2.5 text-sm font-medium transition-colors", mobileView === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground")}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
             </div>
 
             <div key={mobileView === "semana" ? "semana" : day} className="animate-fade-in touch-pan-y"
