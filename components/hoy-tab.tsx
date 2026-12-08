@@ -22,6 +22,7 @@ import {
   coveredWeight,
   getSubject,
   minutesToLabel,
+  subjectVars,
   studyFromConfigs,
   type Absence,
   type ClassSession,
@@ -206,6 +207,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const { today: studied, streak } = focusStats(studyFromConfigs(subjectConfigs), now)
   const studyGoal = dailyGoalOf(subjectConfigs)
   const goalMet = studied >= studyGoal
+  const studyPct = studyGoal > 0 ? Math.min(100, (studied / studyGoal) * 100) : 0
 
   const faltasTone = absLost ? "bad" : absRisk ? "warn" : "ok"
   const faltasText = absLost || absRisk
@@ -228,7 +230,9 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
         </p>
         {heroCls && heroSubject ? (
           <>
-            <h2 id="h-ahora" className="mt-1 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">{heroSubject.name}</h2>
+            <h2 id="h-ahora" className="mt-1 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+              <span key={heroSubject.id} className="hl" style={subjectVars(heroSubject)}>{heroSubject.name}</span>
+            </h2>
             <p className="mt-1 text-muted-foreground">
               <span className="num">{label(heroCls.startTime)} – {label(heroCls.endTime)}</span>
               {heroCls.room && ` · ${heroCls.room}`}
@@ -285,7 +289,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
       {/* Teléfono: una tarjeta con tres filas (aguantan el texto grande sin partirse en columnas) */}
       <section aria-label="Resumen" className={cn(card, "divide-y md:hidden")}>
         <button type="button" onClick={() => onNavigate("notas")} className={cn(row, "min-h-16")}>
-          <BookCheck aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          <BookCheck aria-hidden className={cn("size-5 shrink-0", gradeRisk ? "text-warning" : "text-muted-foreground")} />
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Promedio</span>
             <span className={cn("block text-sm", gradeRisk ? "font-medium text-warning" : "text-muted-foreground")}>
@@ -314,6 +318,9 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
               <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                 <span>{fmtMin(studied)} de {fmtMin(studyGoal)}</span>
                 {streak > 1 && <span className="inline-flex items-center gap-0.5"><Flame aria-hidden className="size-3.5 text-warning" />{streak} días</span>}
+              </span>
+              <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-foreground/10">
+                <span className={cn("bar-fill block h-full rounded-full", goalMet ? "bg-success" : "bg-brand")} style={{ width: `${studyPct}%` }} />
               </span>
             </span>
           </button>
