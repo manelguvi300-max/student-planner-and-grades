@@ -196,7 +196,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
 
   // las preferencias se aplican «diferidas»: los controles responden al instante aunque haya muchas combinaciones
   const dPrefs = useDeferredValue(prefs)
-  const result = useMemo(() => solve(chosen, dPrefs, pins), [chosen, dPrefs, pins]) // eslint-disable-line react-hooks/exhaustive-deps
+  const result = useMemo(() => solve(chosen, dPrefs, pins), [chosen, dPrefs, pins])
   const key = (i: number) => result.list[i]?.pick.map((o) => o.sig).join("#") ?? ""
   const shownKey = useRef("")
   useEffect(() => {

@@ -35,7 +35,6 @@ type Props = {
 
 const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
 const DAY_NAMES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
-const TEXTAREA = "w-full resize-none rounded-lg border border-input bg-card px-3 py-2 text-base"
 
 const KIND_ICON: Record<string, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {
   examen: FileText, presentacion: Presentation, tarea: ListChecks, entrega: PackageCheck, reunion: Handshake, actividad: Puzzle,

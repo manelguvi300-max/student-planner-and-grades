@@ -178,6 +178,8 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
 
 /* ───────────── Formulario de profesor ───────────── */
 
+const H = ({ children }: { children: React.ReactNode }) => <h3 className="text-sm font-semibold text-muted-foreground">{children}</h3>
+
 export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, focus, onSave, onCancel }: {
   teacher?: Teacher
   subjects: Subject[]
@@ -216,7 +218,6 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
     onSave({ name: name.trim(), role: clean(role), email: clean(email), phone: clean(phone), office: clean(office), hours: clean(hours), slots: all.length ? all : undefined }, subjectIds)
   }
 
-  const H = ({ children }: { children: React.ReactNode }) => <h3 className="text-sm font-semibold text-muted-foreground">{children}</h3>
   const chip = (on: boolean) => cn("inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium transition-colors pointer-coarse:h-10", on ? "border-foreground bg-foreground text-background" : "border-input text-muted-foreground hover:text-foreground")
 
   // Misma estructura que la ficha del profesor: cabecera → contacto → asesorías → materias

@@ -372,10 +372,10 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
   useEffect(() => setMounted(true), [])
   const { run, done, open } = focus
   const visible = open && (run !== null || done !== null)
-  const close = () => { if (ending) { setEnding(false); return } focus.setOpen(false); if (!run) focus.clearDone() }
-  useSheetBack(visible, close)
   // Al tocar «Terminar»: guardar lo estudiado o descartar la sesión. Atrás vuelve a la sesión.
   const [ending, setEnding] = useState(false)
+  const close = () => { if (ending) { setEnding(false); return } focus.setOpen(false); if (!run) focus.clearDone() }
+  useSheetBack(visible, close)
   useEffect(() => { setEnding(false) }, [run?.startedAt])
   useEffect(() => {
     if (!ending) return

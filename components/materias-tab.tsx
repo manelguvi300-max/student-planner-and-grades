@@ -10,7 +10,7 @@ import { FieldGroup, FieldRow } from "@/components/ui/field-group"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import {
-  COLORS_PALETTE, DAY_SHORT, borderFromBg, subjectVars, loadCustomColors, removeCustomColor, saveCustomColor, subjectsOf, teachersOf,
+  COLORS_PALETTE, DAY_SHORT, borderFromBg, subjectVars, loadCustomColors, removeCustomColor, saveCustomColor, teachersOf,
   type Absence, type ClassSession, type ColorSwatch, type Exam, type Grade, type Subject, type SubjectConfig, type Teacher,
 } from "@/lib/horario-data"
 import { MultiPicker } from "./multi-picker"
