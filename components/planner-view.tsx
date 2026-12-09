@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
-import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, clock } from "@/components/focus"
+import { useState, useEffect, useCallback, useRef, useDeferredValue } from "react"
+import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, FocusClock, FocusPill } from "@/components/focus"
 import { CalendarDays, GraduationCap, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Users, Pencil, ChevronRight, type LucideIcon } from "lucide-react"
 import { clearOfflineCache } from "@/components/sw-register"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
@@ -209,6 +209,10 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
   const lastMaterias = useRef("notas")
   if (inMaterias) lastMaterias.current = tab
   const isActive = (value: string) => value === tab || (value === "notas" && inMaterias)
+  // Al tocar una sección, la barra responde al instante y el contenido nuevo se arma justo después, sin
+  // bloquear el toque (en un celular sencillo armar una pestaña puede tardar). Si tocas otra antes, se salta.
+  const view = useDeferredValue(tab)
+  const viewInSettings = view === "ajustes"
   const [imgFailed, setImgFailed] = useState(false)
   const initialLetter = (userName || userEmail || "?").trim().charAt(0).toUpperCase()
   const firstName = userName ? userName.split(" ")[0] : ""
@@ -234,7 +238,6 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         type="button"
         onClick={() => go(compact && item.value === "notas" ? lastMaterias.current : item.value)}
         aria-current={active ? "page" : undefined}
-        aria-label={running ? `Enfoque: quedan ${clock(focus.remaining)}` : undefined}
         className={cn(
           compact
             ? cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium leading-tight tracking-tight transition-colors md:w-[4.5rem] md:flex-none md:py-2", active && "tight:flex-[2]")
@@ -250,7 +253,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         ) : <item.icon className="size-5" />}
         {compact ? <span className={cn("max-w-full truncate", !active && "tight:sr-only")}>{item.label}</span> : <span className="flex-1 text-left">{item.label}</span>}
         {!compact && (running ? (
-          <span className={cn("num rounded-md bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand", focus.run?.pausedAt && "animate-glow")}>{clock(focus.remaining)}</span>
+          <FocusClock run={focus.run!} className="num rounded-md bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand" />
         ) : (
           <kbd className="num hidden rounded border px-1.5 text-xs text-muted-foreground xl:block">{NAV_ITEMS.indexOf(item) + 1}</kbd>
         ))}
@@ -287,12 +290,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         <div className="sticky top-0 z-30 -mx-4 mb-4 border-b bg-background px-4 pt-[env(safe-area-inset-top)] sm:-mx-6 sm:px-6 lg:hidden">
           <div className="flex h-14 items-center gap-2">
             <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight tight:text-base">{TITLES[tab] ?? "Mi semestre"}</p>
-            {focus.run && tab !== "enfoque" && (
-              <button type="button" onClick={() => focus.setOpen(true)} aria-label={`Sesión de enfoque: quedan ${clock(focus.remaining)}. Abrir`}
-                className={cn("num flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand/10 px-3 text-sm font-semibold text-brand", focus.run.pausedAt && "animate-glow")}>
-                <Timer aria-hidden className="size-4" />{Math.max(0, Math.ceil(focus.remaining / 60000))}′
-              </button>
-            )}
+            {focus.run && tab !== "enfoque" && <FocusPill run={focus.run} onOpen={() => focus.setOpen(true)} />}
             {semesterSwitcher}
             <button
               type="button"
@@ -338,18 +336,18 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         )}
 
         {/* Saludo: solo en Hoy y en Ajustes; las demás vistas abren directo con su propio título */}
-        {(tab === "hoy" || inSettings) && (
-          <header className={cn("mb-5 lg:mb-8", inSettings && "max-lg:hidden")}>
+        {(view === "hoy" || viewInSettings) && (
+          <header className={cn("mb-5 lg:mb-8", viewInSettings && "max-lg:hidden")}>
             <h1 className="text-2xl font-semibold tracking-tight text-balance lg:text-3xl">
-              {inSettings ? "Ajustes" : firstName ? `Hola, ${firstName}` : "Mi semestre"}
+              {viewInSettings ? "Ajustes" : firstName ? `Hola, ${firstName}` : "Mi semestre"}
             </h1>
             <p className="mt-0.5 min-h-5 text-sm text-muted-foreground first-letter:uppercase">
-              {inSettings ? "Preferencias de la app y tu sesión" : today}
+              {viewInSettings ? "Preferencias de la app y tu sesión" : today}
             </p>
           </header>
         )}
 
-        {inMaterias && (
+        {MATERIAS_GROUP.includes(view) && (
           <div className="mb-4 lg:hidden">
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1 tight:flex tight:flex-wrap" role="group" aria-label="Qué ver de tus materias">
               {/* solo texto: con la letra grande del teléfono, un icono al lado cortaría «Profesores» */}
@@ -363,7 +361,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
           </div>
         )}
 
-        <Tabs value={tab} onValueChange={(v) => go(String(v))} className="w-full">
+        <Tabs value={view} onValueChange={(v) => go(String(v))} className="w-full">
           <TabsContent value="hoy" className="animate-rise">
             <HoyTab
               subjects={subjects}
@@ -381,9 +379,9 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
           <TabsContent value="enfoque" className="animate-rise">
             <FocusTab focus={focus} subjects={subjects} subjectConfigs={subjectConfigs} onGoal={(g) => setSubjectConfigs((prev) => withStudyGoal(prev, g))} />
           </TabsContent>
-          <TabsContent value={HORARIO_HOST.includes(tab) ? tab : "horario"} className="animate-rise">
+          <TabsContent value={HORARIO_HOST.includes(view) ? view : "horario"} className="animate-rise">
             <HorarioTab
-              view={tab === "materias" || tab === "profesores" ? tab : "semana"}
+              view={view === "materias" || view === "profesores" ? view : "semana"}
               onView={(v) => go(v === "semana" ? "horario" : v)}
               subjects={subjects}
               setSubjects={setSubjects}
@@ -449,7 +447,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         </Tabs>
 
         {/* Celular: la lista de materias (color, créditos, profesores) se edita desde aquí; en PC está en la barra lateral */}
-        {(tab === "notas" || tab === "faltas") && subjects.length > 0 && (
+        {(view === "notas" || view === "faltas") && subjects.length > 0 && (
           <button type="button" onClick={() => go("materias")}
             className="mt-6 flex min-h-13 w-full items-center gap-3 rounded-xl border bg-card px-4 text-left font-medium transition-colors active:bg-muted lg:hidden">
             <Pencil aria-hidden className="size-4 text-muted-foreground" />
@@ -459,7 +457,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
           </button>
         )}
 
-        <footer className={cn("mt-10 text-center text-xs text-muted-foreground", !inSettings && "hidden")}>
+        <footer className={cn("mt-10 text-center text-xs text-muted-foreground", !viewInSettings && "hidden")}>
           <p>Por Manuel Gutiérrez. Todos los derechos reservados.</p>
         </footer>
 

@@ -9,7 +9,10 @@ export function Ring({ value, size = 64, stroke = 6, className, children }: { va
   useEffect(() => { const id = requestAnimationFrame(() => setMounted(true)); return () => cancelAnimationFrame(id) }, [])
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
-  const v = mounted ? Math.max(0, Math.min(1, value)) : 0
+  // avanza a saltos de ~3 px de arco: el reloj de Enfoque cambia cada medio segundo y, sin esto, la transición
+  // de 1 s nunca termina y el anillo se vuelve a pintar en cada cuadro (gasta batería en celulares sencillos)
+  const steps = Math.max(24, Math.round(c / 3))
+  const v = mounted ? Math.round(Math.max(0, Math.min(1, value)) * steps) / steps : 0
   // con la letra grande del teléfono el anillo crece con ella, para que la cifra de adentro siga cabiendo
   const box = `max(${size}px, ${(size / 16) * 0.8}rem)`
   return (

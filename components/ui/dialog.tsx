@@ -114,6 +114,7 @@ function useSheetDrag(el: HTMLElement | null, close: () => void) {
         if (y < 8) return
         dragging = true; startY = e.touches[0].clientY; t0 = Date.now()
         el.style.transition = "none"
+        el.style.willChange = "transform" // la hoja va en su propia capa: sigue al dedo sin repintarse (también a 120 Hz)
         return
       }
       dy = Math.max(0, e.touches[0].clientY - startY)
@@ -132,7 +133,7 @@ function useSheetDrag(el: HTMLElement | null, close: () => void) {
       } else {
         el.style.transition = "transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)"
         el.style.transform = ""
-        window.setTimeout(() => { el.style.transition = "" }, 420)
+        window.setTimeout(() => { el.style.transition = ""; el.style.willChange = "" }, 420)
       }
     }
     el.addEventListener("touchstart", onStart, { passive: true })

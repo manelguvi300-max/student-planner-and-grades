@@ -287,7 +287,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
   return (
     <div className="grid items-start gap-4 pb-24 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-6 lg:pb-0">
       {/* Móvil y tablet: los dos pasos siempre a la vista, fijos bajo la barra superior */}
-      <div className="sticky top-[var(--appbar-h)] z-30 -mx-1 bg-background/95 px-1 py-2 backdrop-blur-xl lg:hidden">
+      <div className="sticky top-[var(--appbar-h)] z-30 -mx-1 bg-background px-1 py-2 lg:hidden">
         <div className="relative grid grid-cols-2 rounded-xl bg-muted p-1 text-sm font-medium" role="tablist" aria-label="Pasos">
           <span aria-hidden className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-background shadow-sm ring-1 ring-border/60"
             style={{ transform: `translateX(${step === "ver" ? 100 : 0}%)`, transition: `transform .35s ${spring}` }} />

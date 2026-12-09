@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Bell, Check, ChevronDown, Coffee, Flame, Minus, Pause, Play, Plus, Square, Timer } from "lucide-react"
 import { Ring } from "@/components/ui/ring"
@@ -80,7 +80,6 @@ export type FocusApi = ReturnType<typeof useFocus>
 export function useFocus(onLog: (subjectId: string, minutes: number) => void) {
   const [run, setRun] = useState<FocusRun | null>(null)
   const [done, setDone] = useState<Done | null>(null)
-  const [now, setNow] = useState(() => Date.now())
   const [open, setOpen] = useState(false) // pantalla inmersiva
   const [prefs, setPrefs] = useState<{ subjectId: string; minutes: number }>({ subjectId: "", minutes: 25 })
   const logRef = useRef(onLog)
@@ -112,18 +111,14 @@ export function useFocus(onLog: (subjectId: string, minutes: number) => void) {
     else setRun(saved)
   }, [finish])
 
-  // Reloj: siempre con la hora real
+  // Fin de la sesión: un solo temporizador a la hora de terminar (y al volver a la app), no un reloj que
+  // vuelva a pintar toda la app cada medio segundo. El reloj visible lo lleva useRemaining, solo donde se ve.
   useEffect(() => {
     if (!run || run.pausedAt) return
-    const tick = () => {
-      const t = Date.now()
-      setNow(t)
-      if (t >= endAt(run)) finish(run, true)
-    }
-    tick()
-    const id = setInterval(tick, 500)
-    document.addEventListener("visibilitychange", tick)
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick) }
+    const check = () => { if (Date.now() >= endAt(run)) finish(run, true) }
+    const id = setTimeout(check, Math.max(0, endAt(run) - Date.now()) + 50)
+    document.addEventListener("visibilitychange", check)
+    return () => { clearTimeout(id); document.removeEventListener("visibilitychange", check) }
   }, [run, finish])
 
   // Pantalla encendida mientras la sesión está a la vista
@@ -138,20 +133,65 @@ export function useFocus(onLog: (subjectId: string, minutes: number) => void) {
   const start = useCallback((subjectId: string, minutes: number, kind: FocusKind = "focus") => {
     const r: FocusRun = { kind, subjectId, minutes: clampMin(minutes), startedAt: Date.now(), pausedAt: null, pausedMs: 0 }
     save(r)
-    setNow(r.startedAt); setDone(null); setOpen(true)
+    setDone(null); setOpen(true)
     if (kind === "focus") { const p = { subjectId, minutes: r.minutes }; write(PREFS_KEY, p); setPrefs(p) }
   }, [])
 
-  const pause = () => { if (run && !run.pausedAt) { const t = Date.now(); setNow(t); save({ ...run, pausedAt: t }) } }
+  const pause = () => { if (run && !run.pausedAt) save({ ...run, pausedAt: Date.now() }) }
   const resume = () => { if (run?.pausedAt) save({ ...run, pausedMs: run.pausedMs + (Date.now() - run.pausedAt), pausedAt: null }) }
   const extend = (m: number) => { if (run) save({ ...run, minutes: Math.min(MAX_MIN, run.minutes + m) }) }
   const stop = () => { if (run) finish(run, false) }
   /** Termina sin registrar nada (p. ej. si la sesión no fue de estudio de verdad). */
   const discard = () => { write(RUN_KEY, null); setRun(null); setDone(null); setOpen(false) }
 
-  const remaining = run ? endAt(run) - (run.pausedAt ?? now) : 0
-  const total = run ? run.minutes * 60000 : 0
-  return { run, done, remaining, total, progress: total ? 1 - remaining / total : 0, open, setOpen, prefs, start, pause, resume, extend, stop, discard, clearDone: () => setDone(null) }
+  return { run, done, open, setOpen, prefs, start, pause, resume, extend, stop, discard, clearDone: () => setDone(null) }
+}
+
+/** Lo que falta de la sesión, redondeado a `unit` (1 s para el reloj, 1 min para las insignias). Lo usan solo las
+ *  piezas que lo muestran, y se vuelven a pintar únicamente cuando cambia lo que se ve: no la app entera cada medio
+ *  segundo (clave en celulares sencillos o con ahorro de batería). */
+export function useRemaining(run: FocusRun | null, unit = 1000) {
+  const [n, setN] = useState(0)
+  // antes de pintar, para que al abrir, empezar o reanudar no se vea un instante un valor viejo
+  useLayoutEffect(() => {
+    const tick = () => setN(run ? Math.ceil(Math.max(0, endAt(run) - (run.pausedAt ?? Date.now())) / unit) : 0)
+    tick()
+    if (!run || run.pausedAt) return
+    const id = setInterval(tick, 500) // si el número no cambió, React no vuelve a pintar
+    return () => clearInterval(id)
+  }, [run, unit])
+  const remaining = n * unit
+  return { remaining, progress: run ? 1 - remaining / (run.minutes * 60000) : 0 }
+}
+
+/** Anillo con el reloj de la sesión (se actualiza solo él). */
+function SessionRing({ run, size, stroke, clockClass, children }: { run: FocusRun; size: number; stroke: number; clockClass: string; children: React.ReactNode }) {
+  const { remaining, progress } = useRemaining(run)
+  return (
+    <Ring value={progress} size={size} stroke={stroke} className="text-current">
+      <span className="text-foreground">
+        <span className={cn("num block font-semibold", clockClass, run.pausedAt && "animate-glow")}>{clock(remaining)}</span>
+        {children}
+      </span>
+    </Ring>
+  )
+}
+
+/** El tiempo que falta como texto (barra lateral en PC). */
+export function FocusClock({ run, className }: { run: FocusRun; className?: string }) {
+  const { remaining } = useRemaining(run)
+  return <span className={cn(className, run.pausedAt && "animate-glow")}>{clock(remaining)}</span>
+}
+
+/** Botón de la barra superior con los minutos que faltan; abre la sesión. */
+export function FocusPill({ run, onOpen }: { run: FocusRun; onOpen: () => void }) {
+  const { remaining } = useRemaining(run, 60000)
+  return (
+    <button type="button" onClick={onOpen} aria-label={`Sesión de enfoque: quedan ${fmtMin(remaining / 60000)}. Abrir`}
+      className={cn("num flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand/10 px-3 text-sm font-semibold text-brand", run.pausedAt && "animate-glow")}>
+      <Timer aria-hidden className="size-4" />{remaining / 60000}′
+    </button>
+  )
 }
 
 /* ───────────── Estadísticas ───────────── */
@@ -229,12 +269,9 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
             <div className="relative flex flex-col items-center gap-4 p-5 text-center">
               <p className="text-sm font-semibold text-muted-foreground">{run.kind === "break" ? "Descanso en curso" : run.pausedAt ? "En pausa" : "Sesión en curso"}</p>
               <span style={{ color: runSubject?.border ?? "var(--brand)" }}>
-                <Ring value={focus.progress} size={168} stroke={9} className="text-current">
-                  <span className="text-foreground">
-                    <span className={cn("num block text-4xl font-semibold", run.pausedAt && "animate-glow")}>{clock(focus.remaining)}</span>
-                    <span className="mt-1 block max-w-32 truncate text-xs text-muted-foreground">{run.kind === "break" ? "Respira un poco" : runSubject?.name ?? "Sin materia"}</span>
-                  </span>
-                </Ring>
+                <SessionRing run={run} size={168} stroke={9} clockClass="text-4xl">
+                  <span className="mt-1 block max-w-32 truncate text-xs text-muted-foreground">{run.kind === "break" ? "Respira un poco" : runSubject?.name ?? "Sin materia"}</span>
+                </SessionRing>
               </span>
               <Button onClick={() => focus.setOpen(true)} className="h-14 w-full rounded-2xl bg-brand text-lg font-semibold text-background shadow-none sm:h-14">Abrir la sesión</Button>
             </div>
@@ -413,11 +450,12 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
   const subject = subjects.find((s) => s.id === subjectId)
   const isBreak = (run?.kind ?? done?.kind) === "break"
   const color = isBreak ? "rgb(52 211 153)" : subject?.border ?? "var(--brand)"
-  const endsAt = run && !run.pausedAt ? new Date(Date.now() + focus.remaining).toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" }) : null
+  const endsAt = run && !run.pausedAt ? new Date(endAt(run)).toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" }) : null
   const today = focusStats(studyFromConfigs(subjectConfigs), new Date()).today
   const goal = dailyGoalOf(subjectConfigs)
   const studied = run && run.kind === "focus" ? focusedMin(run, Date.now()) : 0
-  const onStop = () => { if (studied > 0) setEnding(true); else focus.stop() }
+  // se calcula al tocar (esta pantalla ya no se vuelve a pintar cada segundo)
+  const onStop = () => { if (run && run.kind === "focus" && focusedMin(run, Date.now()) > 0) setEnding(true); else focus.stop() }
 
   return createPortal(
     <div ref={box} role="dialog" aria-modal="true" aria-label={isBreak ? "Descanso" : "Sesión de enfoque"}
@@ -439,12 +477,9 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
               <p className="mt-0.5 max-w-xs truncate text-2xl font-semibold tracking-tight">{isBreak ? `${run.minutes} min de pausa` : subject?.name ?? "Sin materia"}</p>
             </div>
             <span style={{ color }} className={cn(!run.pausedAt && "breathe")}>
-              <Ring value={focus.progress} size={268} stroke={12} className="text-current">
-                <span className="text-foreground">
-                  <span className={cn("num block text-6xl font-semibold tracking-tight", run.pausedAt && "animate-glow")}>{clock(focus.remaining)}</span>
-                  <span className="mt-2 block text-sm text-muted-foreground">{run.pausedAt ? "En pausa" : `termina ${endsAt}`}</span>
-                </span>
-              </Ring>
+              <SessionRing run={run} size={268} stroke={12} clockClass="text-6xl tracking-tight">
+                <span className="mt-2 block text-sm text-muted-foreground">{run.pausedAt ? "En pausa" : `termina ${endsAt}`}</span>
+              </SessionRing>
             </span>
             {ending ? (
               <div role="group" aria-label="Terminar la sesión" className="w-full max-w-xs space-y-2">
@@ -519,11 +554,13 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
 /** Indicador compacto para la barra de navegación: anillo de progreso con el tiempo restante. */
 export function FocusNavBadge({ focus, size = 52 }: { focus: FocusApi; size?: number }) {
   const run = focus.run
+  const { remaining, progress } = useRemaining(run, 60000)
   if (!run) return <Timer className="size-6" />
-  const m = Math.max(0, Math.ceil(focus.remaining / 60000))
+  const m = remaining / 60000
   return (
-    <Ring value={focus.progress} size={size} stroke={3} className="text-current">
-      <span className={cn("num text-[13px] font-bold leading-none", run.pausedAt && "animate-glow")}>{m >= 60 ? clock(focus.remaining).slice(0, -3) : `${m}′`}</span>
+    <Ring value={progress} size={size} stroke={3} className="text-current">
+      <span aria-hidden className={cn("num text-[13px] font-bold leading-none", run.pausedAt && "animate-glow")}>{m >= 60 ? clock(remaining).slice(0, -3) : `${m}′`}</span>
+      <span className="sr-only">Quedan {fmtMin(m)} de</span>
     </Ring>
   )
 }
