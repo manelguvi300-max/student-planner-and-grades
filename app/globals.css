@@ -297,6 +297,12 @@ html[data-kb] .kb-toast { bottom: calc(var(--kb, 0px) + 0.75rem); }
 @media (hover: hover) {
   .lift:hover { background-color: color-mix(in oklab, var(--foreground) 3%, var(--card)); }
 }
+/* Lista agrupada: las filas van juntas en un bloque, separadas por una línea (como Calendario, Contactos o Ajustes).
+   En el celular se usa con max-sm:rows / max-md:rows; desde ahí cada elemento vuelve a ser su propia tarjeta. */
+@utility rows {
+  overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-xl); background-color: var(--card); box-shadow: var(--card-shadow);
+  & > * + * { border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent); }
+}
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .pb-nav { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }

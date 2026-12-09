@@ -80,14 +80,14 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
     const own = subjectsOf(t.id, subjects)
     return (
       <button key={t.id} type="button" onClick={() => open({ view: "detail", teacherId: t.id })}
-        className="group animate-pop flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left transition duration-200 hover:border-foreground/25 hover:bg-foreground/[0.02] active:scale-[0.99]">
+        className="group lift flex min-h-16 w-full items-center gap-3 bg-card p-3 text-left md:animate-pop md:rounded-xl md:border md:transition md:duration-200 md:hover:border-foreground/25">
         <Avatar name={t.name} color={teacherColor(t, subjects)} size="size-11" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="truncate font-semibold leading-tight">{t.name || "Sin nombre"}</span>
             {t.slots && t.slots.length > 0 && <Clock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Tiene asesorías" />}
           </span>
-          <span className={cn("block truncate text-xs", own.length ? "text-muted-foreground" : "text-muted-foreground/60")}>
+          <span className={cn("block truncate text-sm", own.length ? "text-muted-foreground" : "text-muted-foreground/60")}>
             {[t.role, own.map((s) => s.name).join(", ") || "Sin materia"].filter(Boolean).join(" · ")}
           </span>
         </span>
@@ -241,7 +241,7 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
               {shown.length === 0 ? (
                 <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Ningún profesor coincide con «{query.trim()}».</p>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{shown.map(card)}</div>
+                <div className="stagger max-md:rows md:grid md:grid-cols-2 md:gap-3 xl:grid-cols-3">{shown.map(card)}</div>
               )}
             </>
           )}

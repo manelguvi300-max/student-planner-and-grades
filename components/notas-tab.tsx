@@ -197,7 +197,7 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
       )}
 
       {/* Móvil: una lista. PC: dos columnas independientes (izquierda, derecha, izquierda…) para que al abrir una no se estire la de al lado. */}
-      <div className="stagger space-y-3 sm:hidden">{visibleSubjects.map(card)}</div>
+      <div className="stagger rows sm:hidden">{visibleSubjects.map(card)}</div>
       <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-start">
         <div className="stagger space-y-4">{visibleSubjects.filter((_, i) => i % 2 === 0).map(card)}</div>
         <div className="stagger space-y-4">{visibleSubjects.filter((_, i) => i % 2 === 1).map(card)}</div>
@@ -305,7 +305,7 @@ function SubjectGrades({
     : `Terminaste en ${fmt(plan.points)}, por debajo de tu meta`
 
   return (
-    <div className="surface overflow-hidden rounded-xl border bg-card">
+    <div className="bg-card sm:overflow-hidden sm:rounded-xl sm:border sm:shadow-[var(--card-shadow)]">
       <h3>
         <button
           type="button"

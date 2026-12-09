@@ -568,7 +568,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                     <Button variant="outline" onClick={() => openNew()} className="mx-auto mt-3 flex"><Plus className="mr-1.5 size-4" />Agregar una clase</Button>
                   </div>
                 ) : (
-                  <ol className="stagger space-y-2">
+                  <ol className="stagger rows">
                     {dayList.map((c, i) => {
                       const subject = getSubject(subjects, c.subjectId)
                       if (!subject) return null
@@ -579,20 +579,15 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       return (
                         <li key={c.id}>
                           {gap >= 30 && (
-                            <div className="my-2 flex items-center gap-3 pl-1 text-sm text-muted-foreground">
-                              <span className="h-px w-5 bg-border" />
-                              <span className="tabular-nums">Libre {durText(gap)}</span>
-                              <span className="h-px flex-1 bg-border" />
-                            </div>
+                            <p className="border-b border-border/70 bg-muted/40 py-1.5 pl-24 text-sm tabular-nums text-muted-foreground">Libre · {durText(gap)}</p>
                           )}
                           <button
                             type="button"
                             data-ver={c.id}
                             onClick={() => openEdit(c)}
                             className={cn(
-                              "surface lift relative flex w-full items-stretch gap-3 rounded-xl border bg-card p-3 text-left",
+                              "lift relative flex w-full items-stretch gap-3 p-3 text-left",
                               st === "done" && "opacity-70",
-                              st === "live" && "border-now",
                             )}
                           >
                             <span className="num flex w-14 shrink-0 flex-col text-sm">

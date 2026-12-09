@@ -8,10 +8,23 @@ import { Plus } from "lucide-react"
 export function Fab({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
+  // como en Gmail o Drive: al bajar por la lista se aparta para no tapar filas, y vuelve en cuanto se sube
+  const [away, setAway] = useState(false)
+  useEffect(() => {
+    let last = window.scrollY
+    const onScroll = () => {
+      const y = window.scrollY
+      if (Math.abs(y - last) < 8) return
+      setAway(y > last && y > 80)
+      last = y
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
   if (!mounted) return null
   return createPortal(
     <button type="button" onClick={onClick} disabled={disabled} aria-label={label}
-      className="kb-hide float fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] right-4 z-30 grid size-14 animate-fade-in place-items-center rounded-xl bg-primary text-primary-foreground transition-opacity disabled:opacity-40 md:hidden">
+      className={`kb-hide float fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] right-4 z-30 grid size-14 animate-fade-in place-items-center rounded-xl bg-primary text-primary-foreground transition-[opacity,translate] duration-200 disabled:opacity-40 md:hidden ${away ? "pointer-events-none translate-y-6 opacity-0 focus-visible:pointer-events-auto focus-visible:translate-y-0 focus-visible:opacity-100" : ""}`}>
       <Plus aria-hidden className="size-6" />
     </button>,
     document.body

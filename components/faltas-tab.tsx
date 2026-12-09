@@ -334,7 +334,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
     const marks = !hoursUnit && limit !== null && limit > 0 && Math.max(limit, count) <= 30 ? Math.max(limit, count) : 0
 
     return (
-      <div key={subject.id} className="surface overflow-hidden rounded-xl border bg-card">
+      <div key={subject.id} className="bg-card sm:overflow-hidden sm:rounded-xl sm:border sm:shadow-[var(--card-shadow)]">
         <h3>
           <button
             type="button"
@@ -502,7 +502,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
       )}
 
       {/* 3. Cada materia. Móvil: una lista. PC: dos columnas independientes (izquierda, derecha, izquierda…) */}
-      <div className="stagger space-y-3 sm:hidden">{visible.map((s) => renderCard(s, "m"))}</div>
+      <div className="stagger rows sm:hidden">{visible.map((s) => renderCard(s, "m"))}</div>
       <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-start">
         <div className="stagger space-y-4">{visible.filter((_, i) => i % 2 === 0).map((s) => renderCard(s, "d"))}</div>
         <div className="stagger space-y-4">{visible.filter((_, i) => i % 2 === 1).map((s) => renderCard(s, "d"))}</div>

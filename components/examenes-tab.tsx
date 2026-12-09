@@ -369,7 +369,7 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
   const extras = [exam.group === "grupal" ? "En grupo" : "", exam.weight > 0 ? `vale ${exam.weight} %` : ""].filter(Boolean)
 
   return (
-    <div className={cn("surface flex overflow-hidden rounded-xl border bg-card transition-opacity", exam.done && "opacity-75")}>
+    <div className={cn("flex bg-card transition-opacity sm:overflow-hidden sm:rounded-xl sm:border sm:shadow-[var(--card-shadow)]", exam.done && "opacity-75")}>
       <button type="button" onClick={onEdit} data-ver={exam.id} aria-label={`Editar: ${title}${overdue ? " (atrasado)" : ""}`}
         className="lift relative flex min-w-0 flex-1 items-stretch gap-3 py-3 pl-3 pr-1 text-left lg:gap-4 lg:pl-4">
         <span className="flex w-12 shrink-0 justify-center pt-0.5 max-sm:hidden lg:w-14">
@@ -544,7 +544,7 @@ function CalendarView({ exams, subjects, kinds, renderExam, onAdd }: {
           <Button size="sm" variant="outline" onClick={() => onAdd(selected)}><Plus className="size-4" />Agregar este día</Button>
         </div>
         {dayList.length ? (
-          <div className="space-y-2">{dayList.map(renderExam)}</div>
+          <div className="max-sm:rows sm:space-y-2">{dayList.map(renderExam)}</div>
         ) : (
           <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">Nada programado este día.</p>
         )}
@@ -799,11 +799,11 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
     const t = dayTitle(g.date)
     return (
       <section key={g.date} data-day={g.date} className="scroll-mt-[calc(var(--appbar-h)+5.75rem)] lg:scroll-mt-6">
-        <h4 className="flex items-baseline gap-2 px-1 pb-2">
+        <h4 className="flex items-baseline gap-2 px-1 pb-2 max-lg:sticky max-lg:top-[calc(var(--appbar-h)+5.5rem+1px)] max-lg:z-10 max-lg:-mx-4 max-lg:-mt-2 max-lg:bg-background max-lg:px-5 max-lg:pt-2 sm:max-lg:-mx-6 sm:max-lg:px-7">
           <span className={cn("font-semibold", t.title === "Hoy" && "text-brand")}>{t.title}</span>
           <span className="text-sm text-muted-foreground">{t.sub}</span>
         </h4>
-        <div className="stagger space-y-2">{g.list.map((e) => card(e))}</div>
+        <div className="stagger max-sm:rows sm:space-y-2">{g.list.map((e) => card(e))}</div>
       </section>
     )
   }
@@ -912,7 +912,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
                 <h3 id="ag-atrasados" className="flex items-center gap-2 px-1 pb-2 font-semibold text-destructive">
                   <CircleAlert aria-hidden className="size-4" />Atrasados<span className="font-normal tabular-nums">{overdue.length}</span>
                 </h3>
-                <div className="space-y-2">{(allOverdue ? overdue : overdue.slice(0, 3)).map((e) => card(e, { showDate: true, overdue: true }))}</div>
+                <div className="max-sm:rows sm:space-y-2">{(allOverdue ? overdue : overdue.slice(0, 3)).map((e) => card(e, { showDate: true, overdue: true }))}</div>
                 {overdue.length > 3 && (
                   <button type="button" onClick={() => setAllOverdue((o) => !o)} aria-expanded={allOverdue}
                     className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-dashed text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
@@ -954,7 +954,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
                   <span className="font-semibold">Ya hechos</span><span className="tabular-nums">{plural(past.length)}</span>
                   <ChevronDown aria-hidden className={cn("ml-auto size-4 transition-transform duration-200", showPast && "rotate-180")} />
                 </button>
-                {showPast && <div className="mt-2 space-y-2">{past.map((e) => card(e, { showDate: true }))}</div>}
+                {showPast && <div className="mt-2 max-sm:rows sm:space-y-2">{past.map((e) => card(e, { showDate: true }))}</div>}
               </section>
             )}
 
