@@ -149,6 +149,14 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
           </Row>
         </Group>
 
+        <Group title="Notas" delay={105}>
+          <Row title="Tu promedio" note={settings.average === "creditos"
+            ? "Ponderado: cada materia pesa según sus créditos. Las que no tienen créditos cuentan como 1."
+            : "Simple: todas las materias pesan igual, tengan los créditos que tengan."}>
+            <Seg label="Cómo se calcula tu promedio" value={settings.average} onChange={(v) => set("average", v)} options={[{ value: "creditos", label: "Por créditos" }, { value: "simple", label: "Simple" }]} />
+          </Row>
+        </Group>
+
         <Group title="Apariencia" delay={120}>
           <Row title="Tema">
             <Seg

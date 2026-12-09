@@ -23,6 +23,8 @@ export type Settings = {
    *  "eventos" = exámenes, reuniones y demás, pero no tareas ni entregas; "manual" = solo al marcarlos */
   eventDone: "auto" | "eventos" | "manual"
   accent: Accent
+  /** Promedio del semestre: "creditos" = cada materia pesa según sus créditos (sin créditos cuenta como 1); "simple" = todas igual */
+  average: "creditos" | "simple"
   /** Colores propios para las materias, además de la paleta */
   customColors: ColorSwatch[]
 }
@@ -36,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   startTab: "hoy",
   eventDone: "eventos",
   accent: "indigo",
+  average: "creditos",
   customColors: [],
 }
 

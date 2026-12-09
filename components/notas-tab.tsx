@@ -13,6 +13,7 @@ import { Fab } from "@/components/fab"
 import { useToast } from "@/components/toast"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { cn, fmt as fmtN, reveal, revealFromUrl } from "@/lib/utils"
+import { useSettings } from "@/lib/settings"
 import {
   PASSING_GRADE,
   GLOBAL_CONFIG_KEY,
@@ -20,7 +21,7 @@ import {
   averageOf,
   goalPlan,
   coveredWeight,
-  gradedAverage,
+  accumulatedPoints,
   type Absence,
   type Subject,
   type Grade,
@@ -92,8 +93,9 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
   const visibleSubjects = subjects.filter((s) => !hiddenSubjects.includes(s.id)).sort((a, b) => pos(a.id) - pos(b.id))
   const hiddenSubjectsList = subjects.filter((s) => hiddenSubjects.includes(s.id))
 
-  // Cifra principal: el promedio de lo calificado (como en Hoy); el acumulado va como dato secundario
-  const { avg, graded, weighted } = averageOf(visibleSubjects, grades)
+  // Cifra principal: el promedio de las notas acumuladas (por créditos o simple, según Ajustes); lo calificado va como dato secundario
+  const { settings } = useSettings()
+  const { avg, graded, weighted } = averageOf(visibleSubjects, grades, settings.average === "creditos")
   const infos = visibleSubjects.map(info)
   const gradeRisk = infos.filter((i) => i.gradeTone === "bad" || i.gradeTone === "warn").length
   const lost = infos.filter((i) => i.lost).length
@@ -168,9 +170,11 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
         // Dos líneas: el promedio y cómo van las materias. Tocarla muestra de dónde sale la cifra.
         <details className="surface group rounded-xl border bg-card">
           <summary className="lift flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 tight:flex-wrap tight:justify-between sm:gap-4 sm:p-5 [&::-webkit-details-marker]:hidden">
-            {/* el anillo se llena hasta tu promedio (sobre 5): verde si vas aprobando, ámbar si no */}
-            <Ring value={graded / 5} size={64} stroke={6} className={graded >= PASSING_GRADE ? "text-success" : "text-warning"}>
-              <CountUp value={graded} decimals={2} className="text-lg font-semibold" />
+            {/* el anillo se llena hasta tu promedio (sobre 5). El color dice si vas aprobando lo calificado: el acumulado
+                queda bajo 3,0 casi todo el semestre aunque vayas bien, porque lo que falta calificar cuenta como 0 */}
+            {/* 76 px: la cifra con dos decimales («4,03», 46 px) queda con ~9 px de aire a cada lado; con 64 quedaba con 3 */}
+            <Ring value={avg / 5} size={76} stroke={6} className={graded >= PASSING_GRADE ? "text-success" : "text-warning"}>
+              <CountUp value={avg} decimals={2} className="text-lg font-semibold" />
             </Ring>
             <span className="min-w-0 flex-1 tight:order-last tight:basis-full">
               <span className="block font-semibold tracking-tight sm:text-lg">Tu promedio</span>
@@ -187,10 +191,11 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
           </summary>
           <div className="space-y-1 border-t px-4 py-3 text-sm text-muted-foreground sm:px-5">
             <p>
-              <b className="num font-semibold text-foreground">{fmt(graded)}</b> es el promedio de lo que ya te calificaron{weighted ? ", por créditos" : ""}.
+              <b className="num font-semibold text-foreground">{fmt(avg)}</b> es el promedio de la nota acumulada de cada materia{weighted ? ", por créditos" : ""}.
+              Lo que aún no te califican cuenta como 0, así que sube a medida que te califican; con todo calificado, es tu promedio del semestre.
             </p>
             <p>
-              Acumulado: <b className="num font-semibold text-foreground">{fmt(avg)}</b> de 5. Es lo que llevas sumado, contando como 0 lo que aún no te califican.
+              De lo que ya te calificaron vas con <b className="num font-semibold text-foreground">{fmt(graded)}</b>.
             </p>
           </div>
         </details>
@@ -292,7 +297,8 @@ function SubjectGrades({
   }
 
   const tone = TONE[verdict.tone]
-  const avg = gradedAverage(grades)
+  // nota acumulada: lo ya ganado sobre 5 (lo que falta calificar cuenta como 0); con todo calificado, es la nota final
+  const acc = coveredWeight(grades) > 0 ? accumulatedPoints(grades) : null
 
   // La meta, en una línea; el simulador completo solo se abre si lo pides
   const [goalOpen, setGoalOpen] = useState(false)
@@ -322,10 +328,10 @@ function SubjectGrades({
               <tone.icon aria-hidden className={cn("mr-1.5 inline size-4 align-[-3px]", tone.iconClass)} />{verdict.text}
             </span>
           </span>
-          {avg !== null && (
-            // promedio de lo calificado de la materia; el anillo se llena hasta él (sobre 5)
-            <Ring value={avg / 5} size={46} stroke={4} className={RING[verdict.gradeTone]}>
-              <span className="num text-xs font-semibold"><span className="sr-only">Promedio </span>{fmtN(avg)}</span>
+          {acc !== null && (
+            // el anillo se llena hasta la nota acumulada (sobre 5); con dos decimales, como «Aprobada con 3,34»
+            <Ring value={acc / 5} size={46} stroke={4} className={RING[verdict.gradeTone]}>
+              <span className="num text-xs font-semibold"><span className="sr-only">Acumulado </span>{fmt(acc)}</span>
             </Ring>
           )}
           <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-muted-foreground transition-transform duration-300", expanded && "rotate-180")} />

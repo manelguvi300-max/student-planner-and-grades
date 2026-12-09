@@ -126,8 +126,9 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const eventName = (e: Exam) => e.title || getSubject(subjects, e.subjectId)?.name || findKind(kinds, e.kind).name
   const eventColor = (e: Exam) => getSubject(subjects, e.subjectId)?.border ?? KIND_COLORS[findKind(kinds, e.kind).color]
 
-  // notas: promedio de lo calificado (cifra principal) y acumulado, sin contar las materias ocultas en Notas
-  const notas = averageOf(subjects.filter((s) => !hiddenNotas.includes(s.id)), grades)
+  // notas: la misma cifra que «Tu promedio» en Notas (promedio de los acumulados, por créditos o simple según Ajustes),
+  // sin contar las materias ocultas en Notas; lo calificado va como dato secundario
+  const notas = averageOf(subjects.filter((s) => !hiddenNotas.includes(s.id)), grades, settings.average === "creditos")
 
   // Para atender: lo atrasado de la agenda, faltas y notas. Siempre con una etiqueta de texto, no solo color.
   type Alert = { id: string; level: "bad" | "warn"; tag: string; title: string; text?: string; tab: string; ver: string }
@@ -221,9 +222,11 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const tint = heroCls && heroSubject ? subjectVars(heroSubject) : undefined
   // texto secundario sobre el color: la misma tinta con menos peso, no el gris de siempre
   const soft = tint ? "opacity-80" : "text-muted-foreground"
-  // El contorno de color va como outline: se pinta encima del relleno; con border, el relleno tapaba la curva de las esquinas
+  // El contorno de color va como outline: se pinta encima del relleno (con border, el relleno tapaba la curva de las esquinas).
+  // 1,6 px y no 1: Chrome redondea el grosor a píxeles reales, y a escala 125 % 1 px queda en uno solo, que en la curva se ve
+  // cortado; 1,6 px da 2 píxeles reales a 125 % y a 150 %, y sigue siendo 1 a 100 %.
   const hero = (
-    <section aria-labelledby="h-ahora" className={cn(card, tint && "border-0 outline -outline-offset-1 outline-[color:var(--sb)] transition-colors duration-700")} style={tint}>
+    <section aria-labelledby="h-ahora" className={cn(card, tint && "border-0 outline-[1.6px] -outline-offset-[1.6px] outline-[color:var(--sb)] transition-colors duration-700")} style={tint}>
       <div className={cn("p-4 sm:p-6", tint && "subject-fill transition-colors duration-700")}>
         <p className={cn("flex items-center gap-2 text-sm font-medium", current ? (tint ? "" : "text-foreground") : soft)}>
           {current && heroSubject && (
@@ -297,12 +300,12 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Promedio</span>
             <span className={cn("block text-sm", gradeRisk ? "font-medium text-warning" : "text-muted-foreground")}>
-              {notas.graded === null ? "Aún sin notas" : gradeRisk ? `${gradeRisk} en riesgo` : "De lo calificado"}
+              {notas.avg === null ? "Aún sin notas" : gradeRisk ? `${gradeRisk} en riesgo` : "Con lo acumulado"}
             </span>
           </span>
-          {notas.graded === null
+          {notas.avg === null
             ? <span className="text-xl font-semibold text-muted-foreground">—</span>
-            : <CountUp value={notas.graded} decimals={2} className="num text-xl font-semibold" />}
+            : <CountUp value={notas.avg} decimals={2} className="num text-xl font-semibold" />}
           <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
         <button type="button" onClick={() => onNavigate("faltas")} className={cn(row, "min-h-16")}>
@@ -339,11 +342,11 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
       <div className="hidden grid-cols-3 gap-3 md:grid">
         <button type="button" onClick={() => onNavigate("notas")} className={tile}>
           <span className="flex items-center justify-between text-sm text-muted-foreground">Promedio <BookCheck aria-hidden className="size-4" /></span>
-          {notas.graded === null
+          {notas.avg === null
             ? <span className="mt-1 block text-2xl font-semibold">—</span>
-            : <CountUp value={notas.graded} decimals={2} className="mt-1 block text-2xl font-semibold" />}
+            : <CountUp value={notas.avg} decimals={2} className="mt-1 block text-2xl font-semibold" />}
           <span className="block text-xs text-muted-foreground">
-            {notas.graded === null ? "Aún sin notas" : `De lo calificado · acumulado ${fmt(notas.avg!, 2)}`}
+            {notas.graded === null ? "Aún sin notas" : `Con lo acumulado · de lo calificado ${fmt(notas.graded, 2)}`}
           </span>
           {gradeRisk > 0 && <span className="mt-1 flex items-center gap-1 text-xs font-medium text-warning"><AlertTriangle aria-hidden className="size-3.5" />{gradeRisk} {gradeRisk === 1 ? "materia" : "materias"} en riesgo</span>}
         </button>
