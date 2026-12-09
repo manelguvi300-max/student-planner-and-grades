@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useDeferredValue } from "react"
 import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, FocusClock, FocusPill } from "@/components/focus"
-import { CalendarDays, GraduationCap, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Users, Pencil, ChevronRight, type LucideIcon } from "lucide-react"
+import { LogoMark } from "@/app/components/logo-mark"
+import { CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Users, Pencil, ChevronRight, type LucideIcon } from "lucide-react"
 import { clearOfflineCache } from "@/components/sw-register"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { HoyTab } from "@/components/hoy-tab"
@@ -329,9 +330,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
       {/* PC: barra lateral */}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-2 border-r bg-sidebar p-5 lg:flex">
         <div className="mb-4 flex items-center gap-3 px-2">
-          <div className="brand-fill grid size-10 place-items-center rounded-xl">
-            <GraduationCap className="size-5" />
-          </div>
+          <LogoMark />
           <div>
             <p className="font-semibold leading-tight">Mi semestre</p>
             <p className="text-xs text-muted-foreground">Tu agenda de la universidad</p>
@@ -529,9 +528,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
 
       {/* Tablet: riel lateral con icono y etiqueta */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-24 flex-col items-center gap-1 border-r bg-sidebar py-4 md:flex lg:hidden">
-        <div className="brand-fill mb-4 grid size-10 place-items-center rounded-xl">
-          <GraduationCap className="size-5" />
-        </div>
+        <LogoMark className="mb-4 size-10" />
         <nav aria-label="Secciones" className="flex flex-col items-center gap-1">
           {MOBILE_ITEMS.map((item) => navButton(item, true))}
         </nav>

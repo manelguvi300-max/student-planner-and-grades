@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { AlertCircle, GraduationCap, Loader2 } from "lucide-react"
+import { AlertCircle, Loader2 } from "lucide-react"
+import { LogoMark } from "@/app/components/logo-mark"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 import { COLORS_PALETTE, subjectVars } from "@/lib/horario-data"
@@ -126,7 +127,7 @@ export function Week() {
 export function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <span className="brand-fill grid size-10 shrink-0 place-items-center rounded-xl"><GraduationCap className="size-5" /></span>
+      <LogoMark />
       <div>
         <p className="font-semibold leading-tight">Mi semestre</p>
         <p className="text-xs text-muted-foreground">Tu agenda de la universidad</p>
