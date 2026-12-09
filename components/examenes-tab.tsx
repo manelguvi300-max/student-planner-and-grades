@@ -652,6 +652,10 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
   const [showPast, setShowPast] = useState(false)
   const [showLater, setShowLater] = useState(false)
   const [allOverdue, setAllOverdue] = useState(false)
+  // «Atrasados» se puede plegar; se recuerda en este dispositivo
+  const [overdueFolded, setOverdueFolded] = useState(false)
+  useEffect(() => { try { setOverdueFolded(localStorage.getItem("planner.agenda.atrasados") === "plegado") } catch {} }, [])
+  const toggleOverdue = () => { const next = !overdueFolded; setOverdueFolded(next); try { localStorage.setItem("planner.agenda.atrasados", next ? "plegado" : "") } catch {} }
   const [activeDay, setActiveDay] = useState<string | null>(null)
   const [dialog, setDialog] = useState<{ open: boolean; editing?: Exam; date?: string }>({ open: false })
 
@@ -909,11 +913,15 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
           <div className="space-y-6 lg:space-y-8">
             {overdue.length > 0 && (
               <section aria-labelledby="ag-atrasados">
-                <h3 id="ag-atrasados" className="flex items-center gap-2 px-1 pb-2 font-semibold text-destructive">
-                  <CircleAlert aria-hidden className="size-4" />Atrasados<span className="font-normal tabular-nums">{overdue.length}</span>
+                <h3 id="ag-atrasados">
+                  <button type="button" onClick={toggleOverdue} aria-expanded={!overdueFolded}
+                    className="flex min-h-11 w-full items-center gap-2 rounded-lg px-1 text-left text-destructive transition-colors hover:text-foreground">
+                    <CircleAlert aria-hidden className="size-4" /><span className="font-semibold">Atrasados</span><span className="tabular-nums">{overdue.length}</span>
+                    <ChevronDown aria-hidden className={cn("ml-auto size-4 text-muted-foreground transition-transform duration-200", !overdueFolded && "rotate-180")} />
+                  </button>
                 </h3>
-                <div className="max-sm:rows sm:space-y-2">{(allOverdue ? overdue : overdue.slice(0, 3)).map((e) => card(e, { showDate: true, overdue: true }))}</div>
-                {overdue.length > 3 && (
+                {!overdueFolded && <div className="mt-1 animate-fade-in max-sm:rows sm:space-y-2">{(allOverdue ? overdue : overdue.slice(0, 3)).map((e) => card(e, { showDate: true, overdue: true }))}</div>}
+                {!overdueFolded && overdue.length > 3 && (
                   <button type="button" onClick={() => setAllOverdue((o) => !o)} aria-expanded={allOverdue}
                     className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-dashed text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
                     {allOverdue ? "Ver menos" : `Ver ${overdue.length - 3} más`}
