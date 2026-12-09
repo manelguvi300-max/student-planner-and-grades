@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // React Compiler: memoriza solo lo que hace falta, así cada cambio vuelve a dibujar menos (más fluida en
+  // celulares sencillos). Los componentes que no siguen las reglas de React los deja como están.
+  reactCompiler: true,
   typescript: {
     ignoreBuildErrors: true,
   },
