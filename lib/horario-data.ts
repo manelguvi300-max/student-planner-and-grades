@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react"
 import type { SavedPlan } from "@/lib/schedule-planner"
+import { numFmt } from "@/lib/utils"
 
 /** Un horario de asesoría de un profesor: un día de la semana y una franja (minutos desde medianoche). */
 export type OfficeSlot = { id: string; day: number; start: number; end: number }
@@ -458,7 +459,7 @@ export function calcAbsenceLimit(directHours: number, blockHours: number, percen
 }
 
 /** 9.6 → "9,6", 2 → "2" (coma decimal, como se escribe en Colombia) */
-export const fmtHours = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits: 2 })
+export const fmtHours = (n: number) => numFmt("es-CO", { maximumFractionDigits: 2 }).format(n)
 
 /** ¿Tiene la materia su propia regla? (los datos con `mode` y sin `custom` vienen de cuando cada materia se configuraba sola). */
 export const hasOwnRule = (cfg?: SubjectConfig) => cfg?.custom ?? cfg?.mode !== undefined

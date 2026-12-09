@@ -66,17 +66,20 @@ const tabFromUrl = () => {
 // (una transición de visibility la devolvería a él); siguen dando nombre a su botón. Lo que se puede tocar usa además inert.
 const railFade = "transition-opacity duration-200 rail:opacity-0"
 // Filas del menú de PC. Contraído, cada una es un ícono solo, un blanco chico: al presionarlo se hunde más (90 % en vez
-// del 98 % de toda la app).
-const rowBtn = "group relative flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-[color,scale] duration-150 rail:w-11 rail:active:scale-90"
-// Fondo de la fila (sección activa o puntero encima): la barra entera con el menú abierto; contraído, un cuadro alrededor
-// del ícono que aparece creciendo desde el centro. Se cambian con un fundido. Se ubican respecto al botón (relative): al
-// presionarlo, su scale lo vuelve la referencia de lo absoluto, y si fuera otra el fondo saltaría de sitio. Todo es opacidad y escala: el navegador
-// lo anima sin volver a dibujar, también sin GPU. Misma duración y curva en los dos: sus opacidades suman siempre 1 y
-// donde se cruzan el color no se oscurece.
-const rowBg = (active: boolean) => <>
-  <span aria-hidden className={cn("absolute inset-y-0 left-0 -z-10 w-54 rounded-lg transition-[background-color,opacity] duration-200 ease-out-soft rail:opacity-0", active ? "bg-brand/10" : "group-hover:bg-muted")} />
-  <span aria-hidden className={cn("absolute inset-y-0 left-0 -z-10 w-11 rounded-lg opacity-0 transition-[background-color,opacity,scale] duration-200 ease-out-soft rail:opacity-100", active ? "bg-brand/10" : "scale-75 group-hover:scale-100 group-hover:bg-muted")} />
-</>
+// del 98 % de toda la app). El color del texto cambia sin transición: una de color la corre el hilo de la app, y al
+// cambiar de vista ese hilo se ocupa dibujándola, así que se congelaría a medias y saltaría.
+const rowBtn = "group relative flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-[scale] duration-150 rail:w-11 rail:active:scale-90"
+// Fondos de la fila: con el menú abierto, la barra entera; contraído, un cuadro alrededor del ícono. Hay uno gris (puntero
+// encima) y otro índigo (sección activa), y cada cambio (pasar el puntero, elegir sección, contraer) es solo opacidad o
+// escala: el navegador lo anima aparte del hilo de la app, fluido aunque la vista nueva tarde en dibujarse y también sin
+// GPU. Barra y cuadro con la misma duración y curva: sus opacidades suman siempre 1 y donde se cruzan el color no se
+// oscurece. Se ubican respecto al botón (relative): al presionarlo, su scale lo vuelve la referencia de lo absoluto.
+const rowBg = (active: boolean) => [false, true].map((on) => ( // on: la capa índigo de la sección activa
+  <span key={+on} aria-hidden className={cn("absolute inset-0 -z-10 transition-opacity duration-150 ease-out", (on ? !active : active) && "opacity-0", !on && !active && "opacity-0 group-hover:opacity-100")}>
+    <span className={cn("absolute inset-y-0 left-0 w-54 rounded-lg transition-opacity duration-200 ease-out-soft rail:opacity-0", on ? "bg-brand/10" : "bg-muted")} />
+    <span className={cn("absolute inset-y-0 left-0 w-11 rounded-lg opacity-0 transition-[opacity,scale] duration-200 ease-out-soft rail:opacity-100", on ? "bg-brand/10" : "bg-muted rail:scale-75 rail:group-hover:scale-100")} />
+  </span>
+))
 const RAIL_KEY = "planner.rail" // lo lee también THEME_SCRIPT (app/layout.tsx) para pintar ya contraído
 const railSubs = new Set<() => void>()
 const subscribeRail = (f: () => void) => { railSubs.add(f); return () => { railSubs.delete(f) } }

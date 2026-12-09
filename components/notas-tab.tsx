@@ -12,7 +12,8 @@ import { SubjectPicker } from "@/components/subject-picker"
 import { Fab } from "@/components/fab"
 import { useToast } from "@/components/toast"
 import { useSheetBack } from "@/lib/use-sheet-back"
-import { cn, fmt as fmtN, reveal, revealFromUrl } from "@/lib/utils"
+import { cn, fmt as fmtN, numFmt, reveal, revealFromUrl } from "@/lib/utils"
+import { useWide } from "@/lib/use-wide"
 import { useSettings } from "@/lib/settings"
 import {
   PASSING_GRADE,
@@ -47,9 +48,9 @@ const fmt = (n: number) => fmtN(n, 2)
 /** Lo que se necesita se redondea hacia arriba: con 2,93 por delante, mostrar 2,9 haría perder la materia. */
 const up = (n: number) => Math.ceil(n * 100 - 1e-6) / 100
 /** Nota de una evaluación tal como se escribió: 3,5 o 3,45 */
-const nota = (n: number) => n.toLocaleString("es-CO", { minimumFractionDigits: 1, maximumFractionDigits: 2 })
+const nota = (n: number) => numFmt("es-CO", { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(n)
 /** Porcentaje sin ceros de más: 20 o 12,5 */
-const pctN = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits: 2 })
+const pctN = (n: number) => numFmt("es-CO", { maximumFractionDigits: 2 }).format(n)
 
 type Tone = "bad" | "warn" | "ok" | "good" | "none"
 const TONE: Record<Tone, { icon: React.ComponentType<{ className?: string }>; text: string; iconClass?: string }> = {
@@ -76,6 +77,7 @@ function verdictOf(grades: Grade[]): { tone: Tone; text: string } {
 }
 
 export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoMaterias }: Props) {
+  const wide = useWide()
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const toggleExpanded = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
 
@@ -202,11 +204,11 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
       )}
 
       {/* Móvil: una lista. PC: dos columnas independientes (izquierda, derecha, izquierda…) para que al abrir una no se estire la de al lado. */}
-      <div className="stagger rows sm:hidden">{visibleSubjects.map(card)}</div>
-      <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-start">
+      {wide !== true && <div className="stagger rows sm:hidden">{visibleSubjects.map(card)}</div>}
+      {wide !== false && <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-start">
         <div className="stagger space-y-4">{visibleSubjects.filter((_, i) => i % 2 === 0).map(card)}</div>
         <div className="stagger space-y-4">{visibleSubjects.filter((_, i) => i % 2 === 1).map(card)}</div>
-      </div>
+      </div>}
 
       {hiddenSubjectsList.length > 0 && <HiddenList list={hiddenSubjectsList} onShow={onToggleHidden} />}
 

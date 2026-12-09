@@ -8,13 +8,29 @@ export function cn(...inputs: ClassValue[]) {
 // Dominio público (canonical, sitemap, robots). Si cambia, actualizar también next.config.mjs y los .html de public/.
 export const SITE_URL = 'https://misemestre.vercel.app'
 
+/** Un formateador por formato, creado una vez: toLocaleString arma uno nuevo en cada llamada y, con cientos de cifras
+ *  y fechas por vista, eso se notaba al cambiar de pestaña. El resultado es el mismo. */
+const intl = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>()
+export function numFmt(locale: string, opts: Intl.NumberFormatOptions) {
+  const k = 'n' + locale + JSON.stringify(opts)
+  let f = intl.get(k) as Intl.NumberFormat | undefined
+  if (!f) intl.set(k, (f = new Intl.NumberFormat(locale, opts)))
+  return f
+}
+export function dateFmt(locale: string, opts: Intl.DateTimeFormatOptions) {
+  const k = 'd' + locale + JSON.stringify(opts)
+  let f = intl.get(k) as Intl.DateTimeFormat | undefined
+  if (!f) intl.set(k, (f = new Intl.DateTimeFormat(locale, opts)))
+  return f
+}
+
 /** Cifra con coma decimal, como se escribe en Colombia: fmt(3.456) → "3,5"; fmt(12, 0) → "12". */
 export const fmt = (n: number, decimals = 1) =>
-  n.toLocaleString('es-CO', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+  numFmt('es-CO', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n)
 
 /** Fecha corta, igual en toda la app: "lun 3 nov". */
 export const fmtDate = (d: Date) =>
-  d.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]/g, '').replace(/ de /g, ' ')
+  (isNaN(+d) ? 'Invalid Date' : dateFmt('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).format(d)).replace(/[.,]/g, '').replace(/ de /g, ' ')
 
 /** En pantallas táctiles nada pone el foco solo en una caja de texto: abriría el teclado sin que la persona lo pida. */
 export const autoFocusText = () => typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches

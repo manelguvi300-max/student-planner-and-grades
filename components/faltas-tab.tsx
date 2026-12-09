@@ -21,6 +21,7 @@ import { Fab } from "@/components/fab"
 import { SubjectPicker } from "@/components/subject-picker"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
 import { HiddenList } from "@/components/notas-tab"
+import { useWide } from "@/lib/use-wide"
 import { Ring } from "@/components/ui/ring"
 import {
   todayIndex,
@@ -73,6 +74,7 @@ const TONE: Record<Tone, { icon: React.ComponentType<{ className?: string }>; te
 }
 
 export function FaltasTab({ subjects, absences, classes, setAbsences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoMaterias }: Props) {
+  const wide = useWide()
   const toast = useToast()
   // «Anotar falta»: desde el botón flotante (eliges la materia) o desde una materia
   const [sheet, setSheet] = useState({ open: false, subjectId: "" })
@@ -502,11 +504,11 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
       )}
 
       {/* 3. Cada materia. Móvil: una lista. PC: dos columnas independientes (izquierda, derecha, izquierda…) */}
-      <div className="stagger rows sm:hidden">{visible.map((s) => renderCard(s, "m"))}</div>
-      <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-start">
+      {wide !== true && <div className="stagger rows sm:hidden">{visible.map((s) => renderCard(s, "m"))}</div>}
+      {wide !== false && <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-start">
         <div className="stagger space-y-4">{visible.filter((_, i) => i % 2 === 0).map((s) => renderCard(s, "d"))}</div>
         <div className="stagger space-y-4">{visible.filter((_, i) => i % 2 === 1).map((s) => renderCard(s, "d"))}</div>
-      </div>
+      </div>}
 
       {hiddenList.length > 0 && <HiddenList list={hiddenList} onShow={onToggleHidden} />}
 
