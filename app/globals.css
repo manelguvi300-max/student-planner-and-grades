@@ -298,28 +298,32 @@
 :is([data-theme="dark"][data-accent="violet"], [data-theme="dark"] [data-accent="violet"]) { --brand: oklch(0.76 0.13 300); }
 :root[data-accent], [data-accent] { --ring: var(--brand); }
 
-/* Enfoque a pantalla completa: mientras corre, un cielo azul que se mueve despacio (en descanso, verde).
-   Solo se mueve con transform (lo hace la tarjeta gráfica: no cuesta batería ni traba en celulares sencillos);
-   en pausa se queda quieto, y con movimiento reducido queda el degradado fijo. */
+/* Enfoque a pantalla completa: mientras corre, el fondo es un degradado del color de énfasis (en descanso, verde) con
+   dos manchas de luz que se desplazan despacio. Solo se mueven con translate, que lo hace la tarjeta gráfica: no cuesta
+   batería, no traba celulares sencillos y va a la frecuencia de la pantalla (también 120 Hz). Sin rotar ni escalar,
+   para que no tenga que volver a dibujarlas. En pausa se quedan quietas; con movimiento reducido, el degradado queda fijo. */
 .focus-sky {
-  position: absolute; inset: -30%; pointer-events: none; will-change: transform;
-  --sky-base: oklch(0.95 0.03 250); --sky-1: oklch(0.78 0.12 250 / 0.55); --sky-2: oklch(0.8 0.1 275 / 0.5); --sky-3: oklch(0.86 0.08 215 / 0.6);
-  background:
-    radial-gradient(38% 32% at 28% 30%, var(--sky-1), transparent 70%),
-    radial-gradient(42% 36% at 72% 62%, var(--sky-2), transparent 70%),
-    radial-gradient(34% 30% at 46% 84%, var(--sky-3), transparent 70%),
-    var(--sky-base);
-  animation: sky 26s ease-in-out infinite alternate;
+  position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+  --sky: var(--brand); --sky-a: 34%;
+  background: color-mix(in oklab, var(--sky) 9%, var(--background));
 }
-[data-theme="dark"] .focus-sky { --sky-base: oklch(0.17 0.04 260); --sky-1: oklch(0.42 0.15 255 / 0.6); --sky-2: oklch(0.38 0.14 280 / 0.55); --sky-3: oklch(0.42 0.1 220 / 0.5); }
-.focus-sky[data-break] { --sky-base: oklch(0.95 0.03 165); --sky-1: oklch(0.82 0.1 160 / 0.55); --sky-2: oklch(0.84 0.08 190 / 0.5); --sky-3: oklch(0.88 0.07 140 / 0.55); }
-[data-theme="dark"] .focus-sky[data-break] { --sky-base: oklch(0.17 0.03 175); --sky-1: oklch(0.42 0.1 165 / 0.55); --sky-2: oklch(0.4 0.08 195 / 0.5); --sky-3: oklch(0.42 0.08 145 / 0.45); }
-.focus-sky[data-paused] { animation-play-state: paused; }
-@keyframes sky {
-  0% { transform: translate3d(-5%, -4%, 0) rotate(0deg) scale(1); }
-  50% { transform: translate3d(5%, 3%, 0) rotate(10deg) scale(1.08); }
-  100% { transform: translate3d(-2%, 6%, 0) rotate(-6deg) scale(1.03); }
+[data-theme="dark"] .focus-sky { --sky-a: 44%; background: color-mix(in oklab, var(--sky) 13%, var(--background)); }
+.focus-sky::before, .focus-sky::after {
+  content: ""; position: absolute; width: 80vmax; height: 80vmax; border-radius: 50%; will-change: transform;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--sky) var(--sky-a), transparent), transparent);
+  animation: drift-a 17s ease-in-out infinite alternate;
 }
+.focus-sky::before { left: -36vmax; top: -32vmax; }
+.focus-sky::after { right: -36vmax; bottom: -32vmax; animation-name: drift-b; animation-duration: 23s; }
+/* la segunda mancha, un tono vecino del mismo color (más vida sin salirse del color elegido) */
+@supports (color: oklch(from red l c h)) {
+  .focus-sky::after { background: radial-gradient(closest-side, color-mix(in oklab, oklch(from var(--sky) l c calc(h + 35)) var(--sky-a), transparent), transparent); }
+}
+.focus-sky[data-break] { --sky: oklch(0.6 0.12 160); }
+[data-theme="dark"] .focus-sky[data-break] { --sky: oklch(0.75 0.12 160); }
+.focus-sky[data-paused]::before, .focus-sky[data-paused]::after { animation-play-state: paused; }
+@keyframes drift-a { to { transform: translate3d(24vmax, 30vmax, 0); } }
+@keyframes drift-b { to { transform: translate3d(-26vmax, -24vmax, 0); } }
 
 /* Letra muy grande en el celular (desde ~125 % en 360 px, o un zoom grande): caben menos de 18rem de ancho.
    Como en Android (dp/sp) y en Apple: el texto crece, pero márgenes, huecos, iconos y controles no (--spacing en px),
