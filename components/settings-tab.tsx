@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { LogOut, Monitor, Moon, Loader2, Sun } from "lucide-react"
-import { DEFAULT_SETTINGS, useSettings, type Settings } from "@/lib/settings"
+import { Check, LogOut, Monitor, Moon, Loader2, Sun } from "lucide-react"
+import { ACCENTS, DEFAULT_SETTINGS, useSettings, type Settings } from "@/lib/settings"
 import { minutesToLabel } from "@/lib/horario-data"
 import { cn } from "@/lib/utils"
 import { OtherApps } from "@/components/other-apps"
@@ -157,6 +157,22 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
               onChange={(v) => set("theme", v)}
               options={[{ value: "system", label: "Auto", icon: Monitor }, { value: "light", label: "Claro", icon: Sun }, { value: "dark", label: "Oscuro", icon: Moon }]}
             />
+          </Row>
+          <Row title="Color de énfasis" note={`${ACCENTS.find((a) => a.value === settings.accent)?.label ?? "Índigo"} · botones elegidos, el día de hoy y Enfoque. Las materias no cambian.`}>
+            <div role="radiogroup" aria-label="Color de énfasis" className="flex flex-wrap gap-2">
+              {ACCENTS.map((a) => {
+                const on = settings.accent === a.value
+                return (
+                  // cada muestra se pinta con su propio color (data-accent cambia --brand dentro de ella)
+                  <button key={a.value} type="button" role="radio" aria-checked={on} aria-label={a.label} title={a.label} data-accent={a.value}
+                    onClick={() => set("accent", a.value)}
+                    className={cn("grid size-11 place-items-center rounded-full bg-brand text-brand-foreground transition duration-200 active:scale-95",
+                      on && "ring-2 ring-foreground ring-offset-2 ring-offset-card")}>
+                    {on && <Check aria-hidden className="size-5 animate-pop" strokeWidth={3} />}
+                  </button>
+                )
+              })}
+            </div>
           </Row>
           <Row title="Animaciones">
             <Seg label="Animaciones" value={settings.motion} onChange={(v) => set("motion", v)} options={[{ value: "full", label: "Completas" }, { value: "reduced", label: "Reducidas" }]} />

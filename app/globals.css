@@ -276,6 +276,50 @@
 :root { --appbar-h: calc(3.5rem + env(safe-area-inset-top)); }
 @media (min-width: 1024px) { :root { --appbar-h: 0px; } }
 
+/* Color de énfasis elegido en Ajustes (lib/settings.tsx): cambia --brand y el anillo de foco; las materias no se tocan.
+   Claro: L≈0,5 (texto de color sobre blanco ≥ 4,5:1). Oscuro: L≈0,75–0,8 (texto de color sobre negro ≥ 4,5:1).
+   Se puede poner data-accent en cualquier elemento (las muestras de Ajustes lo usan para pintarse con su color). */
+[data-accent="indigo"] { --brand: oklch(0.5 0.17 275); }
+[data-accent="blue"] { --brand: oklch(0.5 0.15 255); }
+[data-accent="teal"] { --brand: oklch(0.5 0.09 200); }
+[data-accent="green"] { --brand: oklch(0.5 0.12 150); }
+[data-accent="orange"] { --brand: oklch(0.53 0.14 48); }
+[data-accent="red"] { --brand: oklch(0.52 0.19 22); }
+[data-accent="pink"] { --brand: oklch(0.53 0.19 355); }
+[data-accent="violet"] { --brand: oklch(0.5 0.2 300); }
+:is([data-theme="dark"][data-accent="indigo"], [data-theme="dark"] [data-accent="indigo"]) { --brand: oklch(0.75 0.12 275); }
+:is([data-theme="dark"][data-accent="blue"], [data-theme="dark"] [data-accent="blue"]) { --brand: oklch(0.76 0.12 250); }
+:is([data-theme="dark"][data-accent="teal"], [data-theme="dark"] [data-accent="teal"]) { --brand: oklch(0.8 0.1 195); }
+:is([data-theme="dark"][data-accent="green"], [data-theme="dark"] [data-accent="green"]) { --brand: oklch(0.8 0.13 150); }
+:is([data-theme="dark"][data-accent="orange"], [data-theme="dark"] [data-accent="orange"]) { --brand: oklch(0.8 0.12 60); }
+:is([data-theme="dark"][data-accent="red"], [data-theme="dark"] [data-accent="red"]) { --brand: oklch(0.74 0.15 22); }
+:is([data-theme="dark"][data-accent="pink"], [data-theme="dark"] [data-accent="pink"]) { --brand: oklch(0.78 0.13 355); }
+:is([data-theme="dark"][data-accent="violet"], [data-theme="dark"] [data-accent="violet"]) { --brand: oklch(0.76 0.13 300); }
+:root[data-accent], [data-accent] { --ring: var(--brand); }
+
+/* Enfoque a pantalla completa: mientras corre, un cielo azul que se mueve despacio (en descanso, verde).
+   Solo se mueve con transform (lo hace la tarjeta gráfica: no cuesta batería ni traba en celulares sencillos);
+   en pausa se queda quieto, y con movimiento reducido queda el degradado fijo. */
+.focus-sky {
+  position: absolute; inset: -30%; pointer-events: none; will-change: transform;
+  --sky-base: oklch(0.95 0.03 250); --sky-1: oklch(0.78 0.12 250 / 0.55); --sky-2: oklch(0.8 0.1 275 / 0.5); --sky-3: oklch(0.86 0.08 215 / 0.6);
+  background:
+    radial-gradient(38% 32% at 28% 30%, var(--sky-1), transparent 70%),
+    radial-gradient(42% 36% at 72% 62%, var(--sky-2), transparent 70%),
+    radial-gradient(34% 30% at 46% 84%, var(--sky-3), transparent 70%),
+    var(--sky-base);
+  animation: sky 26s ease-in-out infinite alternate;
+}
+[data-theme="dark"] .focus-sky { --sky-base: oklch(0.17 0.04 260); --sky-1: oklch(0.42 0.15 255 / 0.6); --sky-2: oklch(0.38 0.14 280 / 0.55); --sky-3: oklch(0.42 0.1 220 / 0.5); }
+.focus-sky[data-break] { --sky-base: oklch(0.95 0.03 165); --sky-1: oklch(0.82 0.1 160 / 0.55); --sky-2: oklch(0.84 0.08 190 / 0.5); --sky-3: oklch(0.88 0.07 140 / 0.55); }
+[data-theme="dark"] .focus-sky[data-break] { --sky-base: oklch(0.17 0.03 175); --sky-1: oklch(0.42 0.1 165 / 0.55); --sky-2: oklch(0.4 0.08 195 / 0.5); --sky-3: oklch(0.42 0.08 145 / 0.45); }
+.focus-sky[data-paused] { animation-play-state: paused; }
+@keyframes sky {
+  0% { transform: translate3d(-5%, -4%, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(5%, 3%, 0) rotate(10deg) scale(1.08); }
+  100% { transform: translate3d(-2%, 6%, 0) rotate(-6deg) scale(1.03); }
+}
+
 /* Letra muy grande en el celular (desde ~125 % en 360 px, o un zoom grande): caben menos de 18rem de ancho.
    Como en Android (dp/sp) y en Apple: el texto crece, pero márgenes, huecos, iconos y controles no (--spacing en px),
    y el texto se parte en líneas en vez de cortarse con «…». Con la variante tight: se reacomoda lo que aun así no cabe. */

@@ -4,6 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 export type TabKey = "hoy" | "horario" | "notas" | "examenes" | "faltas"
 
+/** Color de énfasis: botones elegidos, el día de hoy, Enfoque… (no toca los colores de las materias). Ver globals.css */
+export type Accent = "indigo" | "blue" | "teal" | "green" | "orange" | "red" | "pink" | "violet"
+export const ACCENTS: { value: Accent; label: string }[] = [
+  { value: "indigo", label: "Índigo" }, { value: "blue", label: "Azul" }, { value: "teal", label: "Turquesa" }, { value: "green", label: "Verde" },
+  { value: "orange", label: "Naranja" }, { value: "red", label: "Rojo" }, { value: "pink", label: "Rosa" }, { value: "violet", label: "Morado" },
+]
+
 export type Settings = {
   timeFormat: "24h" | "12h"
   theme: "system" | "light" | "dark"
@@ -14,6 +21,7 @@ export type Settings = {
   /** Eventos de la agenda que cuentan como hechos al pasar su hora (salvo que los desmarques): "auto" = todos;
    *  "eventos" = exámenes, reuniones y demás, pero no tareas ni entregas; "manual" = solo al marcarlos */
   eventDone: "auto" | "eventos" | "manual"
+  accent: Accent
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -24,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weekStart: "mon",
   startTab: "hoy",
   eventDone: "eventos",
+  accent: "indigo",
 }
 
 export const SETTINGS_KEY = "planner.settings"
@@ -45,6 +54,7 @@ function applyToDocument(s: Settings) {
   const dark = s.theme === "dark" || (s.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)
   document.documentElement.dataset.theme = dark ? "dark" : "light"
   document.documentElement.dataset.motion = s.motion
+  document.documentElement.dataset.accent = s.accent
   // la barra de estado del teléfono sigue el tema de la app, no solo el del sistema
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = dark ? "#080808" : "#f2f2f2" })
 }
