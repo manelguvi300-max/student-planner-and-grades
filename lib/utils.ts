@@ -32,8 +32,10 @@ export const fmt = (n: number, decimals = 1) =>
 export const fmtDate = (d: Date) =>
   (isNaN(+d) ? 'Invalid Date' : dateFmt('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).format(d)).replace(/[.,]/g, '').replace(/ de /g, ' ')
 
-/** En pantallas táctiles nada pone el foco solo en una caja de texto: abriría el teclado sin que la persona lo pida. */
-export const autoFocusText = () => typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches
+/** En el celular nada pone el foco solo en una caja de texto: abriría el teclado sin que la persona lo pida, y es ella
+ *  quien la toca. Celular es pantalla táctil o el diseño de celular (hasta 639 px, donde los diálogos son hojas), sea
+ *  cual sea el puntero: así también en una ventana angosta o en un equipo que no se anuncia como táctil. */
+export const autoFocusText = () => typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse), (max-width: 639px)').matches
 
 /** ¿Pidió menos movimiento el sistema o el ajuste de la app? (para animaciones hechas con JS) */
 export const reducedMotion = () =>

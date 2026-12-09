@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
-import { cn } from "@/lib/utils"
+import { autoFocusText, cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { dirtyGuards } from "@/lib/use-sheet-back"
@@ -209,9 +209,10 @@ function DialogContent({
       <DialogPrimitive.Popup
         ref={setPopup}
         data-slot="dialog-content"
-        // en pantallas táctiles el foco queda en la hoja, no en su primera caja de texto: el teclado sale solo si la tocas.
-        // (Base UI ya lo hace si la abre su propio botón; aquí casi todas se abren desde botones de la app)
-        initialFocus={initialFocus ?? ((type) => (type === "touch" || coarse() ? popupRef.current ?? true : true))}
+        // en el celular (táctil o diseño de celular, ver autoFocusText) el foco queda en la hoja, no en su primera caja de
+        // texto: el teclado sale solo si la tocas. (Base UI ya lo hace si la abre su propio botón; aquí casi todas se abren
+        // desde botones de la app)
+        initialFocus={initialFocus ?? ((type) => (type === "touch" || !autoFocusText() ? popupRef.current ?? true : true))}
         onFocus={(e) => { onFocus?.(e); setEnterHint(e.currentTarget, e.target) }}
         onKeyDown={(e) => { onKeyDown?.(e); enterToNext(e.currentTarget, e) }}
         className={cn(
