@@ -6,6 +6,7 @@ import { ACCENTS, DEFAULT_SETTINGS, useSettings, type Settings } from "@/lib/set
 import { minutesToLabel } from "@/lib/horario-data"
 import { cn } from "@/lib/utils"
 import { OtherApps } from "@/components/other-apps"
+import { InvitameCafe } from "@/components/invitame-cafe"
 import { clearOfflineCache } from "@/components/sw-register"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -212,6 +213,7 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
         <a href="/terminos.html" target="_blank" rel="noreferrer" className="underline">Términos</a> · <a href="/privacidad.html" target="_blank" rel="noreferrer" className="underline">Privacidad</a>
       </p>
       <OtherApps />
+      <InvitameCafe />
     </>
   )
 
