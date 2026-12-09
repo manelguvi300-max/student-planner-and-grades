@@ -1,4 +1,7 @@
 const dev = process.env.NODE_ENV === 'development'
+// En las vistas previas de Vercel se inyecta su barra de comentarios (vercel.live); en producción no.
+const preview = process.env.VERCEL_ENV === 'preview'
+const live = preview ? ' https://vercel.live' : ''
 
 // Política de contenido: qué puede cargar la página. Los scripts en línea siguen permitidos porque Next los usa en
 // cada respuesta (con nonces habría que renderizar todo en el servidor en cada visita, más lento); aun así se bloquean
@@ -6,11 +9,12 @@ const dev = process.env.NODE_ENV === 'development'
 // pdf.js viene de cdnjs con su huella SRI (lib/schedule-planner.ts); la foto de perfil, de Google.
 const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com${dev ? " 'unsafe-eval'" : ''}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.googleusercontent.com",
-  "font-src 'self' data:",
-  `connect-src 'self' https://cdnjs.cloudflare.com${dev ? ' ws: wss:' : ''}`,
+  `script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com${live}${dev ? " 'unsafe-eval'" : ''}`,
+  `style-src 'self' 'unsafe-inline'${live}`,
+  `img-src 'self' data: blob: https://*.googleusercontent.com${preview ? ' https://vercel.live https://vercel.com' : ''}`,
+  `font-src 'self' data:${preview ? ' https://vercel.live https://assets.vercel.com' : ''}`,
+  `connect-src 'self' https://cdnjs.cloudflare.com${dev ? ' ws: wss:' : ''}${preview ? ' https://vercel.live wss://ws-us3.pusher.com' : ''}`,
+  ...(preview ? ["frame-src 'self' https://vercel.live"] : []),
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "object-src 'none'",
