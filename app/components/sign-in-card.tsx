@@ -296,12 +296,11 @@ export function SignInCard({ initialMode = "in" }: { initialMode?: "in" | "up" }
               {up ? "Entrar" : "Crear una gratis"}
             </button>
           </p>
-          {up && (
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              Al crear tu cuenta aceptas los <a href="/terminos.html" className="underline underline-offset-2 hover:text-foreground">Términos</a> y
-              la <a href="/privacidad.html" className="underline underline-offset-2 hover:text-foreground">Política de privacidad</a>.
-            </p>
-          )}
+          {/* en los dos modos: quien entra por primera vez con Google también crea su cuenta aquí */}
+          <p className="mt-2 text-center text-xs text-muted-foreground">
+            Al continuar aceptas los <a href="/terminos.html" className="underline underline-offset-2 hover:text-foreground">Términos</a> y
+            la <a href="/privacidad.html" className="underline underline-offset-2 hover:text-foreground">Política de privacidad</a>.
+          </p>
         </div>
       </section>
     </div>

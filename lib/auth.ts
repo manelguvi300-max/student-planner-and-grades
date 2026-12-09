@@ -1,5 +1,10 @@
 import { betterAuth } from "better-auth"
-import { pool } from "@/lib/db"
+import { eq } from "drizzle-orm"
+import { db, pool } from "@/lib/db"
+import { plannerData } from "@/lib/db/schema"
+
+// Los datos académicos (planner_data) no cuelgan de la cuenta con una llave foránea: se borran a mano con ella.
+const deletePlanner = async (u: { id: string }) => { await db.delete(plannerData).where(eq(plannerData.userId, u.id)) }
 
 export const auth = betterAuth({
   database: pool,
@@ -28,6 +33,9 @@ export const auth = betterAuth({
       ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
       : []),
   ],
+  // Ajustes → Eliminar cuenta. Con contraseña se verifica; sin ella (Google), Better Auth exige haber entrado hace menos de un día.
+  // Los datos se borran antes y otra vez después, por si un guardado en camino llega mientras se elimina la cuenta.
+  user: { deleteUser: { enabled: true, beforeDelete: deletePlanner, afterDelete: deletePlanner } },
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days
     updateAge: 60 * 60 * 24, // 1 day

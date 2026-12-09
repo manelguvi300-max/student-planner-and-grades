@@ -7,6 +7,13 @@ import { minutesToLabel } from "@/lib/horario-data"
 import { cn } from "@/lib/utils"
 import { OtherApps } from "@/components/other-apps"
 import { clearOfflineCache } from "@/components/sw-register"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { authClient } from "@/lib/auth-client"
+import { getPlannerData } from "@/app/actions/planner"
+import { forgetLocalCopy } from "@/lib/use-planner"
 
 type Opt<T extends string> = { value: T; label: string; icon?: typeof Sun }
 
@@ -47,6 +54,110 @@ function Row({ title, note, children }: { title: string; note?: string; children
       </div>
       {children}
     </div>
+  )
+}
+
+const rowBtn = "h-9 rounded-lg border px-3 text-sm font-medium transition hover:bg-accent active:scale-95 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11"
+
+/**
+ * Tus datos (Ley 1581: acceso y supresión): descargar todo lo guardado en la cuenta y eliminarla para siempre.
+ * Para eliminar: con contraseña se pide; con Google, Better Auth exige haber entrado hace menos de un día.
+ */
+function DataGroup({ userName, userEmail, onRelogin }: { userName: string; userEmail: string; onRelogin: () => void }) {
+  const [dl, setDl] = useState<"idle" | "busy" | "error">("idle")
+  const [open, setOpen] = useState(false)
+  const [hasPassword, setHasPassword] = useState<boolean | null>(null)
+  const [password, setPassword] = useState("")
+  const [del, setDel] = useState<"idle" | "busy" | "wrong" | "stale" | "error" | "done">("idle")
+  const busy = del === "busy" || del === "done"
+
+  async function download() {
+    setDl("busy")
+    try {
+      const file = { app: "Mi semestre", exportado: new Date().toISOString(), cuenta: { nombre: userName, correo: userEmail }, datos: await getPlannerData() }
+      const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }))
+      Object.assign(document.createElement("a"), { href: url, download: `mi-semestre-mis-datos-${new Date().toLocaleDateString("en-CA")}.json` }).click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setDl("idle")
+    } catch { setDl("error") }
+  }
+
+  function openDelete() {
+    setPassword(""); setDel("idle"); setHasPassword(null); setOpen(true)
+    // ¿Entró con correo y contraseña? Entonces se le pide para confirmar
+    authClient.listAccounts().then(({ data }) => setHasPassword(!!data?.some((a) => a.providerId === "credential")), () => setHasPassword(false))
+  }
+
+  async function remove(e: React.FormEvent) {
+    e.preventDefault()
+    setDel("busy")
+    try {
+      const { error } = await authClient.deleteUser(hasPassword ? { password } : {})
+      if (error) { setDel(error.code === "INVALID_PASSWORD" ? "wrong" : error.code === "SESSION_EXPIRED" ? "stale" : "error"); return }
+    } catch { setDel("error"); return }
+    setDel("done")
+    forgetLocalCopy(userEmail) // nada de la cuenta se queda en este dispositivo
+    await clearOfflineCache()
+    setTimeout(() => window.location.replace("/"), 1500)
+  }
+
+  return (
+    <Group title="Tus datos" delay={195}>
+      <Row title="Descargar mis datos" note={dl === "error" ? undefined : "Un archivo con todo lo que guardaste en tu cuenta"}>
+        <button type="button" onClick={download} disabled={dl === "busy"} className={cn(rowBtn, "inline-flex items-center gap-1.5")}>
+          {dl === "busy" && <Loader2 aria-hidden className="size-4 animate-spin" />}{dl === "busy" ? "Preparando…" : "Descargar"}
+        </button>
+        {dl === "error" && <p role="alert" className="w-full text-sm text-destructive">No se pudo descargar. Revisa tu conexión e intenta de nuevo.</p>}
+      </Row>
+      <Row title="Eliminar cuenta" note="Borra para siempre tu cuenta y todos tus datos">
+        <button type="button" onClick={openDelete} className={cn(rowBtn, "border-destructive/30 text-destructive hover:bg-destructive/10")}>Eliminar…</button>
+      </Row>
+
+      <Dialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o) }}>
+        <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
+          {del === "done" ? (
+            <DialogHeader>
+              <DialogTitle>Tu cuenta fue eliminada</DialogTitle>
+              <DialogDescription>Borramos tu cuenta y todos tus datos. Gracias por usar Mi semestre.</DialogDescription>
+            </DialogHeader>
+          ) : (
+            <form onSubmit={remove} className="grid gap-4">
+              <DialogHeader>
+                <DialogTitle>¿Eliminar tu cuenta?</DialogTitle>
+                <DialogDescription>Se borran para siempre tu cuenta y todo lo que guardaste: materias, horario, notas, faltas, eventos y profesores. No se puede deshacer.</DialogDescription>
+              </DialogHeader>
+              <p className="text-sm text-muted-foreground">
+                ¿Quieres una copia antes?{" "}
+                <button type="button" onClick={download} disabled={dl === "busy"} className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2">
+                  {dl === "busy" ? "Preparando…" : "Descargar mis datos"}
+                </button>
+              </p>
+              {del === "stale" ? (
+                <p role="alert" className="rounded-lg bg-muted p-3 text-sm">Por seguridad, para eliminarla tienes que haber entrado hace menos de un día. Vuelve a iniciar sesión y repite este paso desde Ajustes.</p>
+              ) : hasPassword && (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="del-pass">Escribe tu contraseña para confirmar</Label>
+                  <Input id="del-pass" type="password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); if (del === "wrong") setDel("idle") }}
+                    aria-invalid={del === "wrong"} aria-describedby={del === "wrong" ? "del-err" : undefined} />
+                  {del === "wrong" && <p id="del-err" role="alert" className="text-sm text-destructive">Contraseña incorrecta.</p>}
+                </div>
+              )}
+              {del === "error" && <p role="alert" className="text-sm text-destructive">No se pudo eliminar. Revisa tu conexión e intenta de nuevo.</p>}
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={busy} className="h-11 rounded-xl">Cancelar</Button>
+                {del === "stale" ? (
+                  <Button type="button" onClick={onRelogin} className="h-11 rounded-xl">Volver a iniciar sesión</Button>
+                ) : (
+                  <Button type="submit" variant="destructive" disabled={busy || hasPassword === null || (hasPassword && !password)} className="h-11 rounded-xl">
+                    {del === "busy" && <Loader2 aria-hidden className="size-4 animate-spin" />}{del === "busy" ? "Eliminando…" : "Eliminar mi cuenta"}
+                  </Button>
+                )}
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </Group>
   )
 }
 
@@ -219,6 +330,8 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
         </Group>
 
         <p className="px-1 text-center text-sm text-muted-foreground lg:text-left">Estos ajustes son de este dispositivo: en otro teléfono o computador puedes elegir otros.</p>
+
+        <DataGroup userName={userName} userEmail={userEmail} onRelogin={logout} />
 
         <section className="rounded-xl border bg-card p-4 pt-0 lg:hidden">{account}</section>
       </div>

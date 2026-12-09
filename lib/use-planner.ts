@@ -78,6 +78,10 @@ export function clearSyncedLocalCopies() {
     }
   } catch {}
 }
+/** Al eliminar la cuenta: borra su copia en este dispositivo, aunque tenga cambios sin subir. */
+export function forgetLocalCopy(owner: string) {
+  try { localStorage.removeItem(LOCAL_PREFIX + owner) } catch {}
+}
 /** ¿Quedan cambios de esta cuenta sin subir en este dispositivo? */
 export const hasUnsyncedChanges = (owner: string) => !!readLocal(owner)?.dirty
 
