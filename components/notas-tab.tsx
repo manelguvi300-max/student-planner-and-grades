@@ -167,12 +167,12 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
       ) : (
         // Dos líneas: el promedio y cómo van las materias. Tocarla muestra de dónde sale la cifra.
         <details className="surface group rounded-xl border bg-card">
-          <summary className="lift flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 sm:gap-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+          <summary className="lift flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 tight:flex-wrap tight:justify-between sm:gap-4 sm:p-5 [&::-webkit-details-marker]:hidden">
             {/* el anillo se llena hasta tu promedio (sobre 5): verde si vas aprobando, ámbar si no */}
             <Ring value={graded / 5} size={64} stroke={6} className={graded >= PASSING_GRADE ? "text-success" : "text-warning"}>
               <CountUp value={graded} decimals={2} className="text-lg font-semibold" />
             </Ring>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 tight:order-last tight:basis-full">
               <span className="block font-semibold tracking-tight sm:text-lg">Tu promedio</span>
               <span className="block text-sm text-muted-foreground">
                 {[

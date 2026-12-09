@@ -406,7 +406,7 @@ type StripDay = { date: string; label: string; num: number; today: boolean; coun
 function WeekStrip({ days, active, onPick }: { days: StripDay[]; active: string | null; onPick: (date: string) => void }) {
   return (
     <nav aria-label="Próximos 7 días"
-      className="sticky top-[var(--appbar-h)] z-20 -mx-4 border-b bg-background px-3 py-2 sm:-mx-6 sm:px-5 lg:static lg:mx-0 lg:rounded-xl lg:border lg:bg-card lg:p-3">
+      className="tight:hidden sticky top-[var(--appbar-h)] z-20 -mx-4 border-b bg-background px-3 py-2 sm:-mx-6 sm:px-5 lg:static lg:mx-0 lg:rounded-xl lg:border lg:bg-card lg:p-3">
       <p className="mb-2 hidden font-semibold lg:block">Próximos 7 días</p>
       <div className="grid grid-cols-7 gap-1">
         {days.map((d) => (
@@ -798,8 +798,8 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
   const daySection = (g: { date: string; list: Exam[] }) => {
     const t = dayTitle(g.date)
     return (
-      <section key={g.date} data-day={g.date} className="scroll-mt-[calc(var(--appbar-h)+5.75rem)] lg:scroll-mt-6">
-        <h4 className="flex items-baseline gap-2 px-1 pb-2 max-lg:sticky max-lg:top-[calc(var(--appbar-h)+5.5rem+1px)] max-lg:z-10 max-lg:-mx-4 max-lg:-mt-2 max-lg:bg-background max-lg:px-5 max-lg:pt-2 sm:max-lg:-mx-6 sm:max-lg:px-7">
+      <section key={g.date} data-day={g.date} className="scroll-mt-[calc(var(--appbar-h)+5.75rem)] tight:scroll-mt-[var(--appbar-h)] lg:scroll-mt-6">
+        <h4 className="flex items-baseline gap-2 px-1 pb-2 max-lg:sticky max-lg:top-[calc(var(--appbar-h)+5.5rem+1px)] tight:top-[var(--appbar-h)] max-lg:z-10 max-lg:-mx-4 max-lg:-mt-2 max-lg:bg-background max-lg:px-5 max-lg:pt-2 sm:max-lg:-mx-6 sm:max-lg:px-7">
           <span className={cn("font-semibold", t.title === "Hoy" && "text-brand")}>{t.title}</span>
           <span className="text-sm text-muted-foreground">{t.sub}</span>
         </h4>
@@ -815,7 +815,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
     <div className={cn("flex flex-col gap-4 pb-20 animate-fade-in md:pb-0", viewMode === "list" && "lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-8 lg:gap-y-5")}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:col-start-1">
         <h2 className="text-xl font-semibold tracking-tight max-lg:sr-only lg:text-2xl">Agenda</h2>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 tight:shrink tight:flex-wrap">
           <div className="flex items-center gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver la agenda">
             {([["list", "Lista"], ["calendar", "Calendario"]] as const).map(([v, label]) => (
               <button key={v} type="button" onClick={() => setViewMode(v)} aria-pressed={viewMode === v}

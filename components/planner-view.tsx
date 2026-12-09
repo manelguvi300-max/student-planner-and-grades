@@ -237,7 +237,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         aria-label={running ? `Enfoque: quedan ${clock(focus.remaining)}` : undefined}
         className={cn(
           compact
-            ? "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium leading-tight tracking-tight transition-colors md:w-[4.5rem] md:flex-none md:py-2"
+            ? cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium leading-tight tracking-tight transition-colors md:w-[4.5rem] md:flex-none md:py-2", active && "tight:flex-[2]")
             : "group flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
           active ? (compact ? "text-brand" : "bg-brand/10 text-brand") : "text-muted-foreground hover:text-foreground",
           !compact && !active && "hover:bg-muted"
@@ -248,7 +248,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
             {running ? <FocusNavBadge focus={focus} size={30} /> : <item.icon className="size-[22px]" />}
           </span>
         ) : <item.icon className="size-5" />}
-        {compact ? <span className="max-w-full truncate">{item.label}</span> : <span className="flex-1 text-left">{item.label}</span>}
+        {compact ? <span className={cn("max-w-full truncate", !active && "tight:sr-only")}>{item.label}</span> : <span className="flex-1 text-left">{item.label}</span>}
         {!compact && (running ? (
           <span className={cn("num rounded-md bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand", focus.run?.pausedAt && "animate-glow")}>{clock(focus.remaining)}</span>
         ) : (
@@ -286,7 +286,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         {/* Móvil y tablet: barra superior fija y compacta (sección · enfoque en curso · semestre · cuenta) */}
         <div className="sticky top-0 z-30 -mx-4 mb-4 border-b bg-background px-4 pt-[env(safe-area-inset-top)] sm:-mx-6 sm:px-6 lg:hidden">
           <div className="flex h-14 items-center gap-2">
-            <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{TITLES[tab] ?? "Mi semestre"}</p>
+            <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight tight:text-base">{TITLES[tab] ?? "Mi semestre"}</p>
             {focus.run && tab !== "enfoque" && (
               <button type="button" onClick={() => focus.setOpen(true)} aria-label={`Sesión de enfoque: quedan ${clock(focus.remaining)}. Abrir`}
                 className={cn("num flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand/10 px-3 text-sm font-semibold text-brand", focus.run.pausedAt && "animate-glow")}>
@@ -351,11 +351,11 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
 
         {inMaterias && (
           <div className="mb-4 lg:hidden">
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Qué ver de tus materias">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1 tight:flex tight:flex-wrap" role="group" aria-label="Qué ver de tus materias">
               {/* solo texto: con la letra grande del teléfono, un icono al lado cortaría «Profesores» */}
               {[{ v: "notas", label: "Notas" }, { v: "faltas", label: "Faltas" }, { v: "profesores", label: "Profesores" }].map(({ v, label }) => (
                 <button key={v} type="button" aria-pressed={tab === v} onClick={() => go(v, true)}
-                  className={cn("flex h-11 min-w-0 items-center justify-center rounded-lg px-1 text-sm font-semibold transition-colors", tab === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
+                  className={cn("flex h-11 min-w-0 items-center justify-center rounded-lg px-1 text-sm font-semibold transition-colors tight:flex-auto tight:px-3", tab === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
                   <span className="truncate">{label}</span>
                 </button>
               ))}

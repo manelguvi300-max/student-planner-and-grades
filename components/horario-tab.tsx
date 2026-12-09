@@ -539,10 +539,10 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       on ? "border-border bg-muted text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/60")}
                   >
                     <span className="text-xs font-medium">{DAY_SHORT[d]}</span>
-                    <span className={cn("num grid size-7 place-items-center rounded-full font-semibold", d === todayIdx && "bg-brand text-brand-foreground")}>
+                    <span className={cn("num grid size-7 place-items-center rounded-full font-semibold tight:size-auto tight:min-w-7 tight:px-1", d === todayIdx && "bg-brand text-brand-foreground")}>
                       {weekDates?.[d] ?? ""}
                     </span>
-                    <span aria-hidden className={cn("flex h-4 items-center gap-0.5 text-xs tabular-nums", !on && "text-muted-foreground")}>
+                    <span aria-hidden className={cn("flex h-4 items-center gap-0.5 text-xs tabular-nums tight:h-auto", !on && "text-muted-foreground")}>
                       {n || ""}{clash && <TriangleAlert className="size-3 text-warning" />}
                     </span>
                   </button>
@@ -551,7 +551,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
             </div>}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="whitespace-nowrap tabular-nums text-muted-foreground" aria-live="polite">
+              <p className="whitespace-nowrap tabular-nums text-muted-foreground tight:whitespace-normal" aria-live="polite">
                 {mobileView === "semana" ? <>{plural(classes.length, "clase", "clases")} · {hoursText(totalHours)}{" "}h por semana</> : <>
                 <b className="font-semibold text-foreground">{DAYS[day]}</b>
                 {` · ${dayList.length === 0 ? "sin clases" : plural(dayList.length, "clase", "clases").replace(" ", "\u00a0")}${dayList.length ? ` · ${hoursText(dayHours)}\u00a0h` : ""}`}
@@ -586,12 +586,14 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                             data-ver={c.id}
                             onClick={() => openEdit(c)}
                             className={cn(
-                              "lift relative flex w-full items-stretch gap-3 p-3 text-left",
+                              "lift relative flex w-full items-stretch gap-3 p-3 text-left tight:flex-wrap tight:gap-y-1",
                               st === "done" && "opacity-70",
                             )}
                           >
-                            <span className="num flex w-14 shrink-0 flex-col text-sm">
+                            {/* con letra muy grande, la hora va en su propia línea («10:00 – 12:00») y el nombre usa todo el ancho */}
+                            <span className="num flex w-14 shrink-0 flex-col text-sm tight:w-full tight:flex-row tight:gap-1.5">
                               <b className="font-semibold">{timeLabel(c.startTime)}</b>
+                              <span aria-hidden className="hidden text-muted-foreground tight:inline">–</span>
                               <span className="text-muted-foreground">{timeLabel(c.endTime)}</span>
                             </span>
                             <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: subject.border }} />

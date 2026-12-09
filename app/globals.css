@@ -276,6 +276,23 @@
 :root { --appbar-h: calc(3.5rem + env(safe-area-inset-top)); }
 @media (min-width: 1024px) { :root { --appbar-h: 0px; } }
 
+/* Letra muy grande en el celular (desde ~125 % en 360 px, o un zoom grande): caben menos de 18rem de ancho.
+   Como en Android (dp/sp) y en Apple: el texto crece, pero márgenes, huecos, iconos y controles no (--spacing en px),
+   y el texto se parte en líneas en vez de cortarse con «…». Con la variante tight: se reacomoda lo que aun así no cabe. */
+@custom-variant tight (@media (width < 18rem));
+@media (width < 18rem) {
+  :root { --spacing: 4px; --appbar-h: calc(56px + env(safe-area-inset-top)); }
+  body { overflow-wrap: break-word; hyphens: auto; }
+  .truncate { white-space: normal; }
+  [class*="line-clamp-"] { display: block; -webkit-line-clamp: unset; }
+  .pb-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  /* botones con texto, segmentos y chips crecen con su texto en vez de cortarlo o salirse; los grupos se parten en filas */
+  [data-slot="button"]:not([data-size^="icon"]), [role="radio"], [aria-pressed] { height: auto; min-height: 44px; padding-block: 4px; white-space: normal; }
+  [role="radiogroup"]:not(.grid):not(.no-scrollbar) { flex-wrap: wrap; }
+  [data-slot="button"] { flex-shrink: 1; min-width: 0; }
+  .sheet-actions, .sheet-actions > div { flex-wrap: wrap; justify-content: flex-end; }
+}
+
 /* Entrada de una vista: los bloques suben en cascada corta (40 ms entre uno y otro, máximo ~0,3 s en total) */
 .stagger > * { animation: rise 0.34s var(--ease-out-soft) both; }
 .stagger > :nth-child(2) { animation-delay: 40ms; }

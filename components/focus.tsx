@@ -213,7 +213,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
       <header className="min-w-0">
         <h2 className="text-xl font-semibold tracking-tight max-lg:sr-only">Enfoque</h2>
         <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
-          <span className="whitespace-nowrap">{stats ? <>Hoy {fmtMin(stats.today)} de {fmtMin(goal)}</> : "Estudia por bloques: elige cuánto tiempo y empieza."}</span>
+          <span className="whitespace-nowrap tight:whitespace-normal">{stats ? <>Hoy {fmtMin(stats.today)} de {fmtMin(goal)}</> : "Estudia por bloques: elige cuánto tiempo y empieza."}</span>
           {stats && stats.streak > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><Flame aria-hidden className="size-4 text-orange-500" />{stats.streak} {stats.streak === 1 ? "día" : "días"} seguidos</span>}
         </p>
       </header>
@@ -245,14 +245,14 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
               {/* Duración: − / número (toca para escribir) / + */}
               <div className="flex items-center justify-center gap-5">
                 <Button variant="outline" size="icon" onClick={() => setMinutes((m) => clampMin(m - 5))} aria-label="Restar 5 minutos" disabled={minutes <= 1} className="size-11 rounded-full border-transparent bg-brand/15 text-brand hover:bg-brand/25 hover:text-brand sm:size-11"><Minus className="size-5" /></Button>
-                <div className="w-32 text-center">
+                <div className="w-32 text-center tight:w-auto">
                   {draft !== null ? (
                     <input autoFocus value={draft} inputMode="numeric" maxLength={3} aria-label="Minutos de la sesión"
                       onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, ""))} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit() }}
-                      className="num w-full bg-transparent text-center text-6xl font-semibold leading-none outline-none lg:text-7xl" />
+                      className="num w-full bg-transparent text-center text-6xl font-semibold leading-none outline-none tight:text-5xl lg:text-7xl" />
                   ) : (
                     <button type="button" onClick={() => setDraft(String(minutes))} aria-label={`${minutes} minutos. Toca para escribir otra duración`}
-                      className="num w-full text-6xl font-semibold leading-none tracking-tight transition active:scale-95 lg:text-7xl">{minutes}</button>
+                      className="num w-full whitespace-nowrap text-6xl font-semibold leading-none tracking-tight transition active:scale-95 tight:text-5xl lg:text-7xl">{minutes}</button>
                   )}
                   <p className="mt-1.5 text-xs text-muted-foreground">{draft !== null ? "escribe los minutos" : "minutos · toca para editar"}</p>
                 </div>
@@ -293,7 +293,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                     <p className={cn("text-xs", reached ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{reached ? "¡Cumpliste tu meta diaria!" : `te faltan ${fmtMin(goal - stats.today)} para tu meta`}</p>
                   </div>
                 </div>
-                <div className="flex items-center justify-between border-t px-4 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 border-t px-4 py-2">
                   <span className="text-sm text-muted-foreground">Meta diaria</span>
                   <span className="flex items-center gap-1">
                     <Button variant="ghost" size="icon" onClick={() => onGoal(Math.max(15, goal - 15))} aria-label="Bajar meta 15 minutos" className="size-10 rounded-full pointer-coarse:size-11"><Minus className="size-4" /></Button>
@@ -331,10 +331,10 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                       const s = subjects.find((x) => x.id === id)
                       return (
                         <li key={id || "none"}>
-                          <div className="mb-1 flex items-center gap-2 text-sm">
+                          <div className="mb-1 flex flex-wrap items-center gap-x-2 text-sm">
                             <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: s?.border ?? "var(--muted-foreground)" }} />
                             <span className="min-w-0 flex-1 truncate">{s?.name ?? "Sin materia"}</span>
-                            <span className="num shrink-0 text-sm text-muted-foreground">{fmtMin(min)}</span>
+                            <span className="num shrink-0 text-sm text-muted-foreground tight:w-full tight:pl-[18px]">{fmtMin(min)}</span>
                           </div>
                           <div className="h-1.5 overflow-hidden rounded-full bg-foreground/10">
                             <div className="bar-fill h-full rounded-full" style={{ width: `${(min / maxSub) * 100}%`, background: s?.border ?? "var(--muted-foreground)" }} />

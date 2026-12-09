@@ -10,10 +10,12 @@ export function Ring({ value, size = 64, stroke = 6, className, children }: { va
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const v = mounted ? Math.max(0, Math.min(1, value)) : 0
+  // con la letra grande del teléfono el anillo crece con ella, para que la cifra de adentro siga cabiendo
+  const box = `max(${size}px, ${(size / 16) * 0.8}rem)`
   return (
     // span (no div) para poder ir dentro de botones
-    <span className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+    <span className="relative grid shrink-0 place-items-center" style={{ width: box, height: box }}>
+      <svg viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 size-full -rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-foreground/10" />
         <circle
           cx={size / 2}

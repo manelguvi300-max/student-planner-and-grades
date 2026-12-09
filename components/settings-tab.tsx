@@ -13,7 +13,7 @@ type Opt<T extends string> = { value: T; label: string; icon?: typeof Sun }
 /** Selector segmentado compacto: la opción activa se rellena. */
 function Seg<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: Opt<T>[]; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex w-fit max-w-full gap-0.5 rounded-lg bg-muted p-0.5">
+    <div role="radiogroup" aria-label={label} className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg bg-muted p-0.5">
       {options.map((o) => {
         const on = o.value === value
         return (
@@ -118,7 +118,7 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
           )}
           <div className="min-w-0 lg:mt-3">
             <p className="truncate font-semibold">{userName || "Tu cuenta"}</p>
-            <p className="truncate text-xs text-muted-foreground">{userEmail || "Sin correo"}</p>
+            <p className="truncate text-xs text-muted-foreground [overflow-wrap:anywhere]">{userEmail || "Sin correo"}</p>
           </div>
           </div>
           {/* PC: cuenta en la columna lateral; en móvil va al final, como en las apps */}

@@ -222,9 +222,9 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
           ) : (
             <>
               {(teachers.length > 5 || hasOfficeHours) && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 tight:flex-wrap">
                   {teachers.length > 5 && (
-                    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card px-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card px-3 tight:basis-full">
                       <Search className="size-4 shrink-0 text-muted-foreground" />
                       <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar" aria-label="Buscar profesor o materia" type="search" enterKeyHint="search"
                         onFocus={toTop}

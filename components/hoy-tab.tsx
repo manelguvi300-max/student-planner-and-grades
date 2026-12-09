@@ -273,11 +273,11 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
       {teaser && (() => {
         const n = daysUntil(teaser.date)
         return (
-          <button type="button" onClick={() => onNavigate("examenes", teaser.id)} className="lift relative flex min-h-12 w-full items-center gap-3 border-t px-4 py-3 text-left lg:hidden">
+          <button type="button" onClick={() => onNavigate("examenes", teaser.id)} className="lift relative flex min-h-12 w-full items-center gap-3 border-t px-4 py-3 text-left tight:flex-wrap tight:gap-y-1 lg:hidden">
             <ClipboardList aria-hidden className="size-4 shrink-0 text-muted-foreground" /><span className="sr-only">Agenda: </span>
             <span className={cn("shrink-0 text-sm font-semibold", n <= 1 && "text-warning")}>{dueLabel(n)}</span>
             <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: eventColor(teaser) }} />
-            <span className="min-w-0 flex-1 truncate text-sm">{eventName(teaser)}</span>
+            <span className="min-w-0 flex-1 truncate text-sm tight:order-last tight:basis-full">{eventName(teaser)}</span>
             {agenda.length > 1 && <span className="num shrink-0 text-xs text-muted-foreground"><span className="sr-only">y </span>+{agenda.length - 1}</span>}
             <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           </button>
