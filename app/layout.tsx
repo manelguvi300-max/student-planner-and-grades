@@ -22,8 +22,8 @@ export const metadata: Metadata = {
   applicationName: 'Mi semestre',
   category: 'education',
   robots: { index: true, follow: true, googleBot: { 'max-image-preview': 'large', 'max-snippet': -1 } },
-  // Código de la etiqueta HTML de Google Search Console (variable de entorno en Vercel)
-  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
+  // Etiqueta de verificación de Google Search Console (no es secreta: Google la lee en el HTML público)
+  verification: { google: 'tpCVDd_LpJAlTMhYUfsk0ruaMie8sMlbiLfFagn9-kg' },
   icons: {
     icon: [
       {
