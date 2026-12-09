@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FieldGroup, FieldRow } from "@/components/ui/field-group"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
-import { cn } from "@/lib/utils"
+import { autoFocusText, cn } from "@/lib/utils"
 import {
   COLORS_PALETTE, DAY_SHORT, borderFromBg, subjectVars, teachersOf,
   type Absence, type ClassSession, type ColorSwatch, type Exam, type Grade, type Subject, type SubjectConfig, type Teacher,
@@ -127,7 +127,7 @@ function SubjectForm({ subject, subjects, teachers, onCreateTeacher, onSave, onC
       <div className="space-y-3">
         <div className={cn("subject-fill rounded-xl border px-4 py-3 transition-colors focus-within:ring-2 focus-within:ring-ring/40", subject && "mr-8")} style={subjectVars(color)}>
           {/* varias líneas: un nombre largo se ve entero; Enter guarda */}
-          <textarea id="subject-name" aria-label="Nombre de la materia" autoFocus value={name} rows={1} maxLength={60} placeholder="Nombre de la materia" enterKeyHint="done"
+          <textarea id="subject-name" aria-label="Nombre de la materia" autoFocus={autoFocusText()} value={name} rows={1} maxLength={60} placeholder="Nombre de la materia" enterKeyHint="done"
             onChange={(e) => setName(e.target.value.replace(/\n/g, " "))}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
             className="block min-h-8 w-full resize-none bg-transparent text-lg leading-snug font-semibold text-current outline-none [field-sizing:content] placeholder:font-normal placeholder:text-current placeholder:opacity-60 focus-visible:shadow-none" />

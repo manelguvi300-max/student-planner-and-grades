@@ -16,7 +16,7 @@ import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
 import { TimeSelect } from "@/components/ui/time-select"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { Fab } from "@/components/fab"
-import { cn, fmtDate, revealFromUrl } from "@/lib/utils"
+import { autoFocusText, cn, fmtDate, revealFromUrl } from "@/lib/utils"
 import { useToast } from "@/components/toast"
 import { CountUp } from "@/components/ui/count-up"
 import { getSubject, subjectVars, resolveDone, minutesToLabel, minutesToTime, timeToMinutes, allKinds, findKind, KIND_COLORS, type KindColor, type EventKind, type Subject, type Exam } from "@/lib/horario-data"
@@ -179,7 +179,7 @@ function KindPicker({ value, onChange, api }: { value: string; onChange: (id: st
       {panel && (
         <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
           <p className="text-sm font-medium">{panel === "new" ? "Nuevo tipo de evento" : "Editar tipo"}</p>
-          <Input value={name} onChange={(e) => { setName(e.target.value); setError("") }} maxLength={20} autoFocus placeholder="Laboratorio, Asesoría, Quiz…" aria-label="Nombre del tipo" aria-invalid={Boolean(error)}
+          <Input value={name} onChange={(e) => { setName(e.target.value); setError("") }} maxLength={20} autoFocus={autoFocusText()} placeholder="Laboratorio, Asesoría, Quiz…" aria-label="Nombre del tipo" aria-invalid={Boolean(error)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); apply() } }} />
           {error && <p className="-mt-1.5 text-sm text-destructive">{error}</p>}
           <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-2">

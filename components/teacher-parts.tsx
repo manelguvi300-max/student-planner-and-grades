@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
 import { TimeSelect } from "@/components/ui/time-select"
-import { cn } from "@/lib/utils"
+import { autoFocusText, cn } from "@/lib/utils"
 import { useDirty } from "@/components/ui/dialog"
 import {
   DAYS, DAY_SHORT, TEACHER_ROLES, initials, subjectsOf,
@@ -228,7 +228,7 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
           ? <Avatar name={name} color={subjects.find((s) => s.id === subjectIds[0]) ?? { bg: "#e5e7eb", border: "#9ca3af" }} size="size-12" />
           : <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><UserRound className="size-5" /></span>}
         <div className="min-w-0 flex-1 space-y-2.5 pr-6">
-          <Input id="t-name" aria-label="Nombre" autoFocus={!focus} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del profesor" aria-invalid={tried && !nameOk} aria-describedby={tried && !nameOk ? "t-name-error" : undefined} className="h-12 text-lg font-semibold placeholder:font-normal" />
+          <Input id="t-name" aria-label="Nombre" autoFocus={!focus && autoFocusText()} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del profesor" aria-invalid={tried && !nameOk} aria-describedby={tried && !nameOk ? "t-name-error" : undefined} className="h-12 text-lg font-semibold placeholder:font-normal" />
           {tried && !nameOk && <p id="t-name-error" className="-mt-1 text-sm text-destructive">Escribe el nombre del profesor.</p>}
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rol">
             {TEACHER_ROLES.map((r) => (
@@ -240,14 +240,14 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
               Otro…
             </button>
           </div>
-          {customRole && <Input autoFocus value={role} onChange={(e) => setRole(e.target.value)} placeholder="Ej.: Asistente, Invitado…" maxLength={30} aria-label="Rol" />}
+          {customRole && <Input autoFocus={autoFocusText()} value={role} onChange={(e) => setRole(e.target.value)} placeholder="Ej.: Asistente, Invitado…" maxLength={30} aria-label="Rol" />}
         </div>
       </div>
 
       <div className="space-y-1.5">
         <FieldGroup>
           <FieldRow icon={<Mail />}>
-            <Input id="t-email" type="email" inputMode="email" autoComplete="off" aria-label="Correo" autoFocus={focus === "contact"} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo" aria-invalid={tried && !emailOk} aria-describedby={tried && !emailOk ? "t-email-error" : undefined} className={cn(BARE, tried && !emailOk && "text-destructive")} />
+            <Input id="t-email" type="email" inputMode="email" autoComplete="off" aria-label="Correo" autoFocus={focus === "contact" && autoFocusText()} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo" aria-invalid={tried && !emailOk} aria-describedby={tried && !emailOk ? "t-email-error" : undefined} className={cn(BARE, tried && !emailOk && "text-destructive")} />
           </FieldRow>
           <FieldRow icon={<Phone />}>
             <Input id="t-phone" type="tel" inputMode="tel" autoComplete="off" aria-label="Teléfono" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Teléfono" className={BARE} />

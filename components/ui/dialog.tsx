@@ -182,12 +182,15 @@ function DialogContent({
   showCloseButton = true,
   onFocus,
   onKeyDown,
+  initialFocus,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
   // el Popup se monta dentro de un portal, después del primer render: por eso un ref con estado y no un useRef
   const [popupEl, setPopupEl] = React.useState<HTMLDivElement | null>(null)
+  const popupRef = React.useRef<HTMLDivElement | null>(null)
+  const setPopup = React.useCallback((el: HTMLDivElement | null) => { popupRef.current = el; setPopupEl(el) }, [])
   const closeRef = React.useRef<HTMLButtonElement>(null)
   const keepRef = React.useRef<HTMLButtonElement>(null)
   const guard = React.useContext(GuardContext)
@@ -204,8 +207,11 @@ function DialogContent({
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
-        ref={setPopupEl}
+        ref={setPopup}
         data-slot="dialog-content"
+        // en pantallas táctiles el foco queda en la hoja, no en su primera caja de texto: el teclado sale solo si la tocas.
+        // (Base UI ya lo hace si la abre su propio botón; aquí casi todas se abren desde botones de la app)
+        initialFocus={initialFocus ?? ((type) => (type === "touch" || coarse() ? popupRef.current ?? true : true))}
         onFocus={(e) => { onFocus?.(e); setEnterHint(e.currentTarget, e.target) }}
         onKeyDown={(e) => { onKeyDown?.(e); enterToNext(e.currentTarget, e) }}
         className={cn(

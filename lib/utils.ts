@@ -16,6 +16,9 @@ export const fmt = (n: number, decimals = 1) =>
 export const fmtDate = (d: Date) =>
   d.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]/g, '').replace(/ de /g, ' ')
 
+/** En pantallas táctiles nada pone el foco solo en una caja de texto: abriría el teclado sin que la persona lo pida. */
+export const autoFocusText = () => typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches
+
 /** ¿Pidió menos movimiento el sistema o el ajuste de la app? (para animaciones hechas con JS) */
 export const reducedMotion = () =>
   typeof window !== 'undefined' &&

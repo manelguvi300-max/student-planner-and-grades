@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { nextSemesterName, type SemestersMeta } from "@/lib/horario-data"
 import { useSheetBack } from "@/lib/use-sheet-back"
-import { cn } from "@/lib/utils"
+import { autoFocusText, cn } from "@/lib/utils"
 
 type Props = {
   semesters: SemestersMeta
@@ -74,7 +74,7 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
                 <li key={s.id} className="animate-scale-in">
                   {editing === s.id ? (
                     <form onSubmit={(e) => { e.preventDefault(); saveRename() }} className="flex items-center gap-2 p-2">
-                      <Input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={24} aria-label="Nombre del semestre" />
+                      <Input autoFocus={autoFocusText()} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={24} aria-label="Nombre del semestre" />
                       <Button type="submit" size="sm" disabled={!draft.trim()}>Guardar</Button>
                     </form>
                   ) : confirmDel === s.id ? (
@@ -118,7 +118,7 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
             <form onSubmit={(e) => { e.preventDefault(); create() }} className="animate-rise space-y-3 rounded-xl border bg-muted/30 p-3">
               <div className="space-y-1.5">
                 <label htmlFor="new-semester" className="text-sm font-medium">Nombre del nuevo semestre</label>
-                <Input id="new-semester" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej. 2027-1" maxLength={24} />
+                <Input id="new-semester" autoFocus={autoFocusText()} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej. 2027-1" maxLength={24} />
               </div>
               <p className="text-xs text-muted-foreground">Empieza desde cero, sin materias ni profesores. La regla de faltas se mantiene; lo de {active.name} queda guardado y puedes volver a verlo cuando quieras.</p>
               <div className="flex justify-end gap-2">

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { TimeSelect } from "@/components/ui/time-select"
 import { SubjectPicker } from "@/components/subject-picker"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
-import { cn } from "@/lib/utils"
+import { autoFocusText, cn } from "@/lib/utils"
 import { useToast } from "@/components/toast"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import {
@@ -162,7 +162,7 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
             <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
               <div className="space-y-1">
                 <Label htmlFor={`${uid}-new`} className="text-sm font-normal text-muted-foreground">Nombre de la nueva materia</Label>
-                <Input id={`${uid}-new`} autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej.: Cálculo II" maxLength={60}
+                <Input id={`${uid}-new`} autoFocus={autoFocusText()} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej.: Cálculo II" maxLength={60}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); createSubject() } }} />
               </div>
               <ColorPicker value={newColor} onChange={setNewColor} />
