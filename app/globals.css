@@ -298,6 +298,19 @@
 :is([data-theme="dark"][data-accent="violet"], [data-theme="dark"] [data-accent="violet"]) { --brand: oklch(0.76 0.13 300); }
 :root[data-accent], [data-accent] { --ring: var(--brand); }
 
+/* Logo (app/components/logo-mark.tsx): el punto de «hoy» toma el énfasis elegido. El recuadro del logo siempre es
+   oscuro, así que el punto usa el tono para fondo oscuro también en el tema claro. */
+.logo-mark { --logo-dot: oklch(0.75 0.12 275); border-radius: 22.5%; }
+[data-accent="blue"] .logo-mark { --logo-dot: oklch(0.76 0.12 250); }
+[data-accent="teal"] .logo-mark { --logo-dot: oklch(0.8 0.1 195); }
+[data-accent="green"] .logo-mark { --logo-dot: oklch(0.8 0.13 150); }
+[data-accent="orange"] .logo-mark { --logo-dot: oklch(0.8 0.12 60); }
+[data-accent="red"] .logo-mark { --logo-dot: oklch(0.74 0.15 22); }
+[data-accent="pink"] .logo-mark { --logo-dot: oklch(0.78 0.13 355); }
+[data-accent="violet"] .logo-mark { --logo-dot: oklch(0.76 0.13 300); }
+.logo-mark-dot { fill: var(--logo-dot); }
+[data-theme="dark"] .logo-mark { outline: 1px solid oklch(1 0 0 / 0.1); outline-offset: -1px; }
+
 /* Enfoque a pantalla completa: mientras corre, el fondo es un degradado del color de énfasis (en descanso, verde) con
    dos manchas de luz que se desplazan despacio. Solo se mueven con translate, que lo hace la tarjeta gráfica: no cuesta
    batería, no traba celulares sencillos y va a la frecuencia de la pantalla (también 120 Hz). Sin rotar ni escalar,
