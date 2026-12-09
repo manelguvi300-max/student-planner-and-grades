@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
-import { Plus, Download, CalendarPlus, Ellipsis, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, TriangleAlert } from "lucide-react"
+import { Plus, Download, CalendarPlus, Ellipsis, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw } from "lucide-react"
 import { ArmarHorario, type PlanPick } from "./armar-horario"
 import { pickDefaultColor } from "./materias-tab"
 import { withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
@@ -239,7 +239,10 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     if (!subject) return null
     const st = stateOf(c)
     const h = Math.max(durationPx(c.startTime, c.endTime) - 3, tight ? 20 : 28)
-    const compact = tight || h < 44
+    // estrecho: la semana del teléfono, o clases que se cruzan y van lado a lado. Ahí el nombre usa todo el alto
+    // (la hora ya la dice la cuadrícula) en vez de cortarse en dos líneas
+    const narrow = tight || pos.cols > 1
+    const compact = narrow || h < 44
     const gap = tight ? 2 : 4 // margen a cada lado dentro de la columna del día
     const clash = clashes.has(c.id)
     const teacher = teacherOf(c)
@@ -254,7 +257,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         title={[subject.name, time, c.room, c.group && `Grupo ${c.group}`, teacher, clash && `Se cruza con ${clashNames(c)}`].filter(Boolean).join(" · ")}
         className={cn(
           "subject-fill absolute animate-scale-in overflow-hidden rounded-md border text-left text-xs leading-tight transition-[filter,scale] hover:z-20 hover:brightness-[0.96]",
-          tight ? "hyphens-auto px-1 py-1 [overflow-wrap:anywhere]" : "px-2 py-1.5",
+          tight ? "hyphens-auto px-1 py-1 [overflow-wrap:anywhere]" : narrow ? "hyphens-auto px-1.5 py-1 [overflow-wrap:anywhere]" : "px-2 py-1.5",
           st === "done" && "opacity-70",
           st === "live" && "z-10 ring-2 ring-now ring-offset-1 ring-offset-card",
         )}
@@ -263,10 +266,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
           left: `calc(${pos.col} * (100% - ${gap * 2}px) / ${pos.cols} + ${gap}px)`, width: `calc((100% - ${gap * 2}px) / ${pos.cols} - 2px)`,
         }}
       >
-        {clash && <TriangleAlert aria-hidden className={tight ? "absolute bottom-0.5 right-0.5 size-3" : "float-right ml-1 size-3.5 shrink-0"} />}
-        <span className={cn("block font-semibold", !tight && (compact ? "line-clamp-1" : "line-clamp-2"))}
-          // en la semana del teléfono, el nombre usa todas las líneas que quepan en el bloque
-          style={tight ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.floor((h - 8) / 16)), overflow: "hidden" } : undefined}>
+        <span className={cn("block font-semibold", !narrow && (compact ? "line-clamp-1" : "line-clamp-2"))}
+          style={narrow ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.floor((h - 8) / 16)), overflow: "hidden" } : undefined}>
           {subject.name}
         </span>
         {!compact && <span className="mt-0.5 block tabular-nums opacity-80">{time}</span>}
@@ -355,6 +356,13 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   )
 
   const dayList = classesForDay(day)
+  // Las clases del día que se cruzan van juntas (una sola fila avisa del cruce, no una por clase)
+  const dayGroups: { list: ClassSession[]; start: number; end: number }[] = []
+  for (const c of dayList) {
+    const g = dayGroups[dayGroups.length - 1]
+    if (g && c.startTime < g.end) { g.list.push(c); g.end = Math.max(g.end, c.endTime) }
+    else dayGroups.push({ list: [c], start: c.startTime, end: c.endTime })
+  }
   const dayHours = dayList.reduce((n, c) => n + (c.endTime - c.startTime), 0) / 60
 
   return (
@@ -397,7 +405,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
               ? "Todavía no tienes clases."
               : <>
                   {plural(classes.length, "clase", "clases")} · {hoursText(totalHours)} h por semana
-                  {clashCount > 0 && <span className="text-warning"> · <TriangleAlert aria-hidden className="inline size-4 -translate-y-px" /> {plural(clashCount, "cruce", "cruces")}</span>}
+                  {clashCount > 0 && <> · <span aria-hidden className="inline-block size-2 -translate-y-px rounded-full bg-warning" /> {plural(clashCount, "cruce", "cruces")}</>}
                 </>}
           </p>
         </div>
@@ -543,7 +551,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       {weekDates?.[d] ?? ""}
                     </span>
                     <span aria-hidden className={cn("flex h-4 items-center gap-0.5 text-xs tabular-nums tight:h-auto", !on && "text-muted-foreground")}>
-                      {n || ""}{clash && <TriangleAlert className="size-3 text-warning" />}
+                      {n || ""}{clash && <span className="ml-0.5 size-1.5 rounded-full bg-warning" />}
                     </span>
                   </button>
                 )
@@ -569,56 +577,64 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                   </div>
                 ) : (
                   <ol className="stagger rows">
-                    {dayList.map((c, i) => {
-                      const subject = getSubject(subjects, c.subjectId)
-                      if (!subject) return null
-                      const st = stateOf(c)
-                      const prev = dayList[i - 1]
-                      const gap = prev ? c.startTime - prev.endTime : 0
-                      const pct = st === "live" && nowMin !== null ? Math.round(((nowMin - c.startTime) / (c.endTime - c.startTime)) * 100) : 0
+                    {dayGroups.map((g, gi) => {
+                      const gap = gi ? g.start - dayGroups[gi - 1].end : 0
+                      const together = g.list.length > 1
                       return (
-                        <li key={c.id}>
+                        <li key={g.list[0].id}>
                           {gap >= 30 && (
                             <p className="border-b border-border/70 bg-muted/40 py-1.5 pl-24 text-sm tabular-nums text-muted-foreground">Libre · {durText(gap)}</p>
                           )}
-                          <button
-                            type="button"
-                            data-ver={c.id}
-                            onClick={() => openEdit(c)}
-                            className={cn(
-                              "lift relative flex w-full items-stretch gap-3 p-3 text-left tight:flex-wrap tight:gap-y-1",
-                              st === "done" && "opacity-70",
-                            )}
-                          >
-                            {/* con letra muy grande, la hora va en su propia línea («10:00 – 12:00») y el nombre usa todo el ancho */}
-                            <span className="num flex w-14 shrink-0 flex-col text-sm tight:w-full tight:flex-row tight:gap-1.5">
-                              <b className="font-semibold">{timeLabel(c.startTime)}</b>
-                              <span aria-hidden className="hidden text-muted-foreground tight:inline">–</span>
-                              <span className="text-muted-foreground">{timeLabel(c.endTime)}</span>
-                            </span>
-                            <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: subject.border }} />
-                            <span className="min-w-0 flex-1">
-                              <span className="line-clamp-2 font-semibold">{subject.name}</span>
-                              <span className="mt-0.5 block text-muted-foreground">
-                                {[c.room, teacherOf(c), durText(c.endTime - c.startTime)].filter(Boolean).join(" · ")}
-                              </span>
-                              {clashes.has(c.id) && (
-                                <span className="mt-1 flex items-start gap-1.5 text-warning">
-                                  <TriangleAlert aria-hidden className="mt-1 size-4 shrink-0" />Se cruza con {clashNames(c)}
+                          {together && (
+                            <p className="flex items-center gap-2 border-b border-border/70 bg-muted/40 py-1.5 pl-24 pr-3 text-sm text-muted-foreground">
+                              <span aria-hidden className="-ml-4 size-2 shrink-0 rounded-full bg-warning" />
+                              {g.list.length === 2 ? `Se cruzan durante ${durText(Math.min(g.list[0].endTime, g.list[1].endTime) - g.list[1].startTime)}` : `${g.list.length} clases se cruzan`}
+                            </p>
+                          )}
+                          <div className={cn(together && "divide-y divide-border/70")}>
+                          {g.list.map((c) => {
+                            const subject = getSubject(subjects, c.subjectId)
+                            if (!subject) return null
+                            const st = stateOf(c)
+                            const pct = st === "live" && nowMin !== null ? Math.round(((nowMin - c.startTime) / (c.endTime - c.startTime)) * 100) : 0
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                data-ver={c.id}
+                                onClick={() => openEdit(c)}
+                                className={cn(
+                                  "lift relative flex w-full items-stretch gap-3 p-3 text-left tight:flex-wrap tight:gap-y-1",
+                                  st === "done" && "opacity-70",
+                                )}
+                              >
+                                {/* con letra muy grande, la hora va en su propia línea («10:00 – 12:00») y el nombre usa todo el ancho */}
+                                <span className="num flex w-14 shrink-0 flex-col text-sm tight:w-full tight:flex-row tight:gap-1.5">
+                                  <b className="font-semibold">{timeLabel(c.startTime)}</b>
+                                  <span aria-hidden className="hidden text-muted-foreground tight:inline">–</span>
+                                  <span className="text-muted-foreground">{timeLabel(c.endTime)}</span>
                                 </span>
-                              )}
-                              {st === "live" && (
-                                <span role="progressbar" aria-label="Avance de la clase" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted">
-                                  <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: subject.border }} />
+                                <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: subject.border }} />
+                                <span className="min-w-0 flex-1">
+                                  <span className="line-clamp-2 font-semibold">{subject.name}</span>
+                                  <span className="mt-0.5 block text-muted-foreground">
+                                    {[c.room, teacherOf(c), durText(c.endTime - c.startTime)].filter(Boolean).join(" · ")}
+                                  </span>
+                                  {st === "live" && (
+                                    <span role="progressbar" aria-label="Avance de la clase" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted">
+                                      <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: subject.border }} />
+                                    </span>
+                                  )}
                                 </span>
-                              )}
-                            </span>
-                            {st === "live" && (
-                              <span className="flex shrink-0 items-center gap-1.5 self-start text-sm font-medium text-now">
-                                <span aria-hidden className="size-2 animate-glow rounded-full bg-now" />Ahora
-                              </span>
-                            )}
-                          </button>
+                                {st === "live" && (
+                                  <span className="flex shrink-0 items-center gap-1.5 self-start text-sm font-medium text-now">
+                                    <span aria-hidden className="size-2 animate-glow rounded-full bg-now" />Ahora
+                                  </span>
+                                )}
+                              </button>
+                            )
+                          })}
+                          </div>
                         </li>
                       )
                     })}
