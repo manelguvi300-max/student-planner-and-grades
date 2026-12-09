@@ -7,7 +7,7 @@ import { SwRegister } from '@/components/sw-register'
 import { SITE_URL } from '@/lib/utils'
 
 // applyEarlySettings: app/page.tsx la vuelve a llamar después de poner los ajustes de la cuenta
-const THEME_SCRIPT = `function applyEarlySettings(){try{var s=JSON.parse(localStorage.getItem("planner.settings")||"{}"),t=s.theme||"system",d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.dataset.motion=s.motion||"full";d.dataset.accent=s.accent||"indigo"}catch(e){}}applyEarlySettings()`
+const THEME_SCRIPT = `function applyEarlySettings(){try{var s=JSON.parse(localStorage.getItem("planner.settings")||"{}"),t=s.theme||"system",d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.dataset.motion=s.motion||"full";d.dataset.accent=s.accent||"indigo";if(localStorage.getItem("planner.rail"))d.dataset.rail=""}catch(e){}}applyEarlySettings()`
 
 const sora = Sora({ variable: '--font-sora', subsets: ['latin'] })
 const mono = JetBrains_Mono({ variable: '--font-jb', subsets: ['latin'] })
@@ -83,7 +83,7 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${sora.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        {/* Aplica tema y movimiento antes de pintar para evitar el parpadeo claro/oscuro */}
+        {/* Aplica tema, movimiento y menú contraído antes de pintar para evitar parpadeos */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="font-sans">

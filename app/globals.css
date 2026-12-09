@@ -3,6 +3,9 @@
 @import 'shadcn/tailwind.css';
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* PC: menú lateral contraído (data-rail en <html>, lo pone THEME_SCRIPT antes de pintar). Selector directo y no
+   :where([data-rail] *): al cambiarlo, el navegador recalcula solo los elementos con rail: y no la página entera. */
+@custom-variant rail (html[data-rail] &);
 
 /*
  * Mi semestre · gris y negro neutros (como la versión original), acento índigo para lo activo y Enfoque,

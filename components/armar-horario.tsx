@@ -881,7 +881,7 @@ function Week({ pick, chosen, colors, prefs, sat, lit, setLit, onPick, timeLabel
             )
           })}
           {prefs.end > h0 && prefs.end < h1 && (
-            <div aria-hidden className="pointer-events-none absolute right-0 left-7 z-[5] border-t-2 border-dashed border-brand/60 transition-[top] duration-300 sm:left-14" style={{ top: y(prefs.end * 60) + 6, viewTransitionName: "pv-end" }}>
+            <div aria-hidden className="pointer-events-none absolute top-0 right-0 left-7 z-[5] border-t-2 border-dashed border-brand/60 transition-transform duration-300 sm:left-14" style={{ transform: `translateY(${y(prefs.end * 60) + 6}px)`, viewTransitionName: "pv-end" }}>
               <span className="num absolute -top-3 right-1.5 rounded-full bg-brand px-2 py-px text-xs font-semibold text-brand-foreground">{timeLabel(prefs.end * 60)}</span>
             </div>
           )}

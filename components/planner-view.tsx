@@ -1,9 +1,9 @@
 "use client"
 
-import { useState, useEffect, useLayoutEffect, useCallback, useRef, useDeferredValue } from "react"
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useDeferredValue, useSyncExternalStore, type ReactNode, type RefObject } from "react"
 import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, FocusClock, FocusPill } from "@/components/focus"
 import { LogoMark } from "@/app/components/logo-mark"
-import { CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Users, Pencil, ChevronRight, type LucideIcon } from "lucide-react"
+import { CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Users, Pencil, ChevronRight, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react"
 import { clearOfflineCache } from "@/components/sw-register"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { HoyTab } from "@/components/hoy-tab"
@@ -16,7 +16,7 @@ import { ToastProvider } from "@/components/toast"
 import { Button } from "@/components/ui/button"
 import { normalizeSettings, useSettings } from "@/lib/settings"
 import { useKeyboard } from "@/lib/use-keyboard"
-import { cn } from "@/lib/utils"
+import { cn, reducedMotion } from "@/lib/utils"
 
 // Cada pestaña se descarga aparte (la primera carga pesa menos) y el resto se precarga en segundo plano al quedar libre el navegador.
 const tabLoaders = {
@@ -62,20 +62,74 @@ const tabFromUrl = () => {
   return t && TAB_KEYS.includes(t) ? t : null
 }
 
+// PC, menú contraído: los textos se desvanecen (el panel los recorta). Solo opacidad, que corre fuera del hilo de la app
+// (una transición de visibility la devolvería a él); siguen dando nombre a su botón. Lo que se puede tocar usa además inert.
+const railFade = "transition-opacity duration-200 rail:opacity-0"
+// Filas del menú de PC. Contraído, cada una es un ícono solo, un blanco chico: al presionarlo se hunde más (90 % en vez
+// del 98 % de toda la app).
+const rowBtn = "group relative flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-[color,scale] duration-150 rail:w-11 rail:active:scale-90"
+// Fondo de la fila (sección activa o puntero encima): la barra entera con el menú abierto; contraído, un cuadro alrededor
+// del ícono que aparece creciendo desde el centro. Se cambian con un fundido. Se ubican respecto al botón (relative): al
+// presionarlo, su scale lo vuelve la referencia de lo absoluto, y si fuera otra el fondo saltaría de sitio. Todo es opacidad y escala: el navegador
+// lo anima sin volver a dibujar, también sin GPU. Misma duración y curva en los dos: sus opacidades suman siempre 1 y
+// donde se cruzan el color no se oscurece.
+const rowBg = (active: boolean) => <>
+  <span aria-hidden className={cn("absolute inset-y-0 left-0 -z-10 w-54 rounded-lg transition-[background-color,opacity] duration-200 ease-out-soft rail:opacity-0", active ? "bg-brand/10" : "group-hover:bg-muted")} />
+  <span aria-hidden className={cn("absolute inset-y-0 left-0 -z-10 w-11 rounded-lg opacity-0 transition-[background-color,opacity,scale] duration-200 ease-out-soft rail:opacity-100", active ? "bg-brand/10" : "scale-75 group-hover:scale-100 group-hover:bg-muted")} />
+</>
+const RAIL_KEY = "planner.rail" // lo lee también THEME_SCRIPT (app/layout.tsx) para pintar ya contraído
+const railSubs = new Set<() => void>()
+const subscribeRail = (f: () => void) => { railSubs.add(f); return () => { railSubs.delete(f) } }
+const isRail = () => document.documentElement.hasAttribute("data-rail")
+
 /** Estado del guardado, en una línea (barra lateral en PC). */
-function SaveLine({ status, offline, onRetry }: { status: SaveStatus; offline: boolean; onRetry: () => void }) {
+function SaveLine({ status, offline, onRetry, rail }: { status: SaveStatus; offline: boolean; onRetry: () => void; rail: boolean }) {
   const st = offline && status !== "error" ? "offline" : status
   return (
-    <p role="status" className="flex min-h-10 items-center gap-2 px-2 text-xs text-muted-foreground">
-      {st === "saved" && <><Check className="size-4 text-success" />Todo guardado</>}
-      {st === "saving" && <><Loader2 className="size-4 animate-spin" />Guardando…</>}
-      {st === "offline" && <><CloudOff className="size-4" />Sin conexión: se guarda en este equipo</>}
-      {st === "error" && <><AlertCircle className="size-4 text-destructive" /><span className="flex-1">No se pudo guardar</span>
-        <button type="button" onClick={onRetry} className="h-8 rounded-md px-2 font-semibold text-foreground underline-offset-4 hover:underline">Reintentar</button></>}
+    // px-3.5: el ícono queda en el centro del menú contraído, donde siguen viéndose solo los íconos
+    <p role="status" className="flex min-h-10 items-center gap-2 px-3.5 text-xs text-muted-foreground">
+      {st === "saved" && <><Check className="size-4 shrink-0 text-success" /><span className={railFade}>Todo guardado</span></>}
+      {st === "saving" && <><Loader2 className="size-4 shrink-0 animate-spin" /><span className={railFade}>Guardando…</span></>}
+      {st === "offline" && <><CloudOff className="size-4 shrink-0" /><span className={railFade}>Sin conexión: se guarda en este equipo</span></>}
+      {st === "error" && <><AlertCircle className="mt-2 size-4 shrink-0 self-start text-destructive" />
+        <span className={cn("flex flex-col items-start pt-2", railFade)}>No se pudo guardar
+          <button type="button" onClick={onRetry} inert={rail} className="-mx-2 h-8 rounded-md px-2 font-semibold text-foreground underline-offset-4 hover:underline rail:pointer-events-none">Reintentar</button></span></>}
     </p>
   )
 }
 
+
+// PC: menú lateral contraído (solo íconos). Lo pinta el atributo data-rail de <html>; aquí se lee solo para los textos
+// (títulos, nombre del botón): al contraer se redibuja el menú y no la app entera, y después de arrancar la animación.
+function Rail({ main, children }: { main: RefObject<HTMLElement | null>; children: (rail: boolean, toggleButton: ReactNode) => ReactNode }) {
+  const rail = useSyncExternalStore(subscribeRail, isRail, () => false)
+  const slide = useRef<Animation | null>(null)
+  // Fluido aun sin aceleración por GPU: todo lo que se mueve (panel, página, fondos, textos) es transform u opacidad, que
+  // el navegador anima aparte del hilo de la app, sin recalcular ni redibujar en cada cuadro. La página toma su sitio
+  // nuevo una sola vez y se desliza hasta él desde donde estaba.
+  const toggle = () => {
+    const html = document.documentElement, el = main.current, next = !html.hasAttribute("data-rail")
+    const from = el?.getBoundingClientRect().left ?? 0 // con la animación anterior a medias, si la hay
+    slide.current?.cancel()
+    html.toggleAttribute("data-rail", next)
+    try { if (next) localStorage.setItem(RAIL_KEY, "1"); else localStorage.removeItem(RAIL_KEY) } catch {}
+    setTimeout(() => railSubs.forEach((f) => f())) // React, en la tarea siguiente: no retrasa el primer cuadro
+    const dx = el ? from - el.getBoundingClientRect().left : 0
+    // misma duración y curva que el panel (duration-240 ease-out-soft)
+    if (dx && !reducedMotion()) slide.current = el!.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" })
+  }
+  const label = rail ? "Expandir menú" : "Contraer menú"
+  return children(rail, (
+    <button type="button" onClick={toggle} aria-label={label} title={rail ? label : undefined} className={cn(rowBtn, "shrink-0 text-muted-foreground hover:text-foreground")}>
+      {rowBg(false)}
+      {/* los dos íconos en la misma celda: se cambian con un fundido */}
+      <span aria-hidden className="grid size-5 shrink-0 *:col-start-1 *:row-start-1 *:size-5 *:transition-opacity *:duration-200">
+        <PanelLeftClose className="rail:opacity-0" /><PanelLeftOpen className="opacity-0 rail:opacity-100" />
+      </span>
+      <span className={cn("whitespace-nowrap", railFade)}>Contraer menú</span>
+    </button>
+  ))
+}
 
 export function PlannerView(props: { initial: PlannerState; userName: string; userEmail: string; userImage: string }) {
   return <ToastProvider><Planner {...props} /></ToastProvider>
@@ -286,6 +340,8 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
     setToday(new Date().toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" }))
   }, [])
 
+  const mainRef = useRef<HTMLElement>(null) // el menú lateral la desliza al contraerse (ver Rail)
+
   const semesterSwitcher = (
     <SemesterSwitcher className="max-w-28 sm:max-w-44 lg:max-w-full" semesters={semesters} activeSubjectCount={subjects.length}
       onSwitch={(id) => { setPlanning(false); switchSemester(id) }}
@@ -293,7 +349,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
       onRename={renameSemester} onDelete={deleteSemester} />
   )
 
-  const navButton = (item: NavItem, compact: boolean) => {
+  const navButton = (item: NavItem, compact: boolean, rail = false) => {
     const active = compact ? isActive(item.value) : item.value === tab
     const running = item.value === "enfoque" && focus.run
     return (
@@ -302,52 +358,65 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         type="button"
         onClick={() => go(compact && item.value === "notas" ? lastMaterias.current : item.value)}
         aria-current={active ? "page" : undefined}
+        title={!compact && rail ? item.label : undefined}
         className={cn(
           compact
             ? cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium leading-tight tracking-tight transition-colors md:w-[4.5rem] md:flex-none md:py-2", active && "tight:flex-[2]")
-            : "group flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-          active ? (compact ? "text-brand" : "bg-brand/10 text-brand") : "text-muted-foreground hover:text-foreground",
-          !compact && !active && "hover:bg-muted"
+            : rowBtn,
+          active ? "text-brand" : "text-muted-foreground hover:text-foreground"
         )}
       >
+        {!compact && rowBg(active)}
         {compact ? (
           <span className={cn("grid h-8 w-14 place-items-center rounded-full transition-[background-color,scale] duration-200", active ? "bg-brand/10" : "scale-95")}>
             {running ? <FocusNavBadge focus={focus} size={30} /> : <item.icon className="size-[22px]" />}
           </span>
-        ) : <item.icon className="size-5" />}
-        {compact ? <span className={cn("max-w-full truncate", !active && "tight:sr-only")}>{item.label}</span> : <span className="flex-1 text-left">{item.label}</span>}
+        ) : running && rail ? (
+          <span className="-mx-[5px] grid size-[30px] shrink-0 place-items-center"><FocusNavBadge focus={focus} size={30} /></span>
+        ) : <item.icon className="size-5 shrink-0" />}
+        {compact ? <span className={cn("max-w-full truncate", !active && "tight:sr-only")}>{item.label}</span> : <span className={cn("flex-1 whitespace-nowrap text-left", railFade)}>{item.label}</span>}
         {!compact && (running ? (
-          <FocusClock run={focus.run!} className="num rounded-md bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand" />
+          <FocusClock run={focus.run!} className="num rounded-md bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand rail:hidden" />
         ) : (
-          <kbd className="num hidden rounded border px-1.5 text-xs text-muted-foreground xl:block">{NAV_ITEMS.indexOf(item) + 1}</kbd>
+          <kbd className="num hidden rounded border px-1.5 text-xs text-muted-foreground xl:block rail:hidden">{NAV_ITEMS.indexOf(item) + 1}</kbd>
         ))}
       </button>
     )
   }
 
   return (
-    <div className="lg:flex">
-      {/* PC: barra lateral */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-2 border-r bg-sidebar p-5 lg:flex">
-        <div className="mb-4 flex items-center gap-3 px-2">
-          <LogoMark />
-          <div>
-            <p className="font-semibold leading-tight">Mi semestre</p>
-            <p className="text-xs text-muted-foreground">Tu agenda de la universidad</p>
+    // overflow-x-clip: mientras la página se desliza, lo que sobresale no abre una barra de desplazamiento lateral
+    <div className="lg:flex lg:overflow-x-clip">
+      {/* PC: barra lateral. El aside reserva el ancho (cambia de golpe). El panel (fondo, borde y recorte) se corre a la
+          izquierda y su contenido, lo mismo a la derecha: los íconos quedan quietos y el borde barre los textos, que se
+          desvanecen. Solo transform: nada se reacomoda ni se vuelve a dibujar en cada cuadro. */}
+      <Rail main={mainRef}>{(rail, toggleButton) => (
+      <aside className="sticky top-0 z-20 hidden h-dvh w-64 shrink-0 rail:w-21 lg:block">
+        <div className="absolute inset-y-0 left-0 w-64 overflow-hidden bg-sidebar shadow-[inset_-1px_0_0_var(--border)] transition-[translate] duration-240 ease-out-soft rail:-translate-x-43">
+          <div className="relative isolate flex h-full w-64 flex-col gap-2 p-5 transition-[translate] duration-240 ease-out-soft rail:translate-x-43">
+            <div className="mb-4 flex items-center gap-3 px-0.5">
+              <LogoMark />
+              <div className={railFade}>
+                <p className="font-semibold leading-tight">Mi semestre</p>
+                <p className="text-xs text-muted-foreground">Tu agenda de la universidad</p>
+              </div>
+            </div>
+            <div inert={rail} className={cn("-mt-1 mb-3 px-1 rail:pointer-events-none", railFade)}>{semesterSwitcher}</div>
+            <nav aria-label="Secciones" className="flex flex-col gap-1">
+              {NAV_ITEMS.filter((n) => !MATERIAS_GROUP.includes(n.value) && n.value !== "ajustes").map((item) => navButton(item, false, rail))}
+              <p className={cn("mt-3 mb-0.5 px-3 text-xs font-semibold text-muted-foreground", railFade)}>Materias</p>
+              {NAV_ITEMS.filter((n) => MATERIAS_GROUP.includes(n.value)).map((item) => navButton(item, false, rail))}
+              <span className="mt-3" />
+              {navButton(nav("ajustes"), false, rail)}
+            </nav>
+            <div className="mt-auto"><SaveLine status={status} offline={offline} onRetry={retry} rail={rail} /></div>
+            {toggleButton}
           </div>
         </div>
-        <div className="-mt-1 mb-3 px-1">{semesterSwitcher}</div>
-        <nav aria-label="Secciones" className="flex flex-col gap-1">
-          {NAV_ITEMS.filter((n) => !MATERIAS_GROUP.includes(n.value) && n.value !== "ajustes").map((item) => navButton(item, false))}
-          <p className="mt-3 mb-0.5 px-3 text-xs font-semibold text-muted-foreground">Materias</p>
-          {NAV_ITEMS.filter((n) => MATERIAS_GROUP.includes(n.value)).map((item) => navButton(item, false))}
-          <span className="mt-3" />
-          {navButton(nav("ajustes"), false)}
-        </nav>
-        <div className="mt-auto"><SaveLine status={status} offline={offline} onRetry={retry} /></div>
       </aside>
+      )}</Rail>
 
-      <main className="pb-nav mx-auto w-full max-w-6xl px-4 sm:px-6 md:pl-28 lg:px-10 lg:pt-10">
+      <main ref={mainRef} className="pb-nav mx-auto w-full max-w-6xl px-4 sm:px-6 md:pl-28 lg:px-10 lg:pt-10">
         {/* Móvil y tablet: barra superior fija y compacta (sección · enfoque en curso · semestre · cuenta) */}
         <div className="sticky top-0 z-30 -mx-4 mb-4 border-b bg-background px-4 pt-[env(safe-area-inset-top)] sm:-mx-6 sm:px-6 lg:hidden">
           <div className="flex h-14 items-center gap-2">
