@@ -128,6 +128,9 @@ function KindPicker({ value, onChange, api }: { value: string; onChange: (id: st
   const [color, setColor] = useState<KindColor>("indigo")
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState("")
+  // en el celular los tipos van en una fila que se desliza: al abrir un evento, su tipo queda a la vista
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => { row.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: "nearest", inline: "center" }) }, [])
 
   const open = (mode: "new" | "edit") => {
     setPanel(mode); setConfirming(false); setError("")
@@ -154,20 +157,21 @@ function KindPicker({ value, onChange, api }: { value: string; onChange: (id: st
         )}
       </div>
 
-      <div role="radiogroup" aria-label="Tipo de evento" className="flex flex-wrap gap-2">
+      {/* Celular: una sola fila que se desliza de lado (como los filtros de Gmail o Calendar), así el título queda a la vista sobre el teclado */}
+      <div ref={row} role="radiogroup" aria-label="Tipo de evento" className="no-scrollbar flex gap-2 max-sm:-mx-4 max-sm:-my-1 max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 sm:flex-wrap">
         {list.map((k) => {
           const on = value === k.id
           const Icon = on ? Check : KIND_ICON[k.id] ?? Tag
           return (
             <button key={k.id} type="button" role="radio" aria-checked={on} onClick={() => { onChange(k.id); setPanel(null) }}
-              className={cn("inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors pointer-coarse:h-11", on ? "font-semibold" : "border-input bg-card text-muted-foreground hover:text-foreground")}
+              className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm transition-colors pointer-coarse:h-11", on ? "font-semibold" : "border-input bg-card text-muted-foreground hover:text-foreground")}
               style={on ? { background: tint(k.color, 14), color: ink(k.color), borderColor: tint(k.color, 70) } : undefined}>
               <Icon className="size-4 shrink-0" style={on ? undefined : { color: KIND_COLORS[k.color] }} />{k.name}
             </button>
           )
         })}
         <button type="button" onClick={() => open("new")} aria-expanded={panel === "new"}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-input px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground pointer-coarse:h-11">
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-input px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground pointer-coarse:h-11">
           <Plus className="size-4" />Nuevo tipo
         </button>
       </div>

@@ -287,6 +287,11 @@
 .stagger > :nth-child(n + 8) { animation-delay: 280ms; }
 
 
+/* Teclado abierto (lib/use-keyboard.ts): como en las apps del sistema, la barra inferior y el botón + se apartan
+   mientras se escribe, y el aviso con «Deshacer» baja hasta quedar sobre el teclado */
+html[data-kb] .kb-hide { display: none; }
+html[data-kb] .kb-toast { bottom: calc(var(--kb, 0px) + 0.75rem); }
+
 /* Al pasar el cursor por una fila: solo cambia el fondo (sin levantar ni sombra) */
 .lift { transition: background-color 0.15s ease, opacity 0.2s ease; }
 @media (hover: hover) {

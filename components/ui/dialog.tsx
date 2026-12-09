@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { dirtyGuards } from "@/lib/use-sheet-back"
+import { isTextField } from "@/lib/use-keyboard"
 
 type Guard = { dirty: React.MutableRefObject<boolean>; asking: boolean; keep: () => void; discard: () => void }
 const GuardContext = React.createContext<Guard | null>(null)
@@ -148,10 +149,38 @@ function useSheetDrag(el: HTMLElement | null, close: () => void) {
   }, [el])
 }
 
+/** Campos de una línea a los que se puede saltar con «Siguiente» (en el orden en que se ven) */
+const lineFields = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLInputElement>("input")].filter((el) => isTextField(el) && !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null)
+
+/**
+ * Teclado en pantalla dentro de una hoja: la tecla Enter dice «Siguiente» si hay otro campo después y salta a él, o
+ * «Listo» en el último (y ahí guarda, como siempre). Solo en pantallas táctiles; en PC, Enter guarda como antes.
+ * No toca los campos que ya traen su propia tecla (`enterKeyHint`) ni las listas de opciones abiertas.
+ */
+const coarse = () => window.matchMedia("(pointer: coarse)").matches
+function setEnterHint(root: HTMLElement | null, el: EventTarget) {
+  if (!root || !(el instanceof HTMLInputElement) || !isTextField(el) || !coarse()) return
+  if (el.hasAttribute("enterkeyhint") && !el.hasAttribute("data-auto-hint")) return
+  const list = lineFields(root)
+  el.setAttribute("enterkeyhint", list.indexOf(el) < list.length - 1 ? "next" : "done")
+  el.setAttribute("data-auto-hint", "")
+}
+function enterToNext(root: HTMLElement | null, e: React.KeyboardEvent) {
+  const el = e.target
+  if (!root || e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing || !coarse()) return
+  if (!(el instanceof HTMLInputElement) || el.getAttribute("enterkeyhint") !== "next" || el.getAttribute("aria-expanded") === "true") return
+  const list = lineFields(root)
+  const next = list[list.indexOf(el) + 1]
+  if (next) { e.preventDefault(); next.focus() }
+}
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onFocus,
+  onKeyDown,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
@@ -176,10 +205,12 @@ function DialogContent({
       <DialogPrimitive.Popup
         ref={setPopupEl}
         data-slot="dialog-content"
+        onFocus={(e) => { onFocus?.(e); setEnterHint(e.currentTarget, e.target) }}
+        onKeyDown={(e) => { onKeyDown?.(e); enterToNext(e.currentTarget, e) }}
         className={cn(
           "fixed z-50 grid w-full grid-cols-[minmax(0,1fr)] gap-4 bg-popover p-4 [--sheet-pb:1rem] max-sm:[--sheet-pb:max(1rem,env(safe-area-inset-bottom))] text-sm text-popover-foreground ring-1 ring-border float outline-none duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 " +
             // móvil: hoja inferior que sube desde abajo
-            "max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:duration-[380ms] max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:data-open:fade-in-100 max-sm:data-closed:fade-out-100 max-sm:rounded-t-xl max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:data-open:slide-in-from-bottom-full max-sm:data-closed:slide-out-to-bottom-full " +
+            "max-sm:inset-x-0 max-sm:bottom-[var(--kb,0px)] max-sm:max-h-[min(92dvh,calc(var(--vvh,100dvh)-1.5rem))] max-sm:scroll-pt-4 max-sm:scroll-pb-24 max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:duration-[380ms] max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:data-open:fade-in-100 max-sm:data-closed:fade-out-100 max-sm:rounded-t-xl max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:data-open:slide-in-from-bottom-full max-sm:data-closed:slide-out-to-bottom-full " +
             // tablet / PC: diálogo centrado con zoom suave
             "sm:top-1/2 sm:left-1/2 sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:data-open:zoom-in-[0.98] sm:data-closed:zoom-out-[0.98]",
           className

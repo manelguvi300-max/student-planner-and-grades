@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Plus, Pencil, Trash2, Mail, Phone, MapPin, Clock, Search, UserPlus, Users, ChevronRight, ArrowLeft } from "lucide-react"
 import { MultiPicker } from "./multi-picker"
 import { useSheetBack } from "@/lib/use-sheet-back"
+import { toTop } from "@/lib/use-keyboard"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
@@ -225,8 +226,9 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
                   {teachers.length > 5 && (
                     <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card px-3">
                       <Search className="size-4 shrink-0 text-muted-foreground" />
-                      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar profesor o materia…" aria-label="Buscar profesor"
-                        className="h-10 w-full min-w-0 bg-transparent text-base outline-none md:text-sm placeholder:text-muted-foreground" />
+                      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar" aria-label="Buscar profesor o materia" type="search" enterKeyHint="search"
+                        onFocus={toTop}
+                        className="h-10 w-full min-w-0 scroll-mt-[calc(var(--appbar-h)+0.75rem)] bg-transparent text-base outline-none md:text-sm placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
                     </div>
                   )}
                   {hasOfficeHours && (

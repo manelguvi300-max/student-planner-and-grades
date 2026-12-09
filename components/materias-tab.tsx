@@ -16,6 +16,7 @@ import {
 import { MultiPicker } from "./multi-picker"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { Avatar, saveTeacher, teacherColor, toggleAssign, type TeacherOps } from "./teacher-parts"
+import { toTop } from "@/lib/use-keyboard"
 
 const norm = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 
@@ -413,7 +414,7 @@ export function MateriasTab({
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar materia o profesor" aria-label="Buscar materia"
-              enterKeyHint="search" className="h-11 rounded-xl pl-10 pr-10 text-base [&::-webkit-search-cancel-button]:hidden" />
+              enterKeyHint="search" onFocus={toTop} className="h-11 scroll-mt-[calc(var(--appbar-h)+0.75rem)] rounded-xl pl-10 pr-10 text-base [&::-webkit-search-cancel-button]:hidden" />
             {query && (
               <button type="button" onClick={() => setQuery("")} aria-label="Borrar búsqueda"
                 className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/10 hover:text-foreground">

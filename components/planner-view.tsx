@@ -14,6 +14,7 @@ import { usePlanner, type SaveStatus } from "@/lib/use-planner"
 import { ToastProvider } from "@/components/toast"
 import { Button } from "@/components/ui/button"
 import { useSettings } from "@/lib/settings"
+import { useKeyboard } from "@/lib/use-keyboard"
 import { cn } from "@/lib/utils"
 
 // Cada pestaña se descarga aparte (la primera carga pesa menos) y el resto se precarga en segundo plano al quedar libre el navegador.
@@ -81,6 +82,7 @@ export function PlannerView(props: { initial: PlannerState; userName: string; us
 
 function Planner({ initial, userName, userEmail, userImage }: { initial: PlannerState; userName: string; userEmail: string; userImage: string }) {
   const { settings, loaded } = useSettings()
+  useKeyboard()
   const [tab, setTab] = useState<string>("hoy")
   // Cada vista vive en la dirección (?tab=…): Atrás y Adelante del navegador o del teléfono funcionan, y se puede recargar o compartir
   // `ver`: id de un elemento de esa vista al que hay que llevar (ver revealFromUrl en lib/utils)
@@ -475,7 +477,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
       </aside>
 
       {/* Móvil: barra inferior anclada al borde (no tapa el contenido) */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Secciones">
+      <nav className="kb-hide fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Secciones">
         <div className="mx-auto flex min-h-16 max-w-md">
           {MOBILE_ITEMS.map((item) => navButton(item, true))}
         </div>
