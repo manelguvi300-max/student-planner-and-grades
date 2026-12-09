@@ -314,6 +314,8 @@ function SubjectGrades({
 
   return (
     <div className="bg-card sm:overflow-hidden sm:rounded-xl sm:border sm:shadow-[var(--card-shadow)]">
+      {/* Desde tablet, todas las tarjetas cerradas miden lo mismo: la altura de un nombre de dos líneas (más se corta) y
+          el estado en una sola línea, con todo centrado. En rem: crece igual que la letra si la agrandan. */}
       <h3>
         <button
           type="button"
@@ -321,12 +323,12 @@ function SubjectGrades({
           aria-expanded={expanded}
           aria-controls={bodyId}
           data-ver={subjectId}
-          className="lift flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-3 text-left"
+          className="lift flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-3 text-left sm:h-[5.875rem]"
         >
           <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: subject.border }} />
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 font-semibold leading-snug hyphens-auto">{subject.name}</span>
-            <span className={cn("mt-0.5 block text-sm", tone.text)}>
+            <span className={cn("mt-0.5 block text-sm sm:truncate", tone.text)}>
               <tone.icon aria-hidden className={cn("mr-1.5 inline size-4 align-[-3px]", tone.iconClass)} />{verdict.text}
             </span>
           </span>
