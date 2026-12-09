@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef, useDeferredValue } from "react"
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useDeferredValue } from "react"
 import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, FocusClock, FocusPill } from "@/components/focus"
 import { CalendarDays, GraduationCap, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Users, Pencil, ChevronRight, type LucideIcon } from "lucide-react"
 import { clearOfflineCache } from "@/components/sw-register"
@@ -213,6 +213,49 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
   // bloquear el toque (en un celular sencillo armar una pestaña puede tardar). Si tocas otra antes, se salta.
   const view = useDeferredValue(tab)
   const viewInSettings = view === "ajustes"
+
+  // Cada sección recuerda hasta dónde bajaste: al volver sigues ahí, y una que no has abierto empieza arriba
+  // (antes todas compartían la misma posición: bajar en Ajustes y volver te dejaba abajo en la otra sección).
+  // La app lleva la cuenta, no el navegador, para que «Atrás» no la mueva por su lado.
+  const scrollOf = useRef<Record<string, number>>({})
+  const shownView = useRef(view)
+  const restoring = useRef(false)
+  useEffect(() => {
+    window.history.scrollRestoration = "manual"
+    const onScroll = () => { if (!restoring.current) scrollOf.current[shownView.current] = window.scrollY }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+  // antes de pintar la sección nueva, para que no se vea un instante en la posición de la anterior
+  useLayoutEffect(() => {
+    if (shownView.current === view) return
+    shownView.current = view
+    // con ?ver= la sección lleva ella misma al elemento pedido (revealFromUrl): no se interfiere
+    if (new URLSearchParams(window.location.search).has("ver")) return
+    const target = scrollOf.current[view] ?? 0
+    window.scrollTo(0, target)
+    if (target === 0) return
+    // Durante un cuadro la sección anterior sigue encima de la nueva (las pestañas la quitan después) y la nueva
+    // puede crecer en sus primeros cuadros: al cambiar el alto, el navegador movería la posición. Se sostiene
+    // ~0,4 s (hasta 1 s si aún no alcanza) y se suelta en cuanto tocas la pantalla.
+    restoring.current = true
+    const t0 = performance.now()
+    let raf = 0
+    const done = () => {
+      cancelAnimationFrame(raf); restoring.current = false
+      scrollOf.current[view] = window.scrollY
+      window.removeEventListener("touchstart", done); window.removeEventListener("wheel", done); window.removeEventListener("keydown", done)
+    }
+    const step = () => {
+      if (Math.abs(window.scrollY - target) > 1) window.scrollTo(0, target)
+      const t = performance.now() - t0
+      if ((t > 400 && Math.abs(window.scrollY - target) <= 1) || t > 1000) done()
+      else raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    window.addEventListener("touchstart", done, { passive: true }); window.addEventListener("wheel", done, { passive: true }); window.addEventListener("keydown", done)
+    return done
+  }, [view])
   const [imgFailed, setImgFailed] = useState(false)
   const initialLetter = (userName || userEmail || "?").trim().charAt(0).toUpperCase()
   const firstName = userName ? userName.split(" ")[0] : ""
