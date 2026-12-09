@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from "react"
 import { Plus, Pencil, Trash2, Mail, Phone, MapPin, Clock, Search, UserPlus, Users, ChevronRight, ArrowLeft } from "lucide-react"
 import { MultiPicker } from "./multi-picker"
 import { useSheetBack } from "@/lib/use-sheet-back"
+import { toTop } from "@/lib/use-keyboard"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
+import { useToast } from "@/components/toast"
 import { subjectsOf, type ClassSession, type Subject, type Teacher } from "@/lib/horario-data"
 import { Avatar, CopyButton, TeacherForm, deleteTeacher, saveTeacher, slotText, teacherColor, toggleAssign, type TeacherOps } from "./teacher-parts"
 import { AsesoriasView } from "./asesorias-view"
@@ -36,7 +38,7 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
   const ops: TeacherOps = { subjects, setSubjects, setTeachers, setClasses }
   const [mode, setMode] = useState<"directorio" | "asesorias">("directorio")
   const [dlg, setDlg] = useState<Dlg | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const toast = useToast()
   const [query, setQuery] = useState("")
 
   const hasOfficeHours = teachers.some((t) => t.slots?.length)
@@ -44,7 +46,6 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
 
   useEffect(() => {
     if (!request) return
-    setConfirmDelete(false)
     setMode("directorio")
     setDlg(request.kind === "new" ? { view: "form" } : { view: "detail", teacherId: request.teacherId })
     onRequestHandled()
@@ -53,9 +54,21 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
   const sorted = useMemo(() => [...teachers].sort((a, b) => a.name.localeCompare(b.name, "es")), [teachers])
   const shown = query.trim() ? sorted.filter((t) => norm(`${t.name} ${t.role ?? ""} ${subjectsOf(t.id, subjects).map((s) => s.name).join(" ")}`).includes(norm(query.trim()))) : sorted
   const current = dlg?.teacherId ? teachers.find((t) => t.id === dlg.teacherId) : undefined
-  const close = () => { setDlg(null); setConfirmDelete(false) }
+  const close = () => setDlg(null)
   useSheetBack(dlg !== null, close)
-  const open = (next: Dlg) => { setConfirmDelete(false); setDlg(next) }
+  const open = (next: Dlg) => setDlg(next)
+
+  function removeTeacher(t: Teacher) {
+    const subjectIds = subjects.filter((s) => s.teacherIds?.includes(t.id)).map((s) => s.id)
+    const classIds = classes.filter((c) => c.teacherId === t.id).map((c) => c.id)
+    deleteTeacher(ops, t.id)
+    close()
+    toast(`${t.name || "Profesor"} eliminado`, () => {
+      setTeachers((prev) => (prev.some((x) => x.id === t.id) ? prev : [...prev, t]))
+      setSubjects((prev) => prev.map((s) => (subjectIds.includes(s.id) && !s.teacherIds?.includes(t.id) ? { ...s, teacherIds: [...(s.teacherIds ?? []), t.id] } : s)))
+      setClasses((prev) => prev.map((c) => (classIds.includes(c.id) ? { ...c, teacherId: t.id } : c)))
+    })
+  }
 
   function onSave(data: Omit<Teacher, "id">, subjectIds: string[]) {
     const id = saveTeacher(ops, current?.id, data, subjectIds)
@@ -67,14 +80,14 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
     const own = subjectsOf(t.id, subjects)
     return (
       <button key={t.id} type="button" onClick={() => open({ view: "detail", teacherId: t.id })}
-        className="group animate-pop flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left transition duration-200 hover:border-foreground/25 hover:bg-foreground/[0.02] active:scale-[0.99]">
+        className="group lift flex min-h-16 w-full items-center gap-3 bg-card p-3 text-left md:animate-pop md:rounded-xl md:border md:transition md:duration-200 md:hover:border-foreground/25">
         <Avatar name={t.name} color={teacherColor(t, subjects)} size="size-11" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="truncate font-semibold leading-tight">{t.name || "Sin nombre"}</span>
             {t.slots && t.slots.length > 0 && <Clock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Tiene asesorías" />}
           </span>
-          <span className={cn("block truncate text-xs", own.length ? "text-muted-foreground" : "text-muted-foreground/60")}>
+          <span className={cn("block truncate text-sm", own.length ? "text-muted-foreground" : "text-muted-foreground/60")}>
             {[t.role, own.map((s) => s.name).join(", ") || "Sin materia"].filter(Boolean).join(" · ")}
           </span>
         </span>
@@ -143,7 +156,7 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Asesorías</h3>
+          <h3 className="text-sm font-semibold text-muted-foreground">Asesorías</h3>
           {t.slots && t.slots.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {t.slots.map((sl) => (
@@ -160,7 +173,7 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Materias que da</h3>
+          <h3 className="text-sm font-semibold text-muted-foreground">Materias que da</h3>
           {subjects.length === 0 ? (
             <p className="text-xs text-muted-foreground">Aún no tienes materias. Créalas en la pestaña Materias.</p>
           ) : (
@@ -179,19 +192,10 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
         </section>
 
         <div className="border-t pt-3">
-          {confirmDelete ? (
-            <div className="space-y-2.5 rounded-lg bg-destructive/10 p-3 text-sm">
-              <p>Se eliminará a <b>{t.name}</b> de tus profesores y de las clases donde estaba asignado. No se puede deshacer.</p>
-              <div className="flex justify-end gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Cancelar</Button>
-                <Button size="sm" variant="destructive" onClick={() => { deleteTeacher(ops, t.id); close() }}>Eliminar profesor</Button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition hover:text-destructive">
-              <Trash2 className="size-3.5" />Eliminar profesor
-            </button>
-          )}
+          {/* Sin paso de confirmación: al borrar aparece «Deshacer» (lo devuelve a sus materias y clases) */}
+          <button type="button" onClick={() => removeTeacher(t)} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive">
+            <Trash2 className="size-4" />Eliminar profesor
+          </button>
         </div>
       </>
     )
@@ -218,12 +222,13 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
           ) : (
             <>
               {(teachers.length > 5 || hasOfficeHours) && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 tight:flex-wrap">
                   {teachers.length > 5 && (
-                    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card px-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card px-3 tight:basis-full">
                       <Search className="size-4 shrink-0 text-muted-foreground" />
-                      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar profesor o materia…" aria-label="Buscar profesor"
-                        className="h-10 w-full min-w-0 bg-transparent text-base outline-none md:text-sm placeholder:text-muted-foreground" />
+                      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar" aria-label="Buscar profesor o materia" type="search" enterKeyHint="search"
+                        onFocus={toTop}
+                        className="h-10 w-full min-w-0 scroll-mt-[calc(var(--appbar-h)+0.75rem)] bg-transparent text-base outline-none md:text-sm placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
                     </div>
                   )}
                   {hasOfficeHours && (
@@ -236,7 +241,7 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
               {shown.length === 0 ? (
                 <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Ningún profesor coincide con «{query.trim()}».</p>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{shown.map(card)}</div>
+                <div className="stagger max-md:rows md:grid md:grid-cols-2 md:gap-3 xl:grid-cols-3">{shown.map(card)}</div>
               )}
             </>
           )}

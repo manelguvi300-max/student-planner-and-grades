@@ -6,7 +6,8 @@ import { SettingsProvider } from '@/lib/settings'
 import { SwRegister } from '@/components/sw-register'
 import { SITE_URL } from '@/lib/utils'
 
-const THEME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("planner.settings")||"{}"),t=s.theme||"system",d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.dataset.motion=s.motion||"full"}catch(e){}`
+// applyEarlySettings: app/page.tsx la vuelve a llamar después de poner los ajustes de la cuenta
+const THEME_SCRIPT = `function applyEarlySettings(){try{var s=JSON.parse(localStorage.getItem("planner.settings")||"{}"),t=s.theme||"system",d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.dataset.motion=s.motion||"full";d.dataset.accent=s.accent||"indigo"}catch(e){}}applyEarlySettings()`
 
 const sora = Sora({ variable: '--font-sora', subsets: ['latin'] })
 const mono = JetBrains_Mono({ variable: '--font-jb', subsets: ['latin'] })
@@ -65,10 +66,13 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   width: 'device-width',
   initialScale: 1,
+  // Barra de estado del color del fondo (--background); lib/settings la cambia según el tema elegido en la app
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f6f8fc' },
-    { media: '(prefers-color-scheme: dark)', color: '#0e1018' },
+    { media: '(prefers-color-scheme: light)', color: '#f2f2f2' },
+    { media: '(prefers-color-scheme: dark)', color: '#080808' },
   ],
+  // En Android el teclado achica la página: la barra de «Guardar» de las hojas queda encima del teclado
+  interactiveWidget: 'resizes-content',
 }
 
 export default function RootLayout({

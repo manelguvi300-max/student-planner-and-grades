@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState, type ReactNode } from "react"
+import { useId, useRef, useState, type ReactNode } from "react"
 import { Check, ChevronRight, Plus, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -37,6 +37,7 @@ export function MultiPicker({ items, value, onChange, noun, onCreate, variant = 
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const listId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
 
   const q = norm(query.trim())
@@ -113,13 +114,13 @@ export function MultiPicker({ items, value, onChange, noun, onCreate, variant = 
             setOpen(true)
             // en el móvil el teclado tapa media pantalla: se centra el campo para que se vean las sugerencias
             if (window.matchMedia("(pointer: coarse)").matches) setTimeout(() => rootRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }), 320)
-          }} onKeyDown={onKeyDown} role="combobox" aria-expanded={open} aria-autocomplete="list" aria-label={`Agregar ${noun}`}
+          }} onKeyDown={onKeyDown} role="combobox" aria-expanded={open && rows > 0} aria-controls={listId} aria-autocomplete="list" aria-label={`Agregar ${noun}`}
           placeholder={rows_ ? `Agregar ${noun}…` : selected.length ? `Agregar otro…` : onCreate ? `Buscar o crear ${noun}…` : `Buscar ${noun}…`} enterKeyHint="done"
           className="h-7 min-w-28 flex-1 bg-transparent px-1.5 text-base outline-none placeholder:text-muted-foreground md:text-sm pointer-coarse:h-8" />
       </div>
 
       {open && rows > 0 && (
-        <ul role="listbox" aria-label={noun} className="animate-rise mt-1.5 max-h-44 overflow-y-auto rounded-lg border bg-card p-1 shadow-(--card-shadow)">
+        <ul id={listId} role="listbox" aria-label={noun} className="animate-rise mt-1.5 max-h-44 overflow-y-auto rounded-lg border bg-card p-1 shadow-(--card-shadow)">
           {options.map((i, n) => (
             <li key={i.id}>
               <button type="button" role="option" aria-selected={n === idx} onMouseDown={keepFocus} onClick={() => add(i.id)} onMouseEnter={() => setActive(n)}

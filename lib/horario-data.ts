@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import type { SavedPlan } from "@/lib/schedule-planner"
 
 /** Un horario de asesoría de un profesor: un día de la semana y una franja (minutos desde medianoche). */
@@ -143,9 +144,10 @@ export type Exam = {
  * Las personalizadas se guardan en subjectConfigs[KINDS_KEY]; se comparten entre semestres. */
 export const KINDS_KEY = "__kinds"
 
+// Colores de categoría: variables CSS con un tono por tema (globals.css), legibles como texto y como punto.
 export const KIND_COLORS = {
-  rose: "#f43f5e", orange: "#f97316", amber: "#f59e0b", emerald: "#10b981",
-  sky: "#0ea5e9", indigo: "#6366f1", violet: "#8b5cf6", slate: "#64748b",
+  rose: "var(--k-rose)", orange: "var(--k-orange)", amber: "var(--k-amber)", emerald: "var(--k-emerald)",
+  sky: "var(--k-sky)", indigo: "var(--k-indigo)", violet: "var(--k-violet)", slate: "var(--k-slate)",
 } as const
 export type KindColor = keyof typeof KIND_COLORS
 
@@ -170,16 +172,20 @@ export const allKinds = (custom: EventKind[]): EventKind[] => [...BUILTIN_KINDS,
 export const findKind = (custom: EventKind[], id: string): EventKind =>
   allKinds(custom).find((k) => k.id === id) ?? { id, name: "Evento", color: "slate" }
 
+/** Tipos que son algo por hacer o entregar: con "eventos" no se dan por hechos solos (que pase la fecha no significa que se entregó). */
+const TODO_KINDS = ["tarea", "entrega"]
+
 /**
- * Con el modo automático, un evento sin marcar cuenta como hecho cuando ya pasó su hora (o su día, si no tiene hora).
+ * Un evento sin marcar cuenta como hecho cuando ya pasó su hora (o su día, si no tiene hora):
+ * "auto" = todos; "eventos" = todos menos tareas y entregas; "manual" = ninguno.
  * Lo que marques o desmarques a mano siempre manda (`done` definido). No cambia los datos guardados.
  */
-export function resolveDone(exams: Exam[], auto: boolean, now: Date): Exam[] {
-  if (!auto) return exams
+export function resolveDone(exams: Exam[], mode: "auto" | "eventos" | "manual", now: Date): Exam[] {
+  if (mode === "manual") return exams
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
   const nowMin = now.getHours() * 60 + now.getMinutes()
   const passed = (e: Exam) => e.date < today || (e.date === today && !!e.time && Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3, 5)) <= nowMin)
-  return exams.map((e) => (e.done === undefined && passed(e) ? { ...e, done: true } : e))
+  return exams.map((e) => (e.done === undefined && passed(e) && (mode === "auto" || !TODO_KINDS.includes(e.kind)) ? { ...e, done: true } : e))
 }
 
 export type Absence = {
@@ -204,6 +210,7 @@ export type SubjectConfig = {
   teachers?: Teacher[]  // solo en la entrada reservada TEACHERS_KEY: el directorio de profesores
   semesters?: SemestersMeta // solo en la entrada reservada SEMESTERS_KEY: la lista de semestres y los archivados
   kinds?: EventKind[]    // solo en la entrada reservada KINDS_KEY: las categorías propias de la agenda
+  settings?: Record<string, unknown> // solo en la entrada reservada SETTINGS_ACCOUNT_KEY: los ajustes de la app
   custom?: boolean       // true = la materia tiene regla propia (mode/percent/maxAbsences); si no, usa la global
   mode?: AbsenceMode     // regla: "calc" | "manual" | "none"
   percent?: number       // regla "calc": % de las HD que se puede faltar (20 por defecto)
@@ -249,7 +256,22 @@ export function goalPlan(grades: Grade[], goal: number) {
   return { state, needed, points, remaining, maxPossible }
 }
 
-export const DAYS = ["Lunes", "Martes", "Miercoles", "Jueves", "Viernes"]
+export const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+export const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+
+/** Días que se muestran en una semana: de lunes a viernes siempre; sábado y domingo solo si tienen algo. */
+export const visibleDays = (used: number[]) => [0, 1, 2, 3, 4, ...[5, 6].filter((d) => used.includes(d))]
+
+/** Día de la semana como lo guarda la app: 0 = lunes … 6 = domingo. */
+export const todayIndex = (d = new Date()) => (d.getDay() + 6) % 7
+
+const SMALL_WORDS = new Set(["a", "al", "con", "de", "del", "e", "el", "en", "la", "las", "los", "o", "para", "por", "u", "y"])
+/** "CÁLCULO DIFERENCIAL II" → "Cálculo Diferencial II" (solo si viene todo en mayúsculas, como en los PDF de la universidad). */
+export function titleCase(name: string) {
+  if (name !== name.toUpperCase()) return name
+  return name.toLowerCase().replace(/\S+/g, (w, i: number) =>
+    /^(i|ii|iii|iv|v|vi|vii|viii|ix|x)$/.test(w) ? w.toUpperCase() : i > 0 && SMALL_WORDS.has(w) ? w : w[0].toUpperCase() + w.slice(1))
+}
 
 // Hora mínima por defecto: 6:00 (360 min), máxima por defecto: 20:00 (1200 min)
 export const DEFAULT_START_HOUR = 6
@@ -299,7 +321,16 @@ export const COLORS_PALETTE: ColorSwatch[] = [
   { bg: "#b8dca5", border: "#74b258" }, // verde
   { bg: "#d8caf5", border: "#987cdd" }, // lila
   { bg: "#f6c3d9", border: "#df80ac" }, // rosa
+  { bg: "#a9e0d6", border: "#3fa894" }, // menta
+  { bg: "#dce8a8", border: "#97ad3a" }, // lima
+  { bg: "#e8d5bf", border: "#b08a5f" }, // arena
+  { bg: "#cfd6e2", border: "#7c8aa0" }, // pizarra
 ]
+
+/** Variables CSS para pintar algo con el color de una materia; se usa con la clase "subject-fill" (globals.css),
+ *  que en tema oscuro cambia el pastel por un tinte con borde saturado y texto claro. */
+export const subjectVars = (s: Pick<Subject, "bg" | "border"> | undefined): CSSProperties =>
+  ({ "--sbg": s?.bg ?? "var(--muted)", "--sb": s?.border ?? "var(--border)" }) as CSSProperties
 
 /** Paletas anteriores, en el mismo orden (pastel original y la versión más viva que hubo un momento):
  *  las materias que las usan pasan al tono equivalente de la paleta actual. */
@@ -324,8 +355,6 @@ export const withPlan = (c: Record<string, SubjectConfig>, plan: SavedPlan | und
   return plan ? { ...rest, [PLAN_KEY]: { plan } } : rest
 }
 
-const CUSTOM_COLORS_KEY = "horario-custom-colors"
-
 /** Genera un borde en tono más oscuro/saturado a partir de un color de fondo (hex). */
 export function borderFromBg(hex: string): string {
   const clean = hex.replace("#", "")
@@ -338,49 +367,11 @@ export function borderFromBg(hex: string): string {
   return `#${toHex(darken(r))}${toHex(darken(g))}${toHex(darken(b))}`
 }
 
-/** Lee del localStorage los colores personalizados guardados por el usuario. */
-export function loadCustomColors(): ColorSwatch[] {
-  if (typeof window === "undefined") return []
-  try {
-    const raw = window.localStorage.getItem(CUSTOM_COLORS_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (c): c is ColorSwatch => typeof c?.bg === "string" && typeof c?.border === "string"
-    )
-  } catch {
-    return []
-  }
-}
-
-/** Guarda un nuevo color personalizado (evitando duplicados) y devuelve la lista actualizada. */
-export function saveCustomColor(swatch: ColorSwatch): ColorSwatch[] {
-  const current = loadCustomColors()
-  const exists = current.some((c) => c.bg.toLowerCase() === swatch.bg.toLowerCase())
-  const next = exists ? current : [...current, swatch]
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(next))
-    } catch {
-      // almacenamiento no disponible, se ignora silenciosamente
-    }
-  }
-  return next
-}
-
-/** Elimina un color personalizado guardado y devuelve la lista actualizada. */
-export function removeCustomColor(bg: string): ColorSwatch[] {
-  const next = loadCustomColors().filter((c) => c.bg.toLowerCase() !== bg.toLowerCase())
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(next))
-    } catch {
-      // almacenamiento no disponible, se ignora silenciosamente
-    }
-  }
-  return next
-}
+/* Ajustes de la app (tema, formato de hora, colores propios…): viven en la cuenta, en subjectConfigs[SETTINGS_ACCOUNT_KEY],
+ * compartidos entre semestres. Ver lib/settings.tsx. */
+export const SETTINGS_ACCOUNT_KEY = "__settings"
+export const withSettings = (c: Record<string, SubjectConfig>, settings: Record<string, unknown>): Record<string, SubjectConfig> =>
+  ({ ...c, [SETTINGS_ACCOUNT_KEY]: { settings } })
 
 export const PASSING_GRADE = 3.0
 export const FINAL_WEIGHT = 25
@@ -394,16 +385,53 @@ export function accumulatedPoints(grades: Grade[]) {
   return grades.reduce((acc, g) => acc + (g.score * g.weight) / 100, 0)
 }
 
-/** Promedio del acumulado de las materias con notas; si hay créditos, cada materia pesa según sus créditos (sin créditos cuenta como 1). */
+/** Promedio de lo calificado de una materia: la nota media de lo ya evaluado (4,0 si lleva 4,0 en todo lo calificado). */
+export function gradedAverage(grades: Grade[]): number | null {
+  const w = coveredWeight(grades)
+  return w > 0 ? (accumulatedPoints(grades) * 100) / w : null
+}
+
+/** Resumen de notas del semestre; si hay créditos, cada materia pesa según sus créditos (sin créditos cuenta como 1).
+ *  - `graded`: promedio de lo calificado (la cifra principal: "vas con 3,9").
+ *  - `avg`: acumulado (puntos ya ganados sobre 5; sube a medida que se califica). */
 export function averageOf(subjects: Subject[], grades: Record<string, Grade[]>) {
   const graded = subjects.filter((s) => coveredWeight(grades[s.id] ?? []) > 0)
-  if (graded.length === 0) return { avg: null as number | null, weighted: false }
+  if (graded.length === 0) return { avg: null as number | null, graded: null as number | null, weighted: false }
   const w = (s: Subject) => (s.credits && s.credits > 0 ? s.credits : 1)
   const total = graded.reduce((n, s) => n + w(s), 0)
   return {
     avg: graded.reduce((n, s) => n + accumulatedPoints(grades[s.id]) * w(s), 0) / total,
+    graded: graded.reduce((n, s) => n + (gradedAverage(grades[s.id]) ?? 0) * w(s), 0) / total,
     weighted: graded.some((s) => s.credits && s.credits > 0),
   }
+}
+
+/** Para dibujar lado a lado las clases de un día que se cruzan: columna de cada clase y cuántas columnas tiene su grupo. */
+export function clashColumns(list: ClassSession[]): Map<string, { col: number; cols: number }> {
+  const out = new Map<string, { col: number; cols: number }>()
+  const sorted = [...list].sort((a, b) => a.startTime - b.startTime || b.endTime - a.endTime)
+  let group: ClassSession[] = [], ends: number[] = [], groupEnd = -1
+  const close = () => { for (const c of group) out.get(c.id)!.cols = ends.length; group = []; ends = [] }
+  for (const c of sorted) {
+    if (c.startTime >= groupEnd) close()
+    let col = ends.findIndex((e) => e <= c.startTime)
+    if (col < 0) { col = ends.length; ends.push(c.endTime) } else ends[col] = c.endTime
+    out.set(c.id, { col, cols: 1 })
+    group.push(c)
+    groupEnd = Math.max(groupEnd, c.endTime)
+  }
+  close()
+  return out
+}
+
+/** Clases que se cruzan: para cada clase, las otras del mismo día que se solapan con ella. */
+export function clashesOf(classes: ClassSession[]): Map<string, ClassSession[]> {
+  const out = new Map<string, ClassSession[]>()
+  for (const a of classes) {
+    const others = classes.filter((b) => b.id !== a.id && b.day === a.day && a.startTime < b.endTime && b.startTime < a.endTime)
+    if (others.length) out.set(a.id, others)
+  }
+  return out
 }
 
 export function coveredWeight(grades: Grade[]) {
@@ -427,8 +455,8 @@ export function calcAbsenceLimit(directHours: number, blockHours: number, percen
   return unit === "hours" ? Math.round(hours * 100) / 100 : Math.floor(hours / blockHours + 1e-9)
 }
 
-/** 9.6 → "9.6", 2 → "2" */
-export const fmtHours = (n: number) => String(Math.round(n * 100) / 100)
+/** 9.6 → "9,6", 2 → "2" (coma decimal, como se escribe en Colombia) */
+export const fmtHours = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits: 2 })
 
 /** ¿Tiene la materia su propia regla? (los datos con `mode` y sin `custom` vienen de cuando cada materia se configuraba sola). */
 export const hasOwnRule = (cfg?: SubjectConfig) => cfg?.custom ?? cfg?.mode !== undefined

@@ -1,12 +1,12 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { Check, ChevronDown, Coffee, Flame, Minus, Pause, Play, Plus, Square, Timer } from "lucide-react"
+import { Bell, Check, ChevronDown, Coffee, Flame, Minus, Pause, Play, Plus, Square, Timer } from "lucide-react"
 import { Ring } from "@/components/ui/ring"
 import { Button } from "@/components/ui/button"
 import { SubjectPicker } from "@/components/subject-picker"
-import { useSheetBack } from "@/lib/use-sheet-back"
+import { dirtyGuards, useSheetBack } from "@/lib/use-sheet-back"
 import { cn } from "@/lib/utils"
 import { studyFromConfigs, STUDY_KEY, type StudyEntry, type Subject, type SubjectConfig } from "@/lib/horario-data"
 
@@ -65,7 +65,12 @@ function alertDone(title: string, body: string) {
       })
     }
   } catch {}
-  try { if ("Notification" in window && Notification.permission === "granted") new Notification(title, { body, icon: "/icon-192.png" }) } catch {}
+  // En Android solo el service worker puede mostrar notificaciones; en PC sirve también la forma directa
+  if (!("Notification" in window) || Notification.permission !== "granted") return
+  const opts = { body, icon: "/icon-192.png" }
+  const direct = () => { try { new Notification(title, opts) } catch {} }
+  if (!navigator.serviceWorker) return direct()
+  navigator.serviceWorker.getRegistration().then((reg) => { if (reg) void reg.showNotification(title, opts); else direct() }).catch(direct)
 }
 
 /* ───────────── Estado del temporizador (vive en PlannerView: se ve desde cualquier pestaña) ───────────── */
@@ -75,7 +80,6 @@ export type FocusApi = ReturnType<typeof useFocus>
 export function useFocus(onLog: (subjectId: string, minutes: number) => void) {
   const [run, setRun] = useState<FocusRun | null>(null)
   const [done, setDone] = useState<Done | null>(null)
-  const [now, setNow] = useState(() => Date.now())
   const [open, setOpen] = useState(false) // pantalla inmersiva
   const [prefs, setPrefs] = useState<{ subjectId: string; minutes: number }>({ subjectId: "", minutes: 25 })
   const logRef = useRef(onLog)
@@ -107,18 +111,14 @@ export function useFocus(onLog: (subjectId: string, minutes: number) => void) {
     else setRun(saved)
   }, [finish])
 
-  // Reloj: siempre con la hora real
+  // Fin de la sesión: un solo temporizador a la hora de terminar (y al volver a la app), no un reloj que
+  // vuelva a pintar toda la app cada medio segundo. El reloj visible lo lleva useRemaining, solo donde se ve.
   useEffect(() => {
     if (!run || run.pausedAt) return
-    const tick = () => {
-      const t = Date.now()
-      setNow(t)
-      if (t >= endAt(run)) finish(run, true)
-    }
-    tick()
-    const id = setInterval(tick, 500)
-    document.addEventListener("visibilitychange", tick)
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick) }
+    const check = () => { if (Date.now() >= endAt(run)) finish(run, true) }
+    const id = setTimeout(check, Math.max(0, endAt(run) - Date.now()) + 50)
+    document.addEventListener("visibilitychange", check)
+    return () => { clearTimeout(id); document.removeEventListener("visibilitychange", check) }
   }, [run, finish])
 
   // Pantalla encendida mientras la sesión está a la vista
@@ -133,19 +133,65 @@ export function useFocus(onLog: (subjectId: string, minutes: number) => void) {
   const start = useCallback((subjectId: string, minutes: number, kind: FocusKind = "focus") => {
     const r: FocusRun = { kind, subjectId, minutes: clampMin(minutes), startedAt: Date.now(), pausedAt: null, pausedMs: 0 }
     save(r)
-    setNow(r.startedAt); setDone(null); setOpen(true)
+    setDone(null); setOpen(true)
     if (kind === "focus") { const p = { subjectId, minutes: r.minutes }; write(PREFS_KEY, p); setPrefs(p) }
-    try { if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission() } catch {}
   }, [])
 
-  const pause = () => { if (run && !run.pausedAt) { const t = Date.now(); setNow(t); save({ ...run, pausedAt: t }) } }
+  const pause = () => { if (run && !run.pausedAt) save({ ...run, pausedAt: Date.now() }) }
   const resume = () => { if (run?.pausedAt) save({ ...run, pausedMs: run.pausedMs + (Date.now() - run.pausedAt), pausedAt: null }) }
   const extend = (m: number) => { if (run) save({ ...run, minutes: Math.min(MAX_MIN, run.minutes + m) }) }
   const stop = () => { if (run) finish(run, false) }
+  /** Termina sin registrar nada (p. ej. si la sesión no fue de estudio de verdad). */
+  const discard = () => { write(RUN_KEY, null); setRun(null); setDone(null); setOpen(false) }
 
-  const remaining = run ? endAt(run) - (run.pausedAt ?? now) : 0
-  const total = run ? run.minutes * 60000 : 0
-  return { run, done, remaining, total, progress: total ? 1 - remaining / total : 0, open, setOpen, prefs, start, pause, resume, extend, stop, clearDone: () => setDone(null) }
+  return { run, done, open, setOpen, prefs, start, pause, resume, extend, stop, discard, clearDone: () => setDone(null) }
+}
+
+/** Lo que falta de la sesión, redondeado a `unit` (1 s para el reloj, 1 min para las insignias). Lo usan solo las
+ *  piezas que lo muestran, y se vuelven a pintar únicamente cuando cambia lo que se ve: no la app entera cada medio
+ *  segundo (clave en celulares sencillos o con ahorro de batería). */
+export function useRemaining(run: FocusRun | null, unit = 1000) {
+  const [n, setN] = useState(0)
+  // antes de pintar, para que al abrir, empezar o reanudar no se vea un instante un valor viejo
+  useLayoutEffect(() => {
+    const tick = () => setN(run ? Math.ceil(Math.max(0, endAt(run) - (run.pausedAt ?? Date.now())) / unit) : 0)
+    tick()
+    if (!run || run.pausedAt) return
+    const id = setInterval(tick, 500) // si el número no cambió, React no vuelve a pintar
+    return () => clearInterval(id)
+  }, [run, unit])
+  const remaining = n * unit
+  return { remaining, progress: run ? 1 - remaining / (run.minutes * 60000) : 0 }
+}
+
+/** Anillo con el reloj de la sesión (se actualiza solo él). */
+function SessionRing({ run, size, stroke, clockClass, children }: { run: FocusRun; size: number; stroke: number; clockClass: string; children: React.ReactNode }) {
+  const { remaining, progress } = useRemaining(run)
+  return (
+    <Ring value={progress} size={size} stroke={stroke} className="text-current">
+      <span className="text-foreground">
+        <span className={cn("num block font-semibold", clockClass, run.pausedAt && "animate-glow")}>{clock(remaining)}</span>
+        {children}
+      </span>
+    </Ring>
+  )
+}
+
+/** El tiempo que falta como texto (barra lateral en PC). */
+export function FocusClock({ run, className }: { run: FocusRun; className?: string }) {
+  const { remaining } = useRemaining(run)
+  return <span className={cn(className, run.pausedAt && "animate-glow")}>{clock(remaining)}</span>
+}
+
+/** Botón de la barra superior con los minutos que faltan; abre la sesión. */
+export function FocusPill({ run, onOpen }: { run: FocusRun; onOpen: () => void }) {
+  const { remaining } = useRemaining(run, 60000)
+  return (
+    <button type="button" onClick={onOpen} aria-label={`Sesión de enfoque: quedan ${fmtMin(remaining / 60000)}. Abrir`}
+      className={cn("num flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand/10 px-3 text-sm font-semibold text-brand", run.pausedAt && "animate-glow")}>
+      <Timer aria-hidden className="size-4" />{remaining / 60000}′
+    </button>
+  )
 }
 
 /* ───────────── Estadísticas ───────────── */
@@ -205,44 +251,45 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
     <div className="space-y-5 animate-fade-in">
       {/* Cabecera: mismo formato que Horario o Agenda (título + resumen en una línea) */}
       <header className="min-w-0">
-        <h2 className="text-xl font-semibold tracking-tight">Enfoque</h2>
-        <p className="num flex items-center gap-1.5 text-sm text-muted-foreground">
-          {stats ? <>Hoy {fmtMin(stats.today)} de {fmtMin(goal)}</> : "Estudia por bloques"}
-          {stats && stats.streak > 0 && <><span aria-hidden>·</span><Flame className="size-3.5 text-orange-500" />{stats.streak} {stats.streak === 1 ? "día" : "días"} seguidos</>}
+        <h2 className="text-xl font-semibold tracking-tight max-lg:sr-only">Enfoque</h2>
+        <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+          <span className="whitespace-nowrap tight:whitespace-normal">{stats ? <>Hoy {fmtMin(stats.today)} de {fmtMin(goal)}</> : "Estudia por bloques: elige cuánto tiempo y empieza."}</span>
+          {stats && stats.streak > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><Flame aria-hidden className="size-4 text-orange-500" />{stats.streak} {stats.streak === 1 ? "día" : "días"} seguidos</span>}
         </p>
       </header>
 
-      <div className="grid gap-6 md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+      {study.length === 0 && !run && (
+        <p className="max-w-prose text-muted-foreground">Enfoque es un temporizador para estudiar sin distracciones. Elige cuántos minutos y de qué materia, y empieza: lo que estudies se suma a tu meta del día. Si sales de la app, el tiempo sigue.</p>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
         {/* Sesión: nueva o en curso */}
         <section className={cn(card, "relative md:sticky md:top-20 lg:top-10")}>
           {run ? (
             <div className="relative flex flex-col items-center gap-4 p-5 text-center">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{run.kind === "break" ? "Descanso en curso" : run.pausedAt ? "En pausa" : "Sesión en curso"}</p>
+              <p className="text-sm font-semibold text-muted-foreground">{run.kind === "break" ? "Descanso en curso" : run.pausedAt ? "En pausa" : "Sesión en curso"}</p>
               <span style={{ color: runSubject?.border ?? "var(--brand)" }}>
-                <Ring value={focus.progress} size={168} stroke={9} className="text-current">
-                  <span className="text-foreground">
-                    <span className={cn("num block text-4xl font-semibold", run.pausedAt && "animate-glow")}>{clock(focus.remaining)}</span>
-                    <span className="mt-1 block max-w-32 truncate text-xs text-muted-foreground">{run.kind === "break" ? "Respira un poco" : runSubject?.name ?? "Sin materia"}</span>
-                  </span>
-                </Ring>
+                <SessionRing run={run} size={168} stroke={9} clockClass="text-4xl">
+                  <span className="mt-1 block max-w-32 truncate text-xs text-muted-foreground">{run.kind === "break" ? "Respira un poco" : runSubject?.name ?? "Sin materia"}</span>
+                </SessionRing>
               </span>
               <Button onClick={() => focus.setOpen(true)} className="h-14 w-full rounded-2xl bg-brand text-lg font-semibold text-background shadow-none sm:h-14">Abrir la sesión</Button>
             </div>
           ) : (
             <div className="relative space-y-5 p-4 sm:p-5 lg:p-6">
-              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"><span aria-hidden className="size-2 rounded-full transition-colors duration-500" style={{ background: accent }} />Nueva sesión</p>
+              <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground"><span aria-hidden className="size-2 rounded-full transition-colors duration-500" style={{ background: accent }} />Nueva sesión</p>
 
               {/* Duración: − / número (toca para escribir) / + */}
               <div className="flex items-center justify-center gap-5">
                 <Button variant="outline" size="icon" onClick={() => setMinutes((m) => clampMin(m - 5))} aria-label="Restar 5 minutos" disabled={minutes <= 1} className="size-11 rounded-full border-transparent bg-brand/15 text-brand hover:bg-brand/25 hover:text-brand sm:size-11"><Minus className="size-5" /></Button>
-                <div className="w-32 text-center">
+                <div className="w-32 text-center tight:w-auto">
                   {draft !== null ? (
                     <input autoFocus value={draft} inputMode="numeric" maxLength={3} aria-label="Minutos de la sesión"
                       onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, ""))} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit() }}
-                      className="num w-full bg-transparent text-center text-6xl font-semibold leading-none outline-none lg:text-7xl" />
+                      className="num w-full bg-transparent text-center text-6xl font-semibold leading-none outline-none tight:text-5xl lg:text-7xl" />
                   ) : (
                     <button type="button" onClick={() => setDraft(String(minutes))} aria-label={`${minutes} minutos. Toca para escribir otra duración`}
-                      className="num w-full text-6xl font-semibold leading-none tracking-tight transition active:scale-95 lg:text-7xl">{minutes}</button>
+                      className="num w-full whitespace-nowrap text-6xl font-semibold leading-none tracking-tight transition active:scale-95 tight:text-5xl lg:text-7xl">{minutes}</button>
                   )}
                   <p className="mt-1.5 text-xs text-muted-foreground">{draft !== null ? "escribe los minutos" : "minutos · toca para editar"}</p>
                 </div>
@@ -253,7 +300,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
               <div className="grid grid-cols-5 rounded-xl bg-muted p-1 text-sm font-medium" role="radiogroup" aria-label="Duraciones rápidas">
                 {PRESETS.map((m) => (
                   <button key={m} type="button" role="radio" aria-checked={minutes === m} onClick={() => { setMinutes(m); setDraft(null) }}
-                    className={cn("num rounded-lg py-1.5 transition active:scale-95", minutes === m ? "bg-brand/15 text-brand" : "text-muted-foreground hover:text-foreground")}>{m}</button>
+                    className={cn("num h-10 rounded-lg transition active:scale-95 pointer-coarse:h-11", minutes === m ? "bg-brand/15 text-brand" : "text-muted-foreground hover:text-foreground")}>{m}</button>
                 ))}
               </div>
 
@@ -275,7 +322,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                 <div className="flex items-center gap-4 p-4">
                   <span className={reached ? "text-emerald-500" : "text-brand"}>
                     <Ring value={stats.today / goal} size={56} stroke={5} className="text-current">
-                      {reached ? <Check className="size-5 text-emerald-500" strokeWidth={3} /> : <span className="num text-[11px] font-semibold text-foreground">{Math.round((stats.today / goal) * 100)}%</span>}
+                      {reached ? <Check className="size-5 text-emerald-500" strokeWidth={3} /> : <span className="num text-xs font-semibold text-foreground">{Math.round((stats.today / goal) * 100)}%</span>}
                     </Ring>
                   </span>
                   <div className="min-w-0 flex-1">
@@ -283,60 +330,58 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                     <p className={cn("text-xs", reached ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{reached ? "¡Cumpliste tu meta diaria!" : `te faltan ${fmtMin(goal - stats.today)} para tu meta`}</p>
                   </div>
                 </div>
-                <div className="flex items-center justify-between border-t px-4 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 border-t px-4 py-2">
                   <span className="text-sm text-muted-foreground">Meta diaria</span>
                   <span className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => onGoal(Math.max(15, goal - 15))} aria-label="Bajar meta 15 minutos" className="size-8 rounded-full"><Minus className="size-4" /></Button>
-                    <span className="num w-16 text-center text-sm font-semibold">{fmtMin(goal)}</span>
-                    <Button variant="ghost" size="icon" onClick={() => onGoal(Math.min(600, goal + 15))} aria-label="Subir meta 15 minutos" className="size-8 rounded-full"><Plus className="size-4" /></Button>
+                    <Button variant="ghost" size="icon" onClick={() => onGoal(Math.max(15, goal - 15))} aria-label="Bajar meta 15 minutos" className="size-10 rounded-full pointer-coarse:size-11"><Minus className="size-4" /></Button>
+                    <span className="min-w-20 whitespace-nowrap text-center font-semibold tabular-nums" aria-live="polite">{fmtMin(goal)}</span>
+                    <Button variant="ghost" size="icon" onClick={() => onGoal(Math.min(600, goal + 15))} aria-label="Subir meta 15 minutos" className="size-10 rounded-full pointer-coarse:size-11"><Plus className="size-4" /></Button>
                   </span>
                 </div>
               </div>
             </section>
 
-            {/* Semana */}
+            {/* Últimos 7 días: el gráfico por día y, debajo, a qué materia se fue el tiempo (una sola tarjeta) */}
             <section>
               <Heading title="Últimos 7 días" note={fmtMin(stats.week)} />
-              <div className={cn(card, "p-4")}>
-                <div className="relative flex h-24 items-end gap-2" role="img" aria-label="Minutos estudiados por día en la última semana">
-                  <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-foreground/20" style={{ bottom: `${(goal / peak) * 100}%` }} />
-                  {stats.days.map((d, i) => (
-                    <div key={d.key} className="flex h-full flex-1 flex-col justify-end">
-                      <div className={cn("bar-grow w-full rounded-md", d.min >= goal ? "bg-emerald-500" : i === 6 ? "bg-brand" : "bg-foreground/25")}
-                        style={{ height: `${Math.max(d.min ? 6 : 3, (d.min / peak) * 100)}%`, opacity: d.min ? 1 : 0.4, animationDelay: `${i * 40}ms` }} />
-                    </div>
-                  ))}
+              <div className={card}>
+                <div className="p-4">
+                  <div className="relative flex h-24 items-end gap-2" role="img" aria-label={`Minutos estudiados por día: ${stats.days.map((d) => `${d.letter} ${fmtMin(d.min)}`).join(", ")}. Meta diaria: ${fmtMin(goal)}.`}>
+                    <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-foreground/20" style={{ bottom: `${(goal / peak) * 100}%` }} />
+                    {stats.days.map((d, i) => (
+                      <div key={d.key} className="flex h-full flex-1 flex-col justify-end">
+                        <div className={cn("bar-grow w-full rounded-md", d.min >= goal ? "bg-emerald-500" : i === 6 ? "bg-brand" : "bg-foreground/25")}
+                          style={{ height: `${Math.max(d.min ? 6 : 3, (d.min / peak) * 100)}%`, opacity: d.min ? 1 : 0.4, animationDelay: `${i * 40}ms` }} />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-1.5 flex gap-2">
+                    {stats.days.map((d, i) => <span key={d.key} aria-hidden className={cn("flex-1 text-center text-xs uppercase", i === 6 ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.letter}</span>)}
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">La línea punteada es tu meta diaria; en verde, los días que la cumpliste.</p>
                 </div>
-                <div className="mt-1.5 flex gap-2">
-                  {stats.days.map((d, i) => <span key={d.key} className={cn("flex-1 text-center text-[10px] uppercase", i === 6 ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.letter}</span>)}
-                </div>
+                {subjectsShown.length === 0 ? (
+                  <p className="border-t px-4 py-3 text-sm text-muted-foreground">Cuando termines una sesión verás aquí a qué materia le dedicas más tiempo.</p>
+                ) : (
+                  <ul aria-label="Por materia" className="space-y-3 border-t p-4">
+                    {subjectsShown.map(([id, min]) => {
+                      const s = subjects.find((x) => x.id === id)
+                      return (
+                        <li key={id || "none"}>
+                          <div className="mb-1 flex flex-wrap items-center gap-x-2 text-sm">
+                            <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: s?.border ?? "var(--muted-foreground)" }} />
+                            <span className="min-w-0 flex-1 truncate">{s?.name ?? "Sin materia"}</span>
+                            <span className="num shrink-0 text-sm text-muted-foreground tight:w-full tight:pl-[18px]">{fmtMin(min)}</span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-foreground/10">
+                            <div className="bar-fill h-full rounded-full" style={{ width: `${(min / maxSub) * 100}%`, background: s?.border ?? "var(--muted-foreground)" }} />
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
               </div>
-            </section>
-
-            {/* Por materia */}
-            <section>
-              <Heading title="Por materia" note="esta semana" />
-              {subjectsShown.length === 0 ? (
-                <p className="rounded-2xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">Cuando termines una sesión verás aquí a qué le dedicas más tiempo.</p>
-              ) : (
-                <ul className={cn(card, "space-y-3 p-4")}>
-                  {subjectsShown.map(([id, min]) => {
-                    const s = subjects.find((x) => x.id === id)
-                    return (
-                      <li key={id || "none"}>
-                        <div className="mb-1 flex items-center gap-2 text-sm">
-                          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: s?.border ?? "var(--muted-foreground)" }} />
-                          <span className="min-w-0 flex-1 truncate">{s?.name ?? "Sin materia"}</span>
-                          <span className="num shrink-0 text-xs text-muted-foreground">{fmtMin(min)}</span>
-                        </div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-foreground/10">
-                          <div className="bar-fill h-full rounded-full" style={{ width: `${(min / maxSub) * 100}%`, background: s?.border ?? "var(--muted-foreground)" }} />
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
             </section>
           </div>
         )}
@@ -364,8 +409,49 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
   useEffect(() => setMounted(true), [])
   const { run, done, open } = focus
   const visible = open && (run !== null || done !== null)
-  const close = () => { focus.setOpen(false); if (!run) focus.clearDone() }
+  // Al tocar «Terminar»: guardar lo estudiado o descartar la sesión. Atrás vuelve a la sesión.
+  const [ending, setEnding] = useState(false)
+  const close = () => { if (ending) { setEnding(false); return } focus.setOpen(false); if (!run) focus.clearDone() }
   useSheetBack(visible, close)
+  useEffect(() => { setEnding(false) }, [run?.startedAt])
+  useEffect(() => {
+    if (!ending) return
+    const ask = () => { setEnding(false); return true }
+    dirtyGuards.add(ask)
+    return () => { dirtyGuards.delete(ask) }
+  }, [ending])
+  // Permiso de avisos: se pide solo si la persona lo toca
+  const [perm, setPerm] = useState<NotificationPermission | "none">("none")
+  useEffect(() => { if ("Notification" in window) setPerm(Notification.permission) }, [visible])
+  const askPerm = () => { Notification.requestPermission().then(setPerm).catch(() => {}) }
+  // Como un diálogo: Esc cierra, el foco entra y no se escapa con Tab, y al cerrar vuelve a donde estaba
+  const box = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(close)
+  closeRef.current = close
+  useEffect(() => {
+    if (!visible) return
+    const prev = document.activeElement as HTMLElement | null
+    box.current?.querySelector<HTMLElement>("button")?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); closeRef.current(); return }
+      if (e.key !== "Tab" || !box.current) return
+      const els = box.current.querySelectorAll<HTMLElement>("button:not(:disabled)")
+      const first = els[0], last = els[els.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener("keydown", onKey)
+    return () => { document.removeEventListener("keydown", onKey); prev?.focus?.() }
+  }, [visible])
+  // Lo de atrás queda quieto: en el celular, deslizar el dedo sobre esta pantalla movía la página de abajo
+  // (y con ella la barra del navegador, que descuadraba todo). Tampoco «tira» para recargar.
+  useEffect(() => {
+    if (!visible) return
+    const s = document.documentElement.style
+    const prev = [s.overflow, s.overscrollBehavior]
+    s.overflow = "hidden"; s.overscrollBehavior = "none"
+    return () => { [s.overflow, s.overscrollBehavior] = prev }
+  }, [visible])
 
   if (!mounted || !visible) return null
 
@@ -373,17 +459,17 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
   const subject = subjects.find((s) => s.id === subjectId)
   const isBreak = (run?.kind ?? done?.kind) === "break"
   const color = isBreak ? "rgb(52 211 153)" : subject?.border ?? "var(--brand)"
-  const endsAt = run && !run.pausedAt ? new Date(Date.now() + focus.remaining).toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" }) : null
+  const endsAt = run && !run.pausedAt ? new Date(endAt(run)).toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" }) : null
   const today = focusStats(studyFromConfigs(subjectConfigs), new Date()).today
   const goal = dailyGoalOf(subjectConfigs)
+  const studied = run && run.kind === "focus" ? focusedMin(run, Date.now()) : 0
+  // se calcula al tocar (esta pantalla ya no se vuelve a pintar cada segundo)
+  const onStop = () => { if (run && run.kind === "focus" && focusedMin(run, Date.now()) > 0) setEnding(true); else focus.stop() }
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={isBreak ? "Descanso" : "Sesión de enfoque"}
-      className="fixed inset-0 z-[60] flex animate-fade-in flex-col overflow-hidden bg-background pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
-      {/* Fondo vivo con el color de la materia (degradados, sin desenfoque: barato en móvil) */}
-      <span aria-hidden className="drift-a pointer-events-none absolute -left-1/3 -top-1/4 size-[120vmax] rounded-full opacity-30" style={{ background: `radial-gradient(circle, ${color} 0%, transparent 55%)` }} />
-      <span aria-hidden className="drift-b pointer-events-none absolute -bottom-1/2 -right-1/3 size-[110vmax] rounded-full opacity-20" style={{ background: `radial-gradient(circle, ${color} 0%, transparent 55%)` }} />
-
+    <div ref={box} role="dialog" aria-modal="true" aria-label={isBreak ? "Descanso" : "Sesión de enfoque"}
+      className="fixed inset-0 z-[60] flex animate-fade-in flex-col overflow-y-auto overscroll-contain bg-background pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
+      {run && <div aria-hidden className="focus-sky animate-fade-in" data-break={isBreak ? "" : undefined} data-paused={run.pausedAt ? "" : undefined} />}
       <div className="relative flex h-14 items-center justify-between px-3">
         <button type="button" onClick={close} aria-label="Minimizar" className="grid size-11 place-items-center rounded-full text-muted-foreground transition hover:bg-foreground/10 hover:text-foreground active:scale-90">
           <ChevronDown className="size-6" />
@@ -400,24 +486,39 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
               <p className="mt-0.5 max-w-xs truncate text-2xl font-semibold tracking-tight">{isBreak ? `${run.minutes} min de pausa` : subject?.name ?? "Sin materia"}</p>
             </div>
             <span style={{ color }} className={cn(!run.pausedAt && "breathe")}>
-              <Ring value={focus.progress} size={268} stroke={12} className="text-current">
-                <span className="text-foreground">
-                  <span className={cn("num block text-6xl font-semibold tracking-tight", run.pausedAt && "animate-glow")}>{clock(focus.remaining)}</span>
-                  <span className="mt-2 block text-sm text-muted-foreground">{run.pausedAt ? "En pausa" : `termina ${endsAt}`}</span>
-                </span>
-              </Ring>
+              <SessionRing run={run} size={268} stroke={12} clockClass="text-6xl tracking-tight">
+                <span className="mt-2 block text-sm text-muted-foreground">{run.pausedAt ? "En pausa" : `termina ${endsAt}`}</span>
+              </SessionRing>
             </span>
-            <div className="flex items-center gap-5">
-              <button type="button" onClick={() => focus.extend(5)} aria-label="Sumar 5 minutos" className="num grid size-14 place-items-center rounded-full border bg-background/60 text-sm font-semibold transition active:scale-90">+5</button>
-              <button type="button" onClick={run.pausedAt ? focus.resume : focus.pause} aria-label={run.pausedAt ? "Reanudar" : "Pausar"}
-                className="grid size-20 place-items-center rounded-full bg-foreground text-background shadow-xl shadow-black/30 transition active:scale-90">
-                {run.pausedAt ? <Play className="size-8 translate-x-0.5 fill-current" /> : <Pause className="size-8 fill-current" />}
-              </button>
-              <button type="button" onClick={focus.stop} aria-label={isBreak ? "Terminar descanso" : "Terminar y guardar lo estudiado"} className="grid size-14 place-items-center rounded-full border bg-background/60 transition active:scale-90">
-                <Square className="size-5 fill-current" />
-              </button>
-            </div>
-            <p className="-mt-3 max-w-64 text-xs text-muted-foreground">{isBreak ? "Puedes cerrar esta pantalla; te avisamos al terminar." : "Si terminas antes, se guarda lo que llevas. Puedes minimizar: el tiempo sigue."}</p>
+            {ending ? (
+              <div role="group" aria-label="Terminar la sesión" className="w-full max-w-xs space-y-2">
+                <p className="pb-1 text-lg font-semibold">¿Terminar ahora?</p>
+                <button type="button" autoFocus onClick={focus.stop} className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-foreground text-base font-semibold text-background transition active:scale-[0.98]">
+                  <Check className="size-5" strokeWidth={3} />Guardar {fmtMin(studied)}
+                </button>
+                <button type="button" onClick={focus.discard} className="h-12 w-full rounded-2xl border text-sm font-semibold text-destructive transition hover:bg-destructive/10 active:scale-[0.98]">Descartar esta sesión</button>
+                <button type="button" onClick={() => setEnding(false)} className="h-11 w-full text-sm text-muted-foreground transition hover:text-foreground">Seguir estudiando</button>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-5">
+                  <button type="button" onClick={() => focus.extend(5)} aria-label="Sumar 5 minutos" className="num grid size-14 place-items-center rounded-full border bg-background/60 text-sm font-semibold transition active:scale-90">+5</button>
+                  <button type="button" onClick={run.pausedAt ? focus.resume : focus.pause} aria-label={run.pausedAt ? "Reanudar" : "Pausar"}
+                    className="grid size-20 place-items-center rounded-full bg-foreground text-background shadow-xl shadow-black/30 transition active:scale-90">
+                    {run.pausedAt ? <Play className="size-8 translate-x-0.5 fill-current" /> : <Pause className="size-8 fill-current" />}
+                  </button>
+                  <button type="button" onClick={onStop} aria-label={isBreak ? "Terminar descanso" : "Terminar la sesión"} className="grid size-14 place-items-center rounded-full border bg-background/60 transition active:scale-90">
+                    <Square className="size-5 fill-current" />
+                  </button>
+                </div>
+                <p className="-mt-3 max-w-64 text-xs text-muted-foreground">{isBreak ? "Puedes cerrar esta pantalla: el descanso sigue." : "Puedes minimizar: el tiempo sigue. Si terminas antes, eliges si guardar lo que llevas."}</p>
+                {perm === "default" && (
+                  <button type="button" onClick={askPerm} className="-mt-4 flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-muted-foreground transition hover:bg-foreground/10 hover:text-foreground">
+                    <Bell className="size-4" />Avisarme cuando termine
+                  </button>
+                )}
+              </>
+            )}
           </>
         ) : done && done.kind === "focus" ? (
           <>
@@ -462,11 +563,13 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
 /** Indicador compacto para la barra de navegación: anillo de progreso con el tiempo restante. */
 export function FocusNavBadge({ focus, size = 52 }: { focus: FocusApi; size?: number }) {
   const run = focus.run
+  const { remaining, progress } = useRemaining(run, 60000)
   if (!run) return <Timer className="size-6" />
-  const m = Math.max(0, Math.ceil(focus.remaining / 60000))
+  const m = remaining / 60000
   return (
-    <Ring value={focus.progress} size={size} stroke={3} className="text-current">
-      <span className={cn("num text-[13px] font-bold leading-none", run.pausedAt && "animate-glow")}>{m >= 60 ? clock(focus.remaining).slice(0, -3) : `${m}′`}</span>
+    <Ring value={progress} size={size} stroke={3} className="text-current">
+      <span aria-hidden className={cn("num text-[13px] font-bold leading-none", run.pausedAt && "animate-glow")}>{m >= 60 ? clock(remaining).slice(0, -3) : `${m}′`}</span>
+      <span className="sr-only">Quedan {fmtMin(m)} de</span>
     </Ring>
   )
 }

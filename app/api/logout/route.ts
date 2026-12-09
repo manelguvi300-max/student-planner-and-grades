@@ -2,7 +2,15 @@ import { cookies, headers } from "next/headers"
 import { auth } from "@/lib/auth"
 
 // Cierre de sesión en el servidor: revoca la sesión y borra SIEMPRE las cookies, aunque la revocación falle.
-export async function POST() {
+export async function POST(req: Request) {
+  // Solo desde la propia app: otra página no puede cerrarte la sesión con un formulario oculto.
+  // Sec-Fetch-Site lo pone el navegador; si falta (navegadores viejos), se compara el Origin con el host.
+  const site = req.headers.get("sec-fetch-site")
+  const origin = req.headers.get("origin")
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host")
+  if (site ? site !== "same-origin" : origin && new URL(origin).host !== host) {
+    return Response.json({ ok: false }, { status: 403, headers: { "Cache-Control": "no-store" } })
+  }
   try {
     await auth.api.signOut({ headers: await headers() })
   } catch {}

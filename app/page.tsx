@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { auth } from "@/lib/auth"
 import { loadPlanner } from "@/lib/planner-server"
+import { SETTINGS_ACCOUNT_KEY } from "@/lib/horario-data"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { PlannerView } from "@/components/planner-view"
@@ -20,5 +21,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   // Los datos viajan ya en el HTML: la app pinta con contenido sin esperar un segundo viaje al servidor.
   const initial = await loadPlanner(session.user.id)
 
-  return <PlannerView initial={initial} userName={session.user.name ?? ""} userEmail={session.user.email ?? ""} userImage={session.user.image ?? ""} />
+  // Los ajustes de tu cuenta reemplazan la copia de este navegador antes de pintar: el tema no parpadea en otro dispositivo
+  const prefs = initial.subjectConfigs[SETTINGS_ACCOUNT_KEY]?.settings
+  // encodeURIComponent escapa < " y \ : nada de lo guardado puede cerrar el <script>
+  const seed = prefs && `try{localStorage.setItem("planner.settings",decodeURIComponent("${encodeURIComponent(JSON.stringify(prefs))}"));applyEarlySettings()}catch(e){}`
+
+  return (
+    <>
+      {seed && <script dangerouslySetInnerHTML={{ __html: seed }} />}
+      <PlannerView initial={initial} userName={session.user.name ?? ""} userEmail={session.user.email ?? ""} userImage={session.user.image ?? ""} />
+    </>
+  )
 }

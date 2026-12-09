@@ -19,9 +19,9 @@ export const auth = betterAuth({
     },
   },
   trustedOrigins: [
-    // Previews de v0 (el iframe corre en *.vusercontent.net)
-    "https://*.vusercontent.net",
-    "https://*.v0.app",
+    // Previews de v0 (el iframe corre en *.vusercontent.net): solo en desarrollo. En producción cualquiera puede
+    // publicar en esos dominios, y un origen de confianza puede recibir la redirección después de iniciar sesión.
+    ...(process.env.NODE_ENV === "development" ? ["https://*.vusercontent.net", "https://*.v0.app"] : []),
     ...(process.env.V0_RUNTIME_URL ? [process.env.V0_RUNTIME_URL] : []),
     ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
     ...(process.env.VERCEL_PROJECT_PRODUCTION_URL

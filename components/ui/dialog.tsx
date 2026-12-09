@@ -6,9 +6,53 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import { dirtyGuards } from "@/lib/use-sheet-back"
+import { isTextField } from "@/lib/use-keyboard"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+type Guard = { dirty: React.MutableRefObject<boolean>; asking: boolean; keep: () => void; discard: () => void }
+const GuardContext = React.createContext<Guard | null>(null)
+
+/**
+ * Un formulario dentro de un Dialog avisa si tiene cambios sin guardar. Entonces cerrar con la X, tocando fuera,
+ * con Esc, arrastrando la hoja o con «Atrás» pregunta antes de descartar. «Cancelar» y «Guardar» cierran directo.
+ */
+function useDirty(dirty: boolean) {
+  const g = React.useContext(GuardContext)
+  React.useEffect(() => { if (g) g.dirty.current = dirty }, [g, dirty])
+  React.useEffect(() => () => { if (g) g.dirty.current = false }, [g])
+}
+
+function Dialog({ open, onOpenChange, dirty: dirtyProp, ...props }: DialogPrimitive.Root.Props & {
+  /** Cambios sin guardar, para quien es dueño del Dialog y del formulario a la vez (si no, useDirty desde adentro) */
+  dirty?: boolean
+}) {
+  const dirty = React.useRef(false)
+  if (dirtyProp !== undefined) dirty.current = dirtyProp
+  const [asking, setAsking] = React.useState(false)
+  const change = React.useRef(onOpenChange)
+  change.current = onOpenChange
+  React.useEffect(() => { if (!open) { setAsking(false); dirty.current = false } }, [open])
+  React.useEffect(() => {
+    if (!open) return
+    const ask = () => { if (!dirty.current) return false; setAsking(true); return true }
+    dirtyGuards.add(ask)
+    return () => { dirtyGuards.delete(ask) }
+  }, [open])
+  const guard = React.useMemo<Guard>(() => ({
+    dirty,
+    asking,
+    keep: () => setAsking(false),
+    discard: () => { dirty.current = false; setAsking(false); change.current?.(false, undefined as never) },
+  }), [asking])
+  return (
+    <GuardContext.Provider value={guard}>
+      <DialogPrimitive.Root data-slot="dialog" open={open} {...props}
+        onOpenChange={(o, details) => {
+          if (!o && dirty.current) { setAsking(true); return }
+          onOpenChange?.(o, details)
+        }} />
+    </GuardContext.Provider>
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -31,7 +75,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/40 duration-300 sm:supports-backdrop-filter:backdrop-blur-sm data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-black/45 duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -70,6 +114,7 @@ function useSheetDrag(el: HTMLElement | null, close: () => void) {
         if (y < 8) return
         dragging = true; startY = e.touches[0].clientY; t0 = Date.now()
         el.style.transition = "none"
+        el.style.willChange = "transform" // la hoja va en su propia capa: sigue al dedo sin repintarse (también a 120 Hz)
         return
       }
       dy = Math.max(0, e.touches[0].clientY - startY)
@@ -88,7 +133,7 @@ function useSheetDrag(el: HTMLElement | null, close: () => void) {
       } else {
         el.style.transition = "transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)"
         el.style.transform = ""
-        window.setTimeout(() => { el.style.transition = "" }, 420)
+        window.setTimeout(() => { el.style.transition = ""; el.style.willChange = "" }, 420)
       }
     }
     el.addEventListener("touchstart", onStart, { passive: true })
@@ -105,10 +150,38 @@ function useSheetDrag(el: HTMLElement | null, close: () => void) {
   }, [el])
 }
 
+/** Campos de una línea a los que se puede saltar con «Siguiente» (en el orden en que se ven) */
+const lineFields = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLInputElement>("input")].filter((el) => isTextField(el) && !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null)
+
+/**
+ * Teclado en pantalla dentro de una hoja: la tecla Enter dice «Siguiente» si hay otro campo después y salta a él, o
+ * «Listo» en el último (y ahí guarda, como siempre). Solo en pantallas táctiles; en PC, Enter guarda como antes.
+ * No toca los campos que ya traen su propia tecla (`enterKeyHint`) ni las listas de opciones abiertas.
+ */
+const coarse = () => window.matchMedia("(pointer: coarse)").matches
+function setEnterHint(root: HTMLElement | null, el: EventTarget) {
+  if (!root || !(el instanceof HTMLInputElement) || !isTextField(el) || !coarse()) return
+  if (el.hasAttribute("enterkeyhint") && !el.hasAttribute("data-auto-hint")) return
+  const list = lineFields(root)
+  el.setAttribute("enterkeyhint", list.indexOf(el) < list.length - 1 ? "next" : "done")
+  el.setAttribute("data-auto-hint", "")
+}
+function enterToNext(root: HTMLElement | null, e: React.KeyboardEvent) {
+  const el = e.target
+  if (!root || e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing || !coarse()) return
+  if (!(el instanceof HTMLInputElement) || el.getAttribute("enterkeyhint") !== "next" || el.getAttribute("aria-expanded") === "true") return
+  const list = lineFields(root)
+  const next = list[list.indexOf(el) + 1]
+  if (next) { e.preventDefault(); next.focus() }
+}
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onFocus,
+  onKeyDown,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
@@ -116,19 +189,31 @@ function DialogContent({
   // el Popup se monta dentro de un portal, después del primer render: por eso un ref con estado y no un useRef
   const [popupEl, setPopupEl] = React.useState<HTMLDivElement | null>(null)
   const closeRef = React.useRef<HTMLButtonElement>(null)
+  const keepRef = React.useRef<HTMLButtonElement>(null)
+  const guard = React.useContext(GuardContext)
   useSheetDrag(popupEl, () => closeRef.current?.click())
+  // si se arrastró para cerrar y hay cambios, la hoja vuelve a su sitio y pregunta
+  React.useEffect(() => {
+    if (!guard?.asking || !popupEl) return
+    popupEl.style.transition = "transform 0.35s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease"
+    popupEl.style.transform = ""
+    popupEl.style.opacity = ""
+    keepRef.current?.focus()
+  }, [guard?.asking, popupEl])
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
         ref={setPopupEl}
         data-slot="dialog-content"
+        onFocus={(e) => { onFocus?.(e); setEnterHint(e.currentTarget, e.target) }}
+        onKeyDown={(e) => { onKeyDown?.(e); enterToNext(e.currentTarget, e) }}
         className={cn(
-          "fixed z-50 grid w-full grid-cols-[minmax(0,1fr)] gap-4 bg-popover p-4 [--sheet-pb:1rem] max-sm:[--sheet-pb:max(1rem,env(safe-area-inset-bottom))] text-sm text-popover-foreground ring-1 ring-border shadow-2xl shadow-black/30 outline-none duration-300 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 " +
+          "fixed z-50 grid w-full grid-cols-[minmax(0,1fr)] gap-4 bg-popover p-4 [--sheet-pb:1rem] max-sm:[--sheet-pb:max(1rem,env(safe-area-inset-bottom))] text-sm text-popover-foreground ring-1 ring-border float outline-none duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 " +
             // móvil: hoja inferior que sube desde abajo
-            "max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:duration-[380ms] max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:data-open:fade-in-100 max-sm:data-closed:fade-out-100 max-sm:rounded-t-2xl max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:data-open:slide-in-from-bottom-full max-sm:data-closed:slide-out-to-bottom-full " +
+            "max-sm:inset-x-0 max-sm:bottom-[var(--kb,0px)] max-sm:max-h-[min(92dvh,calc(var(--vvh,100dvh)-1.5rem))] max-sm:scroll-pt-4 max-sm:scroll-pb-24 max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:duration-[380ms] max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:data-open:fade-in-100 max-sm:data-closed:fade-out-100 max-sm:rounded-t-xl max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:data-open:slide-in-from-bottom-full max-sm:data-closed:slide-out-to-bottom-full " +
             // tablet / PC: diálogo centrado con zoom suave
-            "sm:top-1/2 sm:left-1/2 sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95",
+            "sm:top-1/2 sm:left-1/2 sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:data-open:zoom-in-[0.98] sm:data-closed:zoom-out-[0.98]",
           className
         )}
         {...props}
@@ -138,20 +223,32 @@ function DialogContent({
         </div>
         <DialogPrimitive.Close ref={closeRef} tabIndex={-1} aria-hidden className="hidden" />
         {children}
+        {guard?.asking && (
+          <div role="alertdialog" aria-labelledby="discard-title" aria-describedby="discard-desc" className="sheet-actions animate-rise z-20 space-y-3 sm:-mb-4 sm:rounded-b-xl">
+            <div>
+              <p id="discard-title" className="font-semibold">¿Salir sin guardar?</p>
+              <p id="discard-desc" className="text-sm text-muted-foreground">Lo que cambiaste en esta ventana se va a perder.</p>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button ref={keepRef} type="button" variant="ghost" onClick={guard.keep}>Seguir editando</Button>
+              <Button type="button" variant="destructive" onClick={guard.discard}>Salir sin guardar</Button>
+            </div>
+          </div>
+        )}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
             render={
               <Button
                 variant="ghost"
-                className="absolute top-2.5 right-2.5 rounded-md"
-                size="icon-sm"
+                className="absolute top-2 right-2 rounded-md"
+                size="icon"
               />
             }
           >
             <XIcon
             />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">Cerrar</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
@@ -189,7 +286,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
+          Cerrar
         </DialogPrimitive.Close>
       )}
     </div>
@@ -201,7 +298,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base leading-none font-medium",
+        "font-heading text-lg leading-tight font-semibold pr-10",
         className
       )}
       {...props}
@@ -227,6 +324,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  useDirty,
   DialogClose,
   DialogContent,
   DialogDescription,

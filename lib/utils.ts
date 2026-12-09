@@ -7,3 +7,41 @@ export function cn(...inputs: ClassValue[]) {
 
 // Dominio público (canonical, sitemap, robots). Si cambia, actualizar también next.config.mjs y los .html de public/.
 export const SITE_URL = 'https://misemestre.vercel.app'
+
+/** Cifra con coma decimal, como se escribe en Colombia: fmt(3.456) → "3,5"; fmt(12, 0) → "12". */
+export const fmt = (n: number, decimals = 1) =>
+  n.toLocaleString('es-CO', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+
+/** Fecha corta, igual en toda la app: "lun 3 nov". */
+export const fmtDate = (d: Date) =>
+  d.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]/g, '').replace(/ de /g, ' ')
+
+/** ¿Pidió menos movimiento el sistema o el ajuste de la app? (para animaciones hechas con JS) */
+export const reducedMotion = () =>
+  typeof window !== 'undefined' &&
+  (document.documentElement.dataset.motion === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+/**
+ * Lleva al elemento pedido en la dirección (?ver=<id>): lo desplaza al centro, le pone el foco y lo resalta un momento.
+ * Cada vista marca sus elementos con data-ver="<id>" (y tabIndex={-1} si no son enfocables); si hay dos (móvil y PC), se usa el visible.
+ */
+export function revealFromUrl() {
+  const url = new URL(window.location.href)
+  const id = url.searchParams.get('ver')
+  if (!id) return
+  url.searchParams.delete('ver')
+  window.history.replaceState(null, '', url)
+  reveal(id)
+}
+
+/** Lleva al elemento con data-ver="<id>" (el visible), le pone el foco y lo resalta un momento. */
+export function reveal(id: string) {
+  window.setTimeout(() => {
+    const el = [...document.querySelectorAll<HTMLElement>(`[data-ver="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length > 0)
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    el.focus({ preventScroll: true })
+    el.setAttribute('data-reveal', '')
+    window.setTimeout(() => el.removeAttribute('data-reveal'), 2400)
+  }, 120)
+}

@@ -8,7 +8,7 @@ export function OtherApps() {
   const dev = process.env.NODE_ENV === "development"
   return (
     <div className="mt-5 border-t pt-4 text-left">
-      <p className="mb-2 px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Del mismo autor</p>
+      <p className="mb-2 px-2 text-sm font-medium text-muted-foreground">Del mismo autor</p>
       <ul className="space-y-0.5">
         {OTHERS.map((a) => (
           <li key={a.name}>

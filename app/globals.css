@@ -4,18 +4,47 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/*
+ * Mi semestre · gris y negro neutros (como la versión original), acento índigo para lo activo y Enfoque,
+ * rojo solo para "ahora", lo vencido y lo perdido.
+ * Escala de letra: 13 / 16 / 20 / 24 / 32 (+48 para la cifra protagonista). Cuerpo de 16 px.
+ */
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jb), ui-monospace, monospace;
-  --animate-rise: rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-fade-in: fade 0.3s ease-out both;
-  --animate-slide-up: rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-scale-in: scale-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
-  --animate-pop: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
-  --animate-sheet: sheet 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
-  --animate-glow: glow 2.8s ease-in-out infinite;
+
+  /* Escala de letra: text-xs = 13 px (nada importante por debajo), text-sm y text-base = 16 px (cuerpo) */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.5rem;
+
+  /* Movimiento: acompaña sin distraer. Entradas cortas que suben unos píxeles, un leve rebote solo al confirmar algo */
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-rise: rise 0.34s var(--ease-out-soft) both;
+  --animate-fade-in: fade 0.2s ease-out both;
+  --animate-slide-up: rise 0.34s var(--ease-out-soft) both;
+  --animate-scale-in: settle 0.24s var(--ease-out-soft) both;
+  --animate-pop: pop 0.38s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  --animate-sheet: sheet 0.3s cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-glow: glow 2.4s ease-in-out infinite;
+
   --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-now: var(--now);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -47,148 +76,187 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Radios suaves (como la versión original): ~17 px para superficies, 12 px para controles, píldora para chips */
+  --radius-sm: 0.45rem;
+  --radius-md: 0.6rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.05rem;
+  --radius-2xl: 1.35rem;
+  --radius-3xl: 1.65rem;
+  --radius-4xl: 1.95rem;
 }
 
 :root {
   color-scheme: light;
-  --background: oklch(0.955 0 0);
-  --foreground: oklch(0.16 0 0);
-  --card: oklch(0.985 0 0);
-  --card-foreground: oklch(0.16 0 0);
-  --popover: oklch(0.985 0 0);
-  --popover-foreground: oklch(0.16 0 0);
-  --primary: oklch(0.18 0 0);
+  /* gris claro neutro, tinta casi negra; el índigo es solo acento (Enfoque, foco, lo activo) */
+  --background: oklch(0.962 0 0);
+  --foreground: oklch(0.17 0 0);
+  --card: oklch(0.992 0 0);
+  --card-foreground: oklch(0.17 0 0);
+  --popover: oklch(0.992 0 0);
+  --popover-foreground: oklch(0.17 0 0);
+  /* acento de Mi semestre (Mi Espacio = rosa, Mis finanzas = latón) */
+  --brand: oklch(0.5 0.17 275);
+  --brand-foreground: oklch(0.99 0 0);
+  /* acción principal: tinta negra, como en la versión original */
+  --primary: oklch(0.19 0 0);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.93 0 0);
-  --secondary-foreground: oklch(0.2 0 0);
-  --muted: oklch(0.93 0 0);
-  --muted-foreground: oklch(0.48 0 0);
-  --accent: oklch(0.92 0 0);
-  --accent-foreground: oklch(0.2 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.88 0 0);
-  --input: oklch(0.88 0 0);
-  --ring: oklch(0.5 0 0);
-  --chart-1: oklch(0.8 0 0);
-  --chart-2: oklch(0.6 0 0);
-  --chart-3: oklch(0.45 0 0);
-  --chart-4: oklch(0.35 0 0);
-  --chart-5: oklch(0.25 0 0);
+  --secondary: oklch(0.94 0 0);
+  --secondary-foreground: oklch(0.19 0 0);
+  --muted: oklch(0.94 0 0);
+  --muted-foreground: oklch(0.46 0 0);
+  --accent: oklch(0.93 0 0);
+  --accent-foreground: oklch(0.19 0 0);
+  /* rojo: borrar, errores, la hora actual y lo vencido. Rojo y ámbar van apagados (poca saturación) para no
+     cansar la vista cuando hay varios avisos; siguen con contraste AA sobre la tarjeta y el fondo */
+  --destructive: oklch(0.52 0.15 25);
+  --now: oklch(0.53 0.2 27);
+  --success: oklch(0.5 0.13 150);
+  --warning: oklch(0.52 0.09 62);
+  /* borde de superficie (decorativo) y borde de campo (≥3:1) */
+  --border: oklch(0.895 0 0);
+  --input: oklch(0.6 0 0);
+  --ring: oklch(0.5 0.17 275);
+  --chart-1: oklch(0.5 0.17 275);
+  --chart-2: oklch(0.62 0.12 275);
+  --chart-3: oklch(0.74 0.08 275);
+  --chart-4: oklch(0.84 0.05 275);
+  --chart-5: oklch(0.92 0.025 275);
   --radius: 0.75rem;
-  --sidebar: oklch(0.97 0 0);
-  --sidebar-foreground: oklch(0.16 0 0);
-  --sidebar-primary: oklch(0.18 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.92 0 0);
-  --sidebar-accent-foreground: oklch(0.2 0 0);
-  --sidebar-border: oklch(0.88 0 0);
-  --sidebar-ring: oklch(0.5 0 0);
-  /* acento propio de Mi semestre (Mi Espacio = rosa, Mis finanzas = latón) */
-  --brand: oklch(0.55 0.17 275);
-  --orb-a: rgb(0 0 0 / 0.035);
-  --orb-b: rgb(91 108 240 / 0.07);
-  --glass: rgb(250 250 250 / 0.78);
+  --sidebar: oklch(0.975 0 0);
+  --sidebar-foreground: oklch(0.17 0 0);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.925 0 0);
+  --sidebar-accent-foreground: oklch(0.17 0 0);
+  --sidebar-border: oklch(0.895 0 0);
+  --sidebar-ring: oklch(0.5 0.17 275);
+  /* colores de categoría de la agenda (texto y puntos legibles sobre fondo claro) */
+  --k-rose: #be123c;
+  --k-orange: #c2410c;
+  --k-amber: #b45309;
+  --k-emerald: #047857;
+  --k-sky: #0369a1;
+  --k-indigo: #4f46e5;
+  --k-violet: #7c3aed;
+  --k-slate: #475569;
+  /* tinta fija para texto sobre los pasteles de materia */
+  --subject-ink: oklch(0.19 0 0);
   --shine: rgb(255 255 255 / 0.9);
-  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 32px -16px rgb(0 0 0 / 0.2);
+  /* profundidad: las tarjetas apenas se separan del fondo; lo que flota (hojas, menús, botón +) lleva más sombra */
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 10px 28px -18px rgb(0 0 0 / 0.22);
+  --float-shadow: 0 2px 6px rgb(0 0 0 / 0.08), 0 16px 40px -16px rgb(0 0 0 / 0.3);
 }
 
 /* El tema (sistema/claro/oscuro) lo resuelve lib/settings.tsx y lo deja en <html data-theme> */
 :root[data-theme="dark"] {
-    color-scheme: dark;
-    --background: oklch(0.13 0 0);
-    --foreground: oklch(0.95 0 0);
-    --card: oklch(0.175 0 0);
-    --card-foreground: oklch(0.95 0 0);
-    --popover: oklch(0.2 0 0);
-    --popover-foreground: oklch(0.95 0 0);
-    --primary: oklch(0.96 0 0);
-    --primary-foreground: oklch(0.15 0 0);
-    --secondary: oklch(0.24 0 0);
-    --secondary-foreground: oklch(0.95 0 0);
-    --muted: oklch(0.22 0 0);
-    --muted-foreground: oklch(0.68 0 0);
-    --accent: oklch(0.27 0 0);
-    --accent-foreground: oklch(0.95 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 9%);
-    --input: oklch(1 0 0 / 13%);
-    --ring: oklch(0.65 0 0);
-    --sidebar: oklch(0.155 0 0);
-    --sidebar-foreground: oklch(0.95 0 0);
-    --sidebar-primary: oklch(0.96 0 0);
-    --sidebar-primary-foreground: oklch(0.15 0 0);
-    --sidebar-accent: oklch(0.27 0 0);
-    --sidebar-accent-foreground: oklch(0.95 0 0);
-    --sidebar-border: oklch(1 0 0 / 9%);
-    --sidebar-ring: oklch(0.65 0 0);
-    --brand: oklch(0.74 0.12 275);
-    --orb-a: rgb(255 255 255 / 0.03);
-    --orb-b: rgb(139 156 255 / 0.1);
-    --glass: rgb(26 26 26 / 0.78);
-    --shine: rgb(255 255 255 / 0.05);
-    --card-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 20px 40px -22px rgb(0 0 0 / 0.8);
+  color-scheme: dark;
+  /* negro y gris neutros (sin tinte azul) */
+  --background: oklch(0.135 0 0);
+  --foreground: oklch(0.96 0 0);
+  --card: oklch(0.18 0 0);
+  --card-foreground: oklch(0.96 0 0);
+  --popover: oklch(0.21 0 0);
+  --popover-foreground: oklch(0.96 0 0);
+  --brand: oklch(0.75 0.12 275);
+  --brand-foreground: oklch(0.15 0 0);
+  --primary: oklch(0.96 0 0);
+  --primary-foreground: oklch(0.15 0 0);
+  --secondary: oklch(0.235 0 0);
+  --secondary-foreground: oklch(0.96 0 0);
+  --muted: oklch(0.235 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.26 0 0);
+  --accent-foreground: oklch(0.96 0 0);
+  --destructive: oklch(0.75 0.11 24);
+  --now: oklch(0.72 0.16 25);
+  --success: oklch(0.78 0.13 150);
+  --warning: oklch(0.8 0.085 75);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(0.52 0 0);
+  --ring: oklch(0.75 0.12 275);
+  --chart-1: oklch(0.75 0.12 275);
+  --chart-2: oklch(0.62 0.1 275);
+  --chart-3: oklch(0.5 0.08 275);
+  --chart-4: oklch(0.4 0.05 275);
+  --chart-5: oklch(0.32 0.03 275);
+  --sidebar: oklch(0.155 0 0);
+  --sidebar-foreground: oklch(0.96 0 0);
+  --sidebar-accent: oklch(0.25 0 0);
+  --sidebar-accent-foreground: oklch(0.96 0 0);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.75 0.12 275);
+  --k-rose: #fb7185;
+  --k-orange: #fb923c;
+  --k-amber: #fbbf24;
+  --k-emerald: #34d399;
+  --k-sky: #38bdf8;
+  --k-indigo: #818cf8;
+  --k-violet: #a78bfa;
+  --k-slate: #94a3b8;
+  --subject-ink: oklch(0.96 0 0);
+  --shine: rgb(255 255 255 / 0.05);
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 20px 40px -24px rgb(0 0 0 / 0.8);
+  --float-shadow: 0 2px 6px rgb(0 0 0 / 0.35), 0 20px 44px -18px rgb(0 0 0 / 0.8);
 }
 
-@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes fade { from { opacity: 0; } }
-@keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-@keyframes scale-in { from { opacity: 0; transform: scale(0.94); } }
+@keyframes settle { from { opacity: 0; transform: scale(0.96); } }
+@keyframes pop { 0% { opacity: 0; transform: scale(0.6); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes sheet { from { transform: translateY(100%); } }
-@keyframes glow { 50% { opacity: 0.4; } }
-@keyframes ripple { from { transform: scale(0.7); opacity: 0.7; } to { transform: scale(2.4); opacity: 0; } }
-.ripple { animation: ripple 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; pointer-events: none; }
-/* Modo enfoque: fondo que se mueve lento, anillo que «respira» y barras que crecen */
-@keyframes drift-a { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(8%, 6%) scale(1.08); } }
-@keyframes drift-b { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-6%, -8%) scale(1.05); } }
-@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
-.drift-a { animation: drift-a 14s ease-in-out infinite; will-change: transform; }
-.drift-b { animation: drift-b 18s ease-in-out infinite; will-change: transform; }
-.breathe { display: inline-block; animation: breathe 4s ease-in-out infinite; }
-.bar-grow { transform-origin: bottom; animation: grow 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.bar-fill { transform-origin: left; animation: fill 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
-@keyframes drop { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+@keyframes glow { 50% { opacity: 0.45; } }
+@keyframes ripple { from { transform: scale(0.8); opacity: 0.6; } to { transform: scale(2); opacity: 0; } }
+.ripple { animation: ripple 0.6s var(--ease-out-soft) both; pointer-events: none; }
+.bar-grow { transform-origin: bottom; animation: grow 0.3s var(--ease-out-soft) both; }
+.bar-fill { transform-origin: left; animation: fill 0.3s var(--ease-out-soft) both; }
 @keyframes grow { from { transform: scaleY(0); } }
 @keyframes fill { from { transform: scaleX(0); } }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 @layer base {
-  * { @apply border-border outline-ring/50; }
+  * { @apply border-border; }
   html { @apply font-sans antialiased; -webkit-tap-highlight-color: transparent; text-size-adjust: 100%; }
   body {
-    @apply text-foreground;
-    background:
-      radial-gradient(60rem 40rem at 110% -10%, var(--orb-b), transparent 60%),
-      radial-gradient(50rem 35rem at -20% 110%, var(--orb-a), transparent 60%),
-      var(--background);
-    background-attachment: fixed;
+    @apply bg-background text-base text-foreground;
     min-height: 100dvh;
   }
   button, [role="button"], a { touch-action: manipulation; }
-  ::selection { background: color-mix(in oklab, var(--foreground) 25%, transparent); }
+  ::selection { background: color-mix(in oklab, var(--brand) 28%, transparent); }
+  input, textarea { caret-color: var(--brand); }
+  /* Foco visible igual en toda la app: contorno sólido de 2 px en la tinta índigo (≥3:1 en ambos temas) */
+  :focus-visible { outline: 2px solid var(--focus, var(--ring)) !important; outline-offset: 2px; }
+  /* En los campos donde se escribe, el foco es el mismo campo: borde índigo y un halo suave (sin doble marco) */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible, textarea:focus-visible, select:focus-visible {
+    outline: none !important; border-color: var(--focus, var(--ring)); box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus, var(--ring)) 22%, transparent);
+  }
+  /* Al tocar algo se hunde un poco: confirma el toque sin esperar a la respuesta (en capa base: las utilidades mandan) */
+  @media (prefers-reduced-motion: no-preference) {
+    button, [role="button"], a { transition-property: scale, background-color, color, border-color, opacity; transition-duration: 0.15s; }
+    button:not(:disabled):active, [role="button"]:active, a:active { scale: 0.98; }
+  }
+  /* Barras de desplazamiento discretas */
+  html { scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent; }
 }
 
 @layer components {
-  .glass {
-    background: var(--glass);
-    border: 1px solid var(--border);
-  }
-  .grad { background-image: linear-gradient(135deg, oklch(0.86 0.07 275), oklch(0.62 0.16 275)); color: oklch(0.18 0.05 275); }
-  .grad-text {
-    background-image: linear-gradient(120deg, var(--foreground), var(--muted-foreground));
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
-  .num { font-family: var(--font-jb), ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+  .num { font-family: var(--font-jb), ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
   .skeleton {
     background: linear-gradient(90deg, transparent 0, var(--shine) 50%, transparent 100%), var(--muted);
     background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
   }
+  /* Sello de la app (logo, avatar): índigo sólido, sin degradado */
+  .brand-fill { background: var(--brand); color: var(--brand-foreground); }
+  /* Superficie de materia (bloques del horario, chips): pastel en claro; en oscuro, relleno translúcido con el borde
+     del color y texto claro. Uso: style={subjectVars(materia)} + clase "subject-fill" (ver lib/horario-data.ts) */
+  .subject-fill { background: var(--sbg); border-color: var(--sb); color: var(--subject-ink); }
+  [data-theme="dark"] .subject-fill { background: color-mix(in oklab, var(--sbg) 24%, var(--card)); }
+  /* Elemento al que se llegó desde un aviso o un enlace (?ver=): se resalta un momento */
+  [data-reveal] { background-color: color-mix(in oklab, var(--brand) 12%, var(--card)) !important; transition: background-color 0.6s ease; }
+  /* Profundidad: tarjeta (apenas separada del fondo) y elemento flotante (hojas, menús, botón +) */
+  .surface { box-shadow: var(--card-shadow); }
+  .float { box-shadow: var(--float-shadow); }
 }
 
 /* Impresión del horario: solo se muestra #print-root (ver components/horario-print.tsx) */
@@ -200,7 +268,7 @@
   #print-root { display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
-/* Área táctil mínima: amplía el botón con un pseudo-elemento, sin mover nada del diseño */
+/* Área táctil mínima de 44 px: amplía el botón con un pseudo-elemento, sin mover nada del diseño */
 @media (pointer: coarse) {
   .tap { position: relative; }
   .tap::after { content: ""; position: absolute; inset: -0.6rem; }
@@ -209,33 +277,109 @@
 :root { --appbar-h: calc(3.5rem + env(safe-area-inset-top)); }
 @media (min-width: 1024px) { :root { --appbar-h: 0px; } }
 
-/* Entrada escalonada: los hijos directos aparecen uno tras otro (los primeros 10) */
-.stagger > * { animation: rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.stagger > :nth-child(2) { animation-delay: 45ms; }
-.stagger > :nth-child(3) { animation-delay: 90ms; }
-.stagger > :nth-child(4) { animation-delay: 135ms; }
-.stagger > :nth-child(5) { animation-delay: 180ms; }
-.stagger > :nth-child(6) { animation-delay: 225ms; }
-.stagger > :nth-child(7) { animation-delay: 270ms; }
-.stagger > :nth-child(8) { animation-delay: 315ms; }
-.stagger > :nth-child(9) { animation-delay: 360ms; }
-.stagger > :nth-child(n + 10) { animation-delay: 400ms; }
+/* Color de énfasis elegido en Ajustes (lib/settings.tsx): cambia --brand y el anillo de foco; las materias no se tocan.
+   Claro: L≈0,5 (texto de color sobre blanco ≥ 4,5:1). Oscuro: L≈0,75–0,8 (texto de color sobre negro ≥ 4,5:1).
+   Se puede poner data-accent en cualquier elemento (las muestras de Ajustes lo usan para pintarse con su color). */
+[data-accent="indigo"] { --brand: oklch(0.5 0.17 275); }
+[data-accent="blue"] { --brand: oklch(0.5 0.15 255); }
+[data-accent="teal"] { --brand: oklch(0.5 0.09 200); }
+[data-accent="green"] { --brand: oklch(0.5 0.12 150); }
+[data-accent="orange"] { --brand: oklch(0.53 0.14 48); }
+[data-accent="red"] { --brand: oklch(0.52 0.19 22); }
+[data-accent="pink"] { --brand: oklch(0.53 0.19 355); }
+[data-accent="violet"] { --brand: oklch(0.5 0.2 300); }
+:is([data-theme="dark"][data-accent="indigo"], [data-theme="dark"] [data-accent="indigo"]) { --brand: oklch(0.75 0.12 275); }
+:is([data-theme="dark"][data-accent="blue"], [data-theme="dark"] [data-accent="blue"]) { --brand: oklch(0.76 0.12 250); }
+:is([data-theme="dark"][data-accent="teal"], [data-theme="dark"] [data-accent="teal"]) { --brand: oklch(0.8 0.1 195); }
+:is([data-theme="dark"][data-accent="green"], [data-theme="dark"] [data-accent="green"]) { --brand: oklch(0.8 0.13 150); }
+:is([data-theme="dark"][data-accent="orange"], [data-theme="dark"] [data-accent="orange"]) { --brand: oklch(0.8 0.12 60); }
+:is([data-theme="dark"][data-accent="red"], [data-theme="dark"] [data-accent="red"]) { --brand: oklch(0.74 0.15 22); }
+:is([data-theme="dark"][data-accent="pink"], [data-theme="dark"] [data-accent="pink"]) { --brand: oklch(0.78 0.13 355); }
+:is([data-theme="dark"][data-accent="violet"], [data-theme="dark"] [data-accent="violet"]) { --brand: oklch(0.76 0.13 300); }
+:root[data-accent], [data-accent] { --ring: var(--brand); }
 
-/* Elevación suave al pasar el cursor (solo donde hay cursor) */
-.lift { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease; }
+/* Enfoque a pantalla completa: mientras corre, el fondo es un degradado del color de énfasis (en descanso, verde) con
+   dos manchas de luz que se desplazan despacio. Solo se mueven con translate, que lo hace la tarjeta gráfica: no cuesta
+   batería, no traba celulares sencillos y va a la frecuencia de la pantalla (también 120 Hz). Sin rotar ni escalar,
+   para que no tenga que volver a dibujarlas. En pausa se quedan quietas; con movimiento reducido, el degradado queda fijo. */
+.focus-sky {
+  position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+  --sky: var(--brand); --sky-a: 34%;
+  background: color-mix(in oklab, var(--sky) 9%, var(--background));
+}
+[data-theme="dark"] .focus-sky { --sky-a: 44%; background: color-mix(in oklab, var(--sky) 13%, var(--background)); }
+.focus-sky::before, .focus-sky::after {
+  content: ""; position: absolute; width: 80vmax; height: 80vmax; border-radius: 50%; will-change: transform;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--sky) var(--sky-a), transparent), transparent);
+  animation: drift-a 17s ease-in-out infinite alternate;
+}
+.focus-sky::before { left: -36vmax; top: -32vmax; }
+.focus-sky::after { right: -36vmax; bottom: -32vmax; animation-name: drift-b; animation-duration: 23s; }
+/* la segunda mancha, un tono vecino del mismo color (más vida sin salirse del color elegido) */
+@supports (color: oklch(from red l c h)) {
+  .focus-sky::after { background: radial-gradient(closest-side, color-mix(in oklab, oklch(from var(--sky) l c calc(h + 35)) var(--sky-a), transparent), transparent); }
+}
+.focus-sky[data-break] { --sky: oklch(0.6 0.12 160); }
+[data-theme="dark"] .focus-sky[data-break] { --sky: oklch(0.75 0.12 160); }
+.focus-sky[data-paused]::before, .focus-sky[data-paused]::after { animation-play-state: paused; }
+@keyframes drift-a { to { transform: translate3d(24vmax, 30vmax, 0); } }
+@keyframes drift-b { to { transform: translate3d(-26vmax, -24vmax, 0); } }
+
+/* Letra muy grande en el celular (desde ~125 % en 360 px, o un zoom grande): caben menos de 18rem de ancho.
+   Como en Android (dp/sp) y en Apple: el texto crece, pero márgenes, huecos, iconos y controles no (--spacing en px),
+   y el texto se parte en líneas en vez de cortarse con «…». Con la variante tight: se reacomoda lo que aun así no cabe. */
+@custom-variant tight (@media (width < 18rem));
+@media (width < 18rem) {
+  :root { --spacing: 4px; --appbar-h: calc(56px + env(safe-area-inset-top)); }
+  body { overflow-wrap: break-word; hyphens: auto; }
+  .truncate { white-space: normal; }
+  [class*="line-clamp-"] { display: block; -webkit-line-clamp: unset; }
+  .pb-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  /* botones con texto, segmentos y chips crecen con su texto en vez de cortarlo o salirse; los grupos se parten en filas */
+  [data-slot="button"]:not([data-size^="icon"]), [role="radio"], [aria-pressed] { height: auto; min-height: 44px; padding-block: 4px; white-space: normal; }
+  [role="radiogroup"]:not(.grid):not(.no-scrollbar) { flex-wrap: wrap; }
+  [data-slot="button"] { flex-shrink: 1; min-width: 0; }
+  .sheet-actions, .sheet-actions > div { flex-wrap: wrap; justify-content: flex-end; }
+}
+
+/* Entrada de una vista: los bloques suben en cascada corta (40 ms entre uno y otro, máximo ~0,3 s en total) */
+.stagger > * { animation: rise 0.34s var(--ease-out-soft) both; }
+.stagger > :nth-child(2) { animation-delay: 40ms; }
+.stagger > :nth-child(3) { animation-delay: 80ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; }
+.stagger > :nth-child(5) { animation-delay: 160ms; }
+.stagger > :nth-child(6) { animation-delay: 200ms; }
+.stagger > :nth-child(7) { animation-delay: 240ms; }
+.stagger > :nth-child(n + 8) { animation-delay: 280ms; }
+
+
+/* Teclado abierto (lib/use-keyboard.ts): como en las apps del sistema, la barra inferior y el botón + se apartan
+   mientras se escribe, y el aviso con «Deshacer» baja hasta quedar sobre el teclado */
+html[data-kb] .kb-hide { display: none; }
+html[data-kb] .kb-toast { bottom: calc(var(--kb, 0px) + 0.75rem); }
+
+/* Al pasar el cursor por una fila: solo cambia el fondo (sin levantar ni sombra) */
+.lift { transition: background-color 0.15s ease, opacity 0.2s ease; }
 @media (hover: hover) {
-  .lift:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -14px rgb(0 0 0 / 0.5); }
+  .lift:hover { background-color: color-mix(in oklab, var(--foreground) 3%, var(--card)); }
+}
+/* Lista agrupada: las filas van juntas en un bloque, separadas por una línea (como Calendario, Contactos o Ajustes).
+   En el celular se usa con max-sm:rows / max-md:rows; desde ahí cada elemento vuelve a ser su propia tarjeta. */
+@utility rows {
+  overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-xl); background-color: var(--card); box-shadow: var(--card-shadow);
+  & > * + * { border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent); }
 }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
-.pb-nav { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+.pb-nav { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { .pb-nav { padding-bottom: 3rem; } }
 
+/* Movimiento reducido (del sistema o del ajuste de la app): sin animaciones ni transiciones decorativas */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation: none !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
-  animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important;
+  animation: none !important; transition-duration: 0s !important; scroll-behavior: auto !important;
 }
 
 /* Fila de acciones de formularios en hojas/diálogos: se queda a la vista al desplazar (móvil: al alcance del pulgar) */

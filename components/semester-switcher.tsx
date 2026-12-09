@@ -54,8 +54,8 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
     <>
       <button type="button" onClick={show} aria-label={`Semestre ${active.name}. Cambiar de semestre`}
         className={cn("tap group/sem inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-foreground/30 hover:text-foreground active:scale-95", className)}>
-        <CalendarRange className="size-3.5 shrink-0" />
-        <span className="num truncate"><span className="max-[420px]:hidden">Semestre </span>{active.name}</span>
+        <CalendarRange className="size-3.5 shrink-0 max-[400px]:hidden tight:!block" />
+        <span className="num truncate tight:sr-only"><span className="max-[420px]:hidden">Semestre </span>{active.name}</span>
         <ChevronDown className="size-3.5 shrink-0 opacity-60 transition-transform group-hover/sem:translate-y-px" />
       </button>
 
@@ -117,7 +117,7 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
           {creating ? (
             <form onSubmit={(e) => { e.preventDefault(); create() }} className="animate-rise space-y-3 rounded-xl border bg-muted/30 p-3">
               <div className="space-y-1.5">
-                <label htmlFor="new-semester" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nombre del nuevo semestre</label>
+                <label htmlFor="new-semester" className="text-sm font-medium">Nombre del nuevo semestre</label>
                 <Input id="new-semester" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej. 2027-1" maxLength={24} />
               </div>
               <p className="text-xs text-muted-foreground">Empieza desde cero, sin materias ni profesores. La regla de faltas se mantiene; lo de {active.name} queda guardado y puedes volver a verlo cuando quieras.</p>

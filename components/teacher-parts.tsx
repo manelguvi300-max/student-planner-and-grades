@@ -1,18 +1,19 @@
 "use client"
 
 import { useState, useRef, useEffect } from "react"
-import { Plus, Mail, Phone, MapPin, Copy, Check, X } from "lucide-react"
+import { Plus, Mail, Phone, MapPin, Copy, Check, X, UserRound } from "lucide-react"
 import { MultiPicker } from "./multi-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
+import { TimeSelect } from "@/components/ui/time-select"
 import { cn } from "@/lib/utils"
+import { useDirty } from "@/components/ui/dialog"
 import {
-  DAYS, TEACHER_ROLES, initials, minutesToTime, timeToMinutes, subjectsOf,
+  DAYS, DAY_SHORT, TEACHER_ROLES, initials, subjectsOf,
   type ClassSession, type OfficeSlot, type Subject, type Teacher,
 } from "@/lib/horario-data"
 
-const DAY_SHORT = ["L", "M", "Mi", "J", "V"]
-const SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie"]
 
 /* ───────────── Pequeños bloques reutilizables ───────────── */
 
@@ -87,7 +88,7 @@ export function deleteTeacher(ops: TeacherOps, teacherId: string) {
 /* ───────────── Horarios de asesoría ───────────── */
 
 const slotSort = (a: OfficeSlot, b: OfficeSlot) => a.day - b.day || a.start - b.start
-export const slotText = (sl: OfficeSlot, timeLabel: (m: number) => string) => `${SHORT[sl.day]} ${timeLabel(sl.start)}–${timeLabel(sl.end)}`
+export const slotText = (sl: OfficeSlot, timeLabel: (m: number) => string) => `${DAY_SHORT[sl.day]} ${timeLabel(sl.start)}–${timeLabel(sl.end)}`
 
 function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingRef, startOpen }: {
   slots: OfficeSlot[]
@@ -139,43 +140,45 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
       )}
       {open ? (
         <div className="animate-rise space-y-3 rounded-xl border bg-muted/30 p-3">
-          <div className="flex gap-1.5" role="group" aria-label="Días de la asesoría">
+          <div className="grid grid-cols-7 gap-1" role="group" aria-label="Días de la asesoría">
             {DAYS.map((name, i) => {
               const on = days.includes(i)
               return (
                 <button key={name} type="button" aria-pressed={on} aria-label={name} title={name}
                   onClick={() => setDays((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))}
-                  className={cn("grid h-9 flex-1 place-items-center rounded-lg border text-sm font-semibold transition active:scale-95", on ? "border-foreground bg-foreground text-background" : "bg-background text-muted-foreground hover:text-foreground")}>
+                  className={cn("grid h-10 place-items-center rounded-md border text-sm font-semibold transition-colors pointer-coarse:h-11", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
                   {DAY_SHORT[i]}
                 </button>
               )
             })}
           </div>
           <div className="flex items-center gap-2">
-            <Input type="time" aria-label="Desde" value={minutesToTime(start)} onChange={(e) => e.target.value && changeStart(timeToMinutes(e.target.value))} />
-            <span className="text-sm text-muted-foreground">a</span>
-            <Input type="time" aria-label="Hasta" value={minutesToTime(Math.max(0, Math.min(end, 24 * 60 - 1)))} onChange={(e) => e.target.value && setEnd(timeToMinutes(e.target.value))} />
+            <TimeSelect aria-label="Desde" value={start} label={timeLabel} from={6 * 60} to={22 * 60} onChange={(m) => m !== null && changeStart(m)} className="flex-1" />
+            <span className="text-muted-foreground">a</span>
+            <TimeSelect aria-label="Hasta" value={Math.min(end, 23 * 60 + 45)} label={timeLabel} from={6 * 60} to={23 * 60} onChange={(m) => m !== null && setEnd(m)} className="flex-1" />
           </div>
-          {end <= start && <p className="text-xs text-destructive">La hora de fin debe ser después de la de inicio.</p>}
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">Elige uno o varios días con la misma hora.</span>
-            <div className="flex gap-2">
+          {end <= start && <p className="text-sm text-destructive">La hora de fin debe ser después de la de inicio.</p>}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm text-muted-foreground">Puedes elegir varios días con la misma hora.</span>
+            <div className="ml-auto flex gap-2">
               <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
               <Button type="button" size="sm" onClick={add} disabled={!valid}>Agregar</Button>
             </div>
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-dashed px-3 text-sm text-muted-foreground transition hover:border-foreground/40 hover:text-foreground">
-          <Plus className="size-4" />Agregar horario de asesoría
+        <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-dashed px-3 font-medium text-muted-foreground transition hover:border-foreground/40 hover:text-foreground">
+          <Plus className="size-4" />{slots.length ? "Agregar otro horario" : "Agregar horario de asesoría"}
         </button>
       )}
-      <Input id="t-hours" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota (opcional): previa cita por correo…" aria-label="Nota de asesorías" />
+      <Input id="t-hours" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota: previa cita por correo…" aria-label="Nota de asesorías" />
     </div>
   )
 }
 
 /* ───────────── Formulario de profesor ───────────── */
+
+const H = ({ children }: { children: React.ReactNode }) => <h3 className="text-sm font-semibold text-muted-foreground">{children}</h3>
 
 export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, focus, onSave, onCancel }: {
   teacher?: Teacher
@@ -199,6 +202,10 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
   const [tried, setTried] = useState(false)
   const [customRole, setCustomRole] = useState(() => !!teacher?.role && !TEACHER_ROLES.includes(teacher.role))
 
+  const snap = JSON.stringify([name.trim(), role.trim(), email.trim(), phone.trim(), office.trim(), hours.trim(), slots, subjectIds])
+  const [initialSnap] = useState(snap)
+  useDirty(snap !== initialSnap)
+
   const nameOk = name.trim().length > 0
   const emailOk = email.trim() === "" || /^\S+@\S+\.\S+$/.test(email.trim())
 
@@ -211,41 +218,46 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
     onSave({ name: name.trim(), role: clean(role), email: clean(email), phone: clean(phone), office: clean(office), hours: clean(hours), slots: all.length ? all : undefined }, subjectIds)
   }
 
-  const H = ({ children }: { children: React.ReactNode }) => <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>
-  const field = (icon: React.ReactNode, input: React.ReactNode) => (
-    <div className="flex items-center gap-3"><span className="text-muted-foreground">{icon}</span><div className="min-w-0 flex-1">{input}</div></div>
-  )
+  const chip = (on: boolean) => cn("inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium transition-colors pointer-coarse:h-10", on ? "border-foreground bg-foreground text-background" : "border-input text-muted-foreground hover:text-foreground")
 
   // Misma estructura que la ficha del profesor: cabecera → contacto → asesorías → materias
   return (
     <form onSubmit={submit} className="animate-fade-in space-y-5">
       <div className="flex items-start gap-3">
-        <Avatar name={name || "?"} color={subjects.find((s) => s.id === subjectIds[0]) ?? { bg: "#e5e7eb", border: "#9ca3af" }} size="size-12" />
-        <div className="min-w-0 flex-1 space-y-2 pr-6">
-          <Input id="t-name" aria-label="Nombre" autoFocus={!focus} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del profesor" aria-invalid={tried && !nameOk} className="h-11 text-base font-semibold" />
-          {tried && !nameOk && <p className="text-xs text-destructive">Escribe el nombre del profesor.</p>}
+        {name.trim()
+          ? <Avatar name={name} color={subjects.find((s) => s.id === subjectIds[0]) ?? { bg: "#e5e7eb", border: "#9ca3af" }} size="size-12" />
+          : <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><UserRound className="size-5" /></span>}
+        <div className="min-w-0 flex-1 space-y-2.5 pr-6">
+          <Input id="t-name" aria-label="Nombre" autoFocus={!focus} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del profesor" aria-invalid={tried && !nameOk} aria-describedby={tried && !nameOk ? "t-name-error" : undefined} className="h-12 text-lg font-semibold placeholder:font-normal" />
+          {tried && !nameOk && <p id="t-name-error" className="-mt-1 text-sm text-destructive">Escribe el nombre del profesor.</p>}
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rol">
             {TEACHER_ROLES.map((r) => (
-              <button key={r} type="button" onClick={() => { setRole(role === r ? "" : r); setCustomRole(false) }} aria-pressed={role === r && !customRole}
-                className={cn("min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition", role === r && !customRole ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
+              <button key={r} type="button" onClick={() => { setRole(role === r ? "" : r); setCustomRole(false) }} aria-pressed={role === r && !customRole} className={chip(role === r && !customRole)}>
                 {r}
               </button>
             ))}
-            <button type="button" onClick={() => { setCustomRole((v) => !v); if (!customRole && TEACHER_ROLES.includes(role)) setRole("") }} aria-pressed={customRole}
-              className={cn("min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition", customRole ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
+            <button type="button" onClick={() => { setCustomRole((v) => !v); if (!customRole && TEACHER_ROLES.includes(role)) setRole("") }} aria-pressed={customRole} className={chip(customRole)}>
               Otro…
             </button>
           </div>
-          {customRole && <Input autoFocus value={role} onChange={(e) => setRole(e.target.value)} placeholder="Ej: Asistente, Invitado…" maxLength={30} aria-label="Rol" />}
+          {customRole && <Input autoFocus value={role} onChange={(e) => setRole(e.target.value)} placeholder="Ej.: Asistente, Invitado…" maxLength={30} aria-label="Rol" />}
         </div>
       </div>
 
-      <section className="space-y-2.5 rounded-xl border bg-card p-3">
-        {field(<Mail className="size-4" />, <Input id="t-email" type="email" inputMode="email" aria-label="Correo" autoFocus={focus === "contact"} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo" aria-invalid={tried && !emailOk} />)}
-        {tried && !emailOk && <p className="pl-7 text-xs text-destructive">Revisa el correo.</p>}
-        {field(<Phone className="size-4" />, <Input id="t-phone" type="tel" inputMode="tel" aria-label="Teléfono" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Teléfono" />)}
-        {field(<MapPin className="size-4" />, <Input id="t-office" aria-label="Oficina" value={office} onChange={(e) => setOffice(e.target.value)} placeholder="Oficina (ej: Bloque B, 305)" />)}
-      </section>
+      <div className="space-y-1.5">
+        <FieldGroup>
+          <FieldRow icon={<Mail />}>
+            <Input id="t-email" type="email" inputMode="email" autoComplete="off" aria-label="Correo" autoFocus={focus === "contact"} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo" aria-invalid={tried && !emailOk} aria-describedby={tried && !emailOk ? "t-email-error" : undefined} className={cn(BARE, tried && !emailOk && "text-destructive")} />
+          </FieldRow>
+          <FieldRow icon={<Phone />}>
+            <Input id="t-phone" type="tel" inputMode="tel" autoComplete="off" aria-label="Teléfono" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Teléfono" className={BARE} />
+          </FieldRow>
+          <FieldRow icon={<MapPin />}>
+            <Input id="t-office" aria-label="Oficina" value={office} onChange={(e) => setOffice(e.target.value)} placeholder="Oficina (ej.: Bloque B, 305)" className={BARE} />
+          </FieldRow>
+        </FieldGroup>
+        {tried && !emailOk && <p id="t-email-error" className="text-sm text-destructive">Revisa el correo: le falta algo como «@» o «.co».</p>}
+      </div>
 
       <section className="space-y-2">
         <H>Asesorías</H>
@@ -255,7 +267,7 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
       <section className="space-y-2">
         <H>Materias que da</H>
         {subjects.length === 0 ? (
-          <p className="text-xs text-muted-foreground">Aún no tienes materias. Podrás asignarlas después.</p>
+          <p className="text-sm text-muted-foreground">Aún no tienes materias. Podrás asignarlas después.</p>
         ) : (
           <MultiPicker variant="rows" noun="materia" value={subjectIds} onChange={setSubjectIds}
             items={subjects.map((sb) => ({

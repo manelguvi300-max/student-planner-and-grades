@@ -23,6 +23,9 @@ export const DEFAULT_PREFS: PlanPrefs = { end: 12, start: 6, free: "any", w: { g
 export type PdfItem = { t: string; x0: number; x1: number; y: number; h: number }
 
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/"
+// Huellas SRI publicadas por cdnjs: si alguien cambiara esos archivos en el CDN, el navegador no los ejecuta.
+const PDFJS_SRI = "sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ=="
+const WORKER_SRI = "sha512-BbrZ76UNZq5BhH7LL7pn9A4TKQpQeNCHOo65/akfelcIBbcVvYWOFQKPXIrykE3qZxYjmDX573oa4Ywsc7rpTw=="
 type PdfJs = { getDocument: (o: { data: ArrayBuffer }) => { promise: Promise<any> }; GlobalWorkerOptions: { workerSrc: string } } // eslint-disable-line @typescript-eslint/no-explicit-any
 let pdfjs: Promise<PdfJs> | null = null
 
@@ -30,12 +33,21 @@ let pdfjs: Promise<PdfJs> | null = null
 function loadPdfJs(): Promise<PdfJs> {
   return (pdfjs ??= new Promise<PdfJs>((resolve, reject) => {
     const w = window as unknown as { pdfjsLib?: PdfJs }
-    const ready = () => { w.pdfjsLib!.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; resolve(w.pdfjsLib!) }
-    if (w.pdfjsLib) return ready()
+    const fail = () => { pdfjs = null; reject(new Error("No se pudo cargar el lector de PDF. Revisa tu conexión.")) }
+    // El worker también se verifica: se baja con su huella y corre desde una copia local (blob:)
+    const ready = () => fetch(PDFJS + "pdf.worker.min.js", { integrity: WORKER_SRI })
+      .then((r) => r.text())
+      .then((code) => {
+        w.pdfjsLib!.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: "text/javascript" }))
+        resolve(w.pdfjsLib!)
+      }, fail)
+    if (w.pdfjsLib) return void ready()
     const s = document.createElement("script")
     s.src = PDFJS + "pdf.min.js"
-    s.onload = ready
-    s.onerror = () => { pdfjs = null; reject(new Error("No se pudo cargar el lector de PDF. Revisa tu conexión.")) }
+    s.integrity = PDFJS_SRI
+    s.crossOrigin = "anonymous"
+    s.onload = () => void ready()
+    s.onerror = fail
     document.head.appendChild(s)
   }))
 }
