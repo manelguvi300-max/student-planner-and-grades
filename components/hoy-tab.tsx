@@ -221,8 +221,9 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const tint = heroCls && heroSubject ? subjectVars(heroSubject) : undefined
   // texto secundario sobre el color: la misma tinta con menos peso, no el gris de siempre
   const soft = tint ? "opacity-80" : "text-muted-foreground"
+  // El contorno de color va como outline: se pinta encima del relleno; con border, el relleno tapaba la curva de las esquinas
   const hero = (
-    <section aria-labelledby="h-ahora" className={cn(card, tint && "border-[color:var(--sb)] transition-colors duration-700")} style={tint}>
+    <section aria-labelledby="h-ahora" className={cn(card, tint && "border-0 outline -outline-offset-1 outline-[color:var(--sb)] transition-colors duration-700")} style={tint}>
       <div className={cn("p-4 sm:p-6", tint && "subject-fill transition-colors duration-700")}>
         <p className={cn("flex items-center gap-2 text-sm font-medium", current ? (tint ? "" : "text-foreground") : soft)}>
           {current && heroSubject && (
