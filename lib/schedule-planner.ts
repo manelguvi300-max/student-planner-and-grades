@@ -321,16 +321,18 @@ export function optionsOf(c: PCourse): Opt[] {
 const overlaps = (a: PSession, b: PSession) => a.d === b.d && a.s < b.e && b.s < a.e
 export const clash = (a: Opt, b: Opt) => a.ses.some((s) => b.ses.some((t) => overlaps(s, t)))
 
+/** Un espacio entre dos clases del mismo día es «hueco» solo desde 30 min: los 10 min de paso entre clases no cuentan. */
+export const MIN_GAP = 30
+
 export function metrics(byDay: PSession[][], p: PlanPrefs): Metrics {
   let gap = 0, late = 0, early = 0, days = 0, last = 0, first = 24 * 60
   for (const list of byDay) {
     if (!list.length) continue
     days++
     const ss = [...list].sort((a, b) => a.s - b.s)
-    let busy = 0, end = -1
-    for (const s of ss) { busy += Math.max(0, s.e - Math.max(s.s, end)); end = Math.max(end, s.e) }
+    let end = -1
+    for (const s of ss) { if (end >= 0 && s.s - end >= MIN_GAP) gap += s.s - end; end = Math.max(end, s.e) }
     const f = ss[0].s
-    gap += end - f - busy
     late += Math.max(0, end - p.end * 60)
     early += Math.max(0, p.start * 60 - f)
     last = Math.max(last, end); first = Math.min(first, f)

@@ -1,32 +1,42 @@
 "use client"
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { ArrowLeft, ArrowRight, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronRight, Clock, FileUp, Hourglass, Lock, Search, SlidersHorizontal, ListChecks, CircleAlert } from "lucide-react"
+import { ArrowLeft, ArrowLeftRight, ArrowRight, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronRight, Clock, FileUp, Hourglass, Lock, Minus, Plus, Search, SlidersHorizontal, ListChecks, CircleAlert } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { Button } from "@/components/ui/button"
 import { COLORS_PALETTE, DAY_SHORT, subjectVars, titleCase, type ClassSession, type ColorSwatch, type Subject } from "@/lib/horario-data"
-import { DEFAULT_PREFS, clash, optionsOf, parseSchedule, readPdf, solve, type FreeDay, type Opt, type Proposal, type PCourse, type PlanPrefs, type SavedPlan, type WeightKey } from "@/lib/schedule-planner"
-import { cn } from "@/lib/utils"
+import { DEFAULT_PREFS, MIN_GAP, clash, optionsOf, parseSchedule, readPdf, solve, type FreeDay, type Opt, type Proposal, type PCourse, type PlanPrefs, type SavedPlan, type WeightKey } from "@/lib/schedule-planner"
+import { cn, fmt } from "@/lib/utils"
 
 const SHORT = DAY_SHORT
 const FREE: [FreeDay, string][] = [["mon", "Lunes"], ["fri", "Viernes"], ["any", "Lun o vie"], ["none", "Me da igual"]]
 const WEIGHTS: [WeightKey, string][] = [["gap", "Evitar huecos"], ["late", "Salir temprano"], ["free", "Tener el día libre"], ["early", "No madrugar"], ["days", "Ir menos días"]]
+/** Qué tanto pesa cada prioridad (0–5), en palabras (para lectores de pantalla) */
+const LEVELS = ["Nada", "Muy poco", "Poco", "Algo", "Bastante", "Mucho"]
+const FREE_SUMMARY: Record<FreeDay, string> = { mon: "lunes libre", fri: "viernes libre", any: "lun o vie libre", none: "" }
+const sameWeights = (p: PlanPrefs) => WEIGHTS.every(([k]) => p.w[k] === DEFAULT_PREFS.w[k])
+const samePrefs = (p: PlanPrefs) => sameWeights(p) && p.end === DEFAULT_PREFS.end && p.start === DEFAULT_PREFS.start && p.free === DEFAULT_PREFS.free
 const spring = "cubic-bezier(.22,1,.36,1)" // la curva de salida suave de la app (la misma de «rise»)
 const PX = 40 // px por hora en la vista previa
 const norm = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 /** Vibración muy corta al elegir o cambiar de propuesta (solo donde el teléfono la permite). */
 const buzz = () => { try { navigator.vibrate?.(8) } catch {} }
-const hours = (min: number) => { const h = min / 60; return `${Number.isInteger(h) ? h : h.toFixed(1)} h` }
+/** Duración con coma y en la unidad natural: «40 min», «2 h», «1,5 h». */
+const dur = (min: number) => { if (min < 60) return `${Math.round(min)} min`; const h = min / 60; return `${Number.isInteger(h) ? h : fmt(h, 1)} h` }
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+type Result = ReturnType<typeof solve>
+const EMPTY: Result = solve([], DEFAULT_PREFS, {})
+/** Aparece solo si el cálculo tarda (≥0,3 s): en ofertas normales no se alcanza a ver */
+const LATE = "animate-[fade_.2s_ease-out_.3s_both]"
 
 /** Qué cambia esta propuesta frente a la mejor, en dos o tres palabras (para las miniaturas). */
 function diffTrait(p: Proposal, best: Proposal, timeLabel: (min: number) => string) {
   const m = p.m, b = best.m
   if (p === best) return "La mejor"
-  if (m.gap > b.gap) return `+${hours(m.gap - b.gap)} de hueco`
+  if (m.gap > b.gap) return `+${dur(m.gap - b.gap)} de hueco`
   if ((b.mon || b.fri) && !m.mon && !m.fri) return "Sin día libre"
   if (m.last > b.last) return `Sales ${timeLabel(m.last)}`
   if (m.first < b.first) return `Entras ${timeLabel(m.first)}`
@@ -53,6 +63,11 @@ type Props = {
 export function ArmarHorario({ plan, subjects, classes, onChange, onApply, onClose, timeLabel }: Props) {
   const [reading, setReading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // En el celular, armar el horario es una tarea a pantalla completa: se aparta la barra de secciones (globals.css, data-task)
+  useEffect(() => {
+    document.documentElement.dataset.task = "armar"
+    return () => { delete document.documentElement.dataset.task }
+  }, [])
   // planes guardados antes leían los nombres tal cual vienen del PDF (EN MAYÚSCULAS)
   const shown = useMemo(() => plan && { ...plan, courses: plan.courses.map((c) => ({ ...c, name: titleCase(c.name) })) }, [plan])
 
@@ -168,7 +183,8 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
   onFile: (f?: File) => void; reading: string | null; error: string | null; timeLabel: (m: number) => string
 }) {
   const { courses, sel, pins } = plan
-  const prefs = { ...DEFAULT_PREFS, ...plan.prefs, w: { ...DEFAULT_PREFS.w, ...plan.prefs?.w } }
+  // memorizado: un objeto nuevo en cada render hacía recalcular todas las combinaciones (y reacomodar la propuesta) con cualquier cambio, hasta al pasar el mouse
+  const prefs = useMemo(() => ({ ...DEFAULT_PREFS, ...plan.prefs, w: { ...DEFAULT_PREFS.w, ...plan.prefs?.w } }), [plan.prefs])
   const set = (p: Partial<SavedPlan>) => onChange({ ...plan, ...p })
   const setPrefs = (p: Partial<PlanPrefs>) => set({ prefs: { ...prefs, ...p } })
 
@@ -180,11 +196,48 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
 
   const chosen = useMemo(() => sel.map((k) => courses.find((c) => c.code === k)).filter((c): c is PCourse => !!c), [sel, courses])
 
+  // Las propuestas se calculan en un worker (lib/solve.worker.ts): con muchos grupos por materia el cálculo tarda y en un
+  // teléfono sencillo congelaría la pantalla. Si llega un cambio mientras calcula, ese cálculo se descarta y empieza el nuevo.
+  // «solved» guarda con qué materias se calculó: la semana, las miniaturas y la lista usan siempre ese mismo par.
+  const [solved, setSolved] = useState<{ chosen: PCourse[]; prefs: PlanPrefs; pins: Record<string, string>; result: Result } | null>(null)
+  const worker = useRef<{ w: Worker; busy: boolean } | null>(null)
+  const job = useRef(0)
+  const reply = useRef<(e: MessageEvent<{ id: number; result: Result }>) => void>(() => {})
+  const failed = useRef(() => {})
+  useEffect(() => () => { worker.current?.w.terminate(); worker.current = null }, [])
+  useEffect(() => {
+    const id = ++job.current
+    const done = (result: Result) => { if (id === job.current) setSolved({ chosen, prefs, pins, result }) }
+    const here = () => { worker.current = null; done(solve(chosen, prefs, pins)) } // sin workers (o si falla): aquí mismo
+    reply.current = (e) => { if (worker.current) worker.current.busy = false; if (e.data.id === id) done(e.data.result) }
+    failed.current = here
+    try {
+      if (worker.current?.busy) { worker.current.w.terminate(); worker.current = null } // lo que calculaba ya no sirve
+      if (!worker.current) {
+        const w = new Worker(new URL("../lib/solve.worker.ts", import.meta.url))
+        w.onmessage = (e) => reply.current(e)
+        w.onerror = (e) => { e.preventDefault(); w.terminate(); failed.current() }
+        worker.current = { w, busy: false }
+      }
+      worker.current.busy = true
+      worker.current.w.postMessage({ id, courses: chosen, prefs, pins })
+    } catch { here() }
+  }, [chosen, prefs, pins])
+  const busy = !solved || solved.chosen !== chosen || solved.prefs !== prefs || solved.pins !== pins
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!busy) return
+    const t = setTimeout(() => setSlow(true), 300)
+    return () => { clearTimeout(t); setSlow(false) }
+  }, [busy])
+  const result = solved?.result ?? EMPTY
+  const shown = useMemo(() => solved?.chosen ?? [], [solved])
+
   // colores: los de la materia que ya existe en Mi semestre; si es nueva, el siguiente de la paleta que no se use
   const colors = useMemo(() => {
     const out: Record<string, ColorSwatch> = {}
     const used = new Set(subjects.map((s) => s.bg))
-    for (const c of chosen) {
+    for (const c of [...chosen, ...shown.filter((x) => !chosen.includes(x))]) {
       const s = subjects.find((x) => x.id === plan.links[c.code]) ?? subjects.find((x) => norm(x.name) === norm(c.name))
       if (s) { out[c.code] = { bg: s.bg, border: s.border }; continue }
       const free = COLORS_PALETTE.find((p) => !used.has(p.bg)) ?? COLORS_PALETTE[Object.keys(out).length % COLORS_PALETTE.length]
@@ -192,11 +245,8 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
       out[c.code] = free
     }
     return out
-  }, [chosen, subjects, plan.links])
+  }, [chosen, shown, subjects, plan.links])
 
-  // las preferencias se aplican «diferidas»: los controles responden al instante aunque haya muchas combinaciones
-  const dPrefs = useDeferredValue(prefs)
-  const result = useMemo(() => solve(chosen, dPrefs, pins), [chosen, dPrefs, pins])
   const key = (i: number) => result.list[i]?.pick.map((o) => o.sig).join("#") ?? ""
   const shownKey = useRef("")
   useEffect(() => {
@@ -244,8 +294,8 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
     return [...m]
   }, [courses, q, onlySel, sel])
 
-  const sat = chosen.some((c) => c.groups.some((g) => g.ses.some((s) => s.d === 5)))
-  const newCount = chosen.filter((c) => !subjects.some((s) => s.id === plan.links[c.code] || norm(s.name) === norm(c.name))).length
+  const sat = shown.some((c) => c.groups.some((g) => g.ses.some((s) => s.d === 5)))
+  const newCount = shown.filter((c) => !subjects.some((s) => s.id === plan.links[c.code] || norm(s.name) === norm(c.name))).length
 
   // ── Móvil y tablet: dos pasos (elegir materias → ver propuestas); en escritorio se ve todo a la vez ──
   const narrow = useNarrow()
@@ -255,26 +305,39 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
   useEffect(() => { if (!sel.length) setStep("elegir") }, [sel.length])
   const [prioOpen, setPrioOpen] = useState(false)
   useSheetBack(prioOpen, () => setPrioOpen(false))
+  // celular y tablet: todas las preferencias en una hoja (en PC van en pastillas sobre la propuesta)
+  const [prefsOpen, setPrefsOpen] = useState(false)
+  useSheetBack(prefsOpen, () => setPrefsOpen(false))
+  // en el celular solo se dibuja el paso que se ve: elegir no redibuja la semana ni las miniaturas escondidas
+  const showList = !narrow || step === "elegir", showProps = !narrow || step === "ver"
   // tocar una clase (o «Cambiar grupo» en la lista) abre sus grupos para elegir uno
   const [sheet, setSheet] = useState<number | null>(null)
   useSheetBack(sheet !== null, () => setSheet(null))
 
   // deslizar la semana a los lados = cambiar de propuesta; la semana sigue al dedo (con resistencia en los extremos)
+  // (se mueve el elemento directamente, sin volver a dibujar la página a cada movimiento del dedo: fluido en teléfonos sencillos)
   const touch = useRef<{ x: number; y: number } | null>(null)
-  const [drag, setDrag] = useState(0)
+  const weekRef = useRef<HTMLDivElement>(null)
+  const slide = (x: number) => {
+    const el = weekRef.current
+    if (!el) return
+    el.style.transition = x ? "none" : `transform .35s ${spring}`
+    el.style.transform = x ? `translateX(${x}px)` : ""
+  }
   const swipe = {
     onTouchStart: (e: React.TouchEvent) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } },
+    onTouchCancel: () => { touch.current = null; slide(0) },
     onTouchMove: (e: React.TouchEvent) => {
       const t = touch.current
       if (!t) return
       const dx = e.touches[0].clientX - t.x, dy = e.touches[0].clientY - t.y
       if (Math.abs(dx) < Math.abs(dy)) return
       const edge = (dx > 0 && idx === 0) || (dx < 0 && idx >= result.list.length - 1)
-      setDrag(dx * (edge ? 0.12 : 0.35))
+      slide(dx * (edge ? 0.12 : 0.35))
     },
     onTouchEnd: (e: React.TouchEvent) => {
       const t = touch.current; touch.current = null
-      setDrag(0)
+      slide(0)
       if (!t) return
       const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y
       const next = idx + (dx < 0 ? 1 : -1)
@@ -282,55 +345,51 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
     },
   }
 
-  const apply = () => cur && onApply(plan, cur.pick.map((opt, ci) => ({ course: chosen[ci], opt })), colors)
+  // «Elegidas»: ver solo lo marcado (en el celular junto al buscador; en PC junto al título)
+  const onlyToggle = (cls: string) => (
+    <button type="button" aria-pressed={onlySel} onClick={() => setOnlySel(!onlySel)} disabled={!sel.length}
+      className={cn("flex shrink-0 items-center gap-1.5 rounded-xl border text-sm font-medium transition-colors disabled:opacity-40", cls,
+        onlySel ? "border-transparent bg-foreground text-background" : "bg-card hover:bg-muted lg:bg-background")}>
+      Elegidas
+      <span className={cn("num grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs", onlySel ? "bg-background/20" : sel.length ? "bg-brand text-brand-foreground" : "bg-muted")}>{sel.length}</span>
+    </button>
+  )
+
+  const apply = () => cur && onApply(plan, cur.pick.map((opt, ci) => ({ course: shown[ci], opt })), colors)
 
   return (
-    <div className="grid items-start gap-4 pb-24 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-6 lg:pb-0">
-      {/* Móvil y tablet: los dos pasos siempre a la vista, fijos bajo la barra superior */}
-      <div className="sticky top-[var(--appbar-h)] z-30 -mx-1 bg-background px-1 py-2 lg:hidden">
-        <div className="relative grid grid-cols-2 rounded-xl bg-muted p-1 text-sm font-medium" role="tablist" aria-label="Pasos">
-          <span aria-hidden className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-background shadow-sm ring-1 ring-border/60"
-            style={{ transform: `translateX(${step === "ver" ? 100 : 0}%)`, transition: `transform .35s ${spring}` }} />
-          {([["elegir", "Materias", sel.length], ["ver", "Propuestas", cur ? result.list.length : 0]] as const).map(([v, label, n]) => (
-            <button key={v} type="button" role="tab" aria-selected={step === v} onClick={() => goStep(v)} disabled={v === "ver" && !sel.length}
-              className={cn("relative flex h-10 items-center justify-center gap-1.5 rounded-lg transition-colors disabled:opacity-40", step === v ? "text-foreground" : "text-muted-foreground")}>
-              {label}
-              {n > 0 && <span className={cn("grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs tabular-nums", v === "elegir" ? "bg-brand text-brand-foreground" : "bg-foreground/10")}>{n}</span>}
-            </button>
-          ))}
+    // una sola columna limitada al ancho de la pantalla (minmax(0,1fr)): ningún texto largo puede ensanchar la página
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-6">
+      {/* ───── Materias (celular y tablet: paso 1, a pantalla completa; PC: columna con su propio desplazamiento) ───── */}
+      {showList && <aside className={cn("min-w-0 lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:flex-col lg:overflow-hidden lg:rounded-xl lg:border lg:bg-card", step === "ver" && "max-lg:hidden")}>
+        <div className="flex items-center justify-between gap-3 lg:px-4 lg:pt-3.5">
+          <h3 className="font-semibold">Tus materias</h3>
+          <span className="text-sm text-muted-foreground lg:hidden"><span className="num">{sel.length}</span> de <span className="num">{courses.length}</span></span>
+          {onlyToggle("h-9 px-3 max-lg:hidden")}
         </div>
-      </div>
-
-      {/* ───── Materias (en móvil: paso 1, a pantalla completa y sin scroll anidado) ───── */}
-      <aside className={cn("rounded-xl border bg-card lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:flex-col lg:overflow-hidden", step === "ver" && "max-lg:hidden")}>
-        <div className="space-y-3 rounded-t-2xl bg-card px-4 pt-4 pb-2 max-lg:sticky max-lg:top-[calc(var(--appbar-h)+3.5rem)] max-lg:z-20">
-          <div className="flex items-baseline justify-between gap-3">
-            <h3 className="font-semibold">Tus materias</h3>
-            <span className="num text-xs text-muted-foreground">{sel.length} de {courses.length}</span>
-          </div>
-          <label className="relative block">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o código" type="search" enterKeyHint="search"
-              className="h-11 w-full rounded-xl border bg-background pr-3 pl-10 text-base outline-none transition-colors focus:border-foreground/40 lg:h-10 lg:text-sm" />
+        {/* en el celular solo el buscador queda fijo arriba: la lista se queda con el resto de la pantalla */}
+        <div className="z-20 -mx-4 flex flex-wrap items-center gap-2 bg-background px-4 py-2.5 max-lg:sticky max-lg:top-[var(--appbar-h)] sm:-mx-6 sm:px-6 lg:mx-0 lg:bg-card lg:px-4 lg:pt-3 lg:pb-2">
+          {/* con letra muy grande, «Elegidas» baja a otra línea en vez de aplastar el buscador */}
+          <label className="relative min-w-[11rem] flex-1">
+            <span className="sr-only">Buscar materia</span>
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Materia o código" type="search" enterKeyHint="search"
+              className="h-12 w-full rounded-xl border bg-card pr-3 pl-10 text-base outline-none transition-colors focus:border-foreground/40 lg:h-10 lg:bg-background lg:text-sm" />
           </label>
-          <div className="flex gap-1.5 text-xs font-medium" role="group" aria-label="Mostrar">
-            {([[false, "Todas"], [true, "Elegidas"]] as const).map(([v, label]) => (
-              <button key={String(v)} type="button" aria-pressed={onlySel === v} onClick={() => setOnlySel(v)} disabled={v && !sel.length}
-                className={cn("tap rounded-full px-3 py-1.5 transition-colors disabled:opacity-40", onlySel === v ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}>
-                {label}
-              </button>
-            ))}
-          </div>
+          {onlyToggle("h-12 px-3.5 lg:hidden")}
         </div>
-        <div className="min-h-0 flex-1 px-2 pb-2 [scrollbar-width:thin] lg:overflow-auto">
+        {!sel.length && !q && <p className="pt-1 pb-3 text-sm text-muted-foreground lg:px-4 lg:pb-1">Toca las materias que vas a ver este semestre.</p>}
+
+        <div className="min-h-0 flex-1 [scrollbar-width:thin] max-lg:pt-1 lg:overflow-auto lg:px-2 lg:pb-2">
           {groups.map(([cat, list]) => (
-            <section key={cat}>
+            <section key={cat} className="max-lg:mb-5">
               {groups.length > 1 && (
-                <h4 className="flex justify-between bg-card px-3 pt-4 pb-1.5 text-xs font-medium text-muted-foreground lg:sticky lg:top-0 lg:z-10">
-                  {cat}<span className="num">{list.length}</span>
+                <h4 className="flex justify-between px-1 pb-2 text-sm font-semibold text-muted-foreground lg:sticky lg:top-0 lg:z-10 lg:bg-card lg:px-3 lg:pt-3 lg:pb-1.5 lg:text-xs lg:font-medium">
+                  {cat}<span className="num font-normal">{list.length}</span>
                 </h4>
               )}
-              <ul className="space-y-0.5">
+              {/* celular y tablet: filas dentro de un solo bloque, separadas por una línea (como el resto de listas) */}
+              <ul className="max-lg:rows lg:space-y-0.5">
                 {list.map((c) => {
                   const on = sel.includes(c.code)
                   const virtual = c.groups.every((g) => !g.ses.length)
@@ -338,12 +397,12 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
                   return (
                     <li key={c.code}>
                       <button type="button" onClick={() => toggle(c.code)} aria-pressed={on}
-                        className={cn("flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-200 hover:bg-foreground/[0.04] active:bg-foreground/[0.06] lg:min-h-0 lg:py-2")}>
-                        <span className={cn("grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors duration-200 lg:size-5", on ? "border-transparent" : "border-foreground/25")}
+                        className="lift flex min-h-[3.25rem] w-full items-center gap-3 px-4 py-3 text-left active:bg-foreground/[0.06] max-lg:scroll-mt-[calc(var(--appbar-h)+4.75rem)] max-lg:scroll-mb-24 lg:min-h-0 lg:rounded-lg lg:px-3 lg:py-2">
+                        <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors duration-200 lg:size-5", on ? "border-transparent" : "border-foreground/25")}
                           style={on ? { background: col?.border } : undefined}>
                           {on && <Check className="size-3.5 text-brand-foreground" strokeWidth={3} />}
                         </span>
-                        <span className={cn("min-w-0 flex-1 text-[15px] leading-snug lg:text-sm", on ? "font-medium text-foreground" : "text-foreground/85")}>{c.name}</span>
+                        <span className={cn("min-w-0 flex-1 leading-snug lg:text-sm", on ? "font-medium text-foreground" : "text-foreground/85")}>{c.name}</span>
                         {virtual && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Virtual</span>}
                       </button>
                     </li>
@@ -358,38 +417,39 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
             </p>
           )}
         </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 border-t px-4 py-3 text-xs text-muted-foreground transition-colors hover:text-foreground">
-          <FileUp className="size-3.5 shrink-0" />
-          <span className="truncate">{reading ? `Leyendo ${reading}…` : <>{plan.file ?? "PDF cargado"} · <span className="underline underline-offset-2">cambiar</span></>}</span>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground lg:border-t lg:px-4">
+          <FileUp aria-hidden className="size-4 shrink-0" />
+          <span className="truncate">{reading ? `Leyendo ${reading}…` : <>{plan.file ?? "PDF cargado"} · <span className="font-medium text-foreground underline underline-offset-4">Cambiar PDF</span></>}</span>
           <input type="file" accept="application/pdf" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = "" }} />
         </label>
-        {error && <p role="alert" className="mx-4 mb-3 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/[0.06] px-3 py-2 text-sm"><CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />{error}</p>}
-      </aside>
+        {error && <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/[0.06] px-3 py-2 text-sm lg:mx-4"><CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />{error}</p>}
+      </aside>}
 
-      {/* Móvil · paso 1: pasar a las propuestas, siempre a la altura del pulgar */}
-      {step === "elegir" && (
-        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 md:bottom-4 lg:hidden">
-          <button type="button" onClick={() => goStep("ver")} disabled={!sel.length}
-            className="float flex h-16 w-full items-center gap-3 rounded-xl bg-primary pr-4 pl-5 text-left text-primary-foreground transition-opacity disabled:opacity-60">
-            {chosen.length > 0 && (
-              <span aria-hidden className="flex shrink-0 -space-x-1.5">
-                {chosen.slice(0, 6).map((c) => <span key={c.code} className="size-4 rounded-full ring-2 ring-primary" style={{ background: colors[c.code]?.bg }} />)}
-              </span>
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">{sel.length ? `${plural(sel.length, "materia", "materias")}` : "Marca al menos una materia"}</span>
-              <span className="block truncate text-sm opacity-85">
-                {!sel.length ? "Tócalas en la lista" : cur ? `${plural(result.list.length, "propuesta", "propuestas")} sin cruces` : "Chocan entre sí"}
-              </span>
+      {/* Celular y tablet · paso 1: pasar a las propuestas, a la altura del pulgar. Solo aparece con algo elegido; con el teclado abierto se aparta */}
+      {step === "elegir" && sel.length > 0 && (
+        <div className="kb-hide sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 md:bottom-4 lg:hidden">
+          <button type="button" onClick={() => goStep("ver")}
+            className="float flex h-16 w-full min-w-0 items-center gap-3 rounded-xl bg-primary pr-3 pl-5 text-left text-primary-foreground">
+            <span aria-hidden className="flex shrink-0 -space-x-1.5">
+              {chosen.slice(0, 5).map((c) => <span key={c.code} className="size-4 rounded-full ring-2 ring-primary" style={{ background: colors[c.code]?.bg }} />)}
             </span>
-            {sel.length > 0 && <span className="flex items-center gap-1.5 text-sm font-semibold">Ver propuestas <ArrowRight className="size-4" /></span>}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">Ver propuestas</span>
+              <span className="block truncate text-sm opacity-85">{plural(sel.length, "materia", "materias")} · {slow ? <span className="animate-fade-in">calculando…</span> : cur ? plural(result.list.length, "opción", "opciones") : "chocan entre sí"}</span>
+            </span>
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-foreground/15"><ArrowRight className="size-5" /></span>
           </button>
         </div>
       )}
 
-      {/* ───── Propuestas (en móvil: paso 2) ───── */}
-      <section className={cn("min-w-0 space-y-3", step === "elegir" && "max-lg:hidden")}>
-        <PrefsBar prefs={prefs} setPrefs={setPrefs} timeLabel={timeLabel} onPriorities={() => setPrioOpen(true)} />
+      {/* ───── Propuestas (celular y tablet: paso 2) ───── */}
+      {showProps && <section className={cn("min-w-0 space-y-3", step === "elegir" && "max-lg:hidden")}>
+        <button type="button" onClick={() => goStep("elegir")}
+          className="-ml-2 flex min-h-11 items-center gap-1.5 rounded-lg pr-3 pl-2 font-medium whitespace-nowrap transition-colors hover:bg-muted lg:hidden">
+          <ArrowLeft aria-hidden className="size-4" /> Tus materias
+          <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs text-brand-foreground">{sel.length}</span>
+        </button>
+        <PrefsBar prefs={prefs} setPrefs={setPrefs} timeLabel={timeLabel} onPriorities={() => setPrioOpen(true)} onOpen={() => setPrefsOpen(true)} />
 
         {!chosen.length ? (
           <div className="rounded-xl border border-dashed px-6 py-16 text-center">
@@ -397,6 +457,8 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
             <h3 className="font-semibold">Marca las materias que vas a ver</h3>
             <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">Hay {courses.length} en la oferta. En cuanto elijas, aquí aparece tu mejor semana.</p>
           </div>
+        ) : !cur && busy ? (
+          <div aria-busy className="rounded-xl border border-dashed px-6 py-16 text-center text-sm text-muted-foreground"><span className={LATE}>Calculando propuestas…</span></div>
         ) : !cur ? (
           <div className="rounded-xl border border-dashed px-6 py-14 text-center">
             <h3 className="font-semibold">No hay forma de verlas todas sin cruces</h3>
@@ -404,7 +466,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
               {result.conflicts.length ? "Estas materias chocan en todos sus grupos. Quita una de cada par:" : Object.keys(pins).length ? "Algún grupo fijado lo impide. Suéltalo y vuelve a intentar." : "Quita una materia y vuelve a intentar."}
             </p>
             <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-              {result.conflicts.map(([a, b]) => <span key={`${a}-${b}`} className="rounded-full bg-destructive/10 px-3 py-1 text-sm font-medium text-destructive">{chosen[a].name} y {chosen[b].name}</span>)}
+              {result.conflicts.map(([a, b]) => <span key={`${a}-${b}`} className="rounded-full bg-destructive/10 px-3 py-1 text-sm font-medium text-destructive">{shown[a].name} y {shown[b].name}</span>)}
             </div>
             <button type="button" onClick={() => goStep("elegir")} className="mt-5 inline-flex h-11 items-center gap-2 rounded-lg border border-input bg-card px-4 font-medium lg:hidden">
               <ArrowLeft className="size-4" /> Cambiar materias
@@ -412,69 +474,72 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
           </div>
         ) : (
           <>
-            {/* una sola tarjeta: qué propuesta es, sus datos clave y la semana */}
+            {/* una sola tarjeta: qué propuesta es, sus datos clave, las demás en miniatura y la semana */}
             <div className="overflow-hidden rounded-xl border bg-card">
-              <ProposalHeader result={result} idx={idx} go={go} prefs={prefs} timeLabel={timeLabel} onApply={apply} />
-              {result.list.length > 1 && <Strip result={result} idx={idx} go={go} chosen={chosen} colors={colors} sat={sat} timeLabel={timeLabel} />}
+              <ProposalHeader result={result} idx={idx} go={go} prefs={prefs} timeLabel={timeLabel} onApply={apply} slow={slow} />
+              {result.list.length > 1 && <Strip result={result} idx={idx} go={go} chosen={shown} colors={colors} sat={sat} timeLabel={timeLabel} />}
               <div {...swipe} className="touch-pan-y border-t">
-                <div style={{ transform: `translateX(${drag}px)`, transition: drag ? "none" : `transform .35s ${spring}` }}>
-                  <Week pick={cur.pick} chosen={chosen} colors={colors} prefs={prefs} sat={sat} lit={lit ?? sheet} setLit={setLit} onPick={setSheet} timeLabel={timeLabel} />
+                <div ref={weekRef}>
+                  <Week pick={cur.pick} chosen={shown} colors={colors} prefs={prefs} sat={sat} lit={lit ?? sheet} setLit={setLit} onPick={setSheet} timeLabel={timeLabel} />
                 </div>
               </div>
             </div>
-            <p className="text-center text-xs text-muted-foreground">
-              {result.list.length > 1 && <span className="lg:hidden">Desliza la semana o toca una miniatura · </span>}Toca una clase para cambiar su grupo
+            <p className="text-center text-sm text-muted-foreground">
+              {result.list.length > 1 && <span className="lg:hidden">Desliza la semana para ver otra propuesta. </span>}Toca una clase para cambiar su grupo.
             </p>
 
-            {/* la lista final (lo que vas a inscribir): una línea por materia */}
+            {/* lo que vas a inscribir: materia, código y grupo */}
             <div className="rounded-xl border bg-card">
-              <h3 className="px-4 pt-4 pb-1 text-sm font-semibold">Tu selección</h3>
+              <h3 className="px-4 pt-4 pb-1 font-semibold">Tu selección</h3>
               <ul className="px-1.5">
                 {cur.pick.map((o, ci) => {
-                  const c = chosen[ci]
+                  const c = shown[ci]
                   return (
                     <li key={c.code}>
-                      <button type="button" onClick={() => setSheet(ci)} aria-label={`${c.name}, grupo ${o.groups[0]}. Cambiar grupo`}
+                      <button type="button" onClick={() => setSheet(ci)} aria-label={`${c.name}, código ${c.code}, grupo ${o.groups.join(" o ")}. Cambiar grupo`}
                         onPointerEnter={(e) => e.pointerType === "mouse" && setLit(ci)} onPointerLeave={(e) => e.pointerType === "mouse" && setLit(null)}
-                        className={cn("flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-foreground/[0.04] lg:min-h-10", lit === ci && "bg-foreground/[0.04]")}>
-                        <span className="size-2.5 shrink-0 rounded-full" style={{ background: colors[c.code]?.border }} />
-                        <span className="min-w-0 flex-1 truncate text-sm">{c.name}</span>
-                        {pins[c.code] && <Lock aria-label="Grupo fijado" className="size-3.5 shrink-0 text-muted-foreground" />}
-                        <span className="num shrink-0 text-sm font-semibold">G{o.groups[0]}</span>
-                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                        className={cn("lift flex min-h-14 w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left", lit === ci && "bg-foreground/[0.04]")}>
+                        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: colors[c.code]?.border }} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium lg:text-sm">{c.name}</span>
+                          <span className="num block truncate text-sm text-muted-foreground">{c.code}</span>
+                        </span>
+                        {pins[c.code] && <Lock aria-label="Grupo fijado" className="size-4 shrink-0 text-muted-foreground" />}
+                        <span className="shrink-0 text-right text-sm"><span className="text-muted-foreground">Grupo </span><span className="num font-semibold">{o.groups.join(" o ")}</span></span>
+                        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                       </button>
                     </li>
                   )
                 })}
               </ul>
-              <p className="px-4 pt-1 pb-4 text-xs text-muted-foreground">
+              <p className="px-4 pt-1 pb-4 text-sm text-muted-foreground">
                 {newCount ? `Al usarlo se crean ${plural(newCount, "materia nueva", "materias nuevas")}. ` : ""}Tus notas, faltas y agenda no se tocan.
               </p>
             </div>
           </>
         )}
 
-        {/* móvil y tablet: la acción principal fija a la altura del pulgar (en PC vive en el encabezado de la propuesta) */}
+        {/* celular y tablet: la acción principal fija a la altura del pulgar (en PC vive en el encabezado de la propuesta) */}
         {cur && (
-          <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 md:bottom-4 lg:hidden">
-            <Button onClick={apply} className="float h-12 w-full text-base">
-              <Check className="size-4" /> Usar este horario
+          <div className="kb-hide sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 pt-1 md:bottom-4 lg:hidden">
+            <Button onClick={apply} className="float h-14 w-full rounded-xl text-base">
+              <Check className="size-5" /> Usar este horario
             </Button>
           </div>
         )}
-      </section>
+      </section>}
 
       {/* Grupos de una materia: cada opción con sus horas y si encaja con el resto de esta propuesta */}
-      <Dialog open={sheet !== null && !!cur && !!chosen[sheet]} onOpenChange={(o) => !o && setSheet(null)}>
+      <Dialog open={sheet !== null && !!cur && !!shown[sheet]} onOpenChange={(o) => !o && setSheet(null)}>
         <DialogContent className="gap-4 sm:max-w-md">
-          {sheet !== null && cur && chosen[sheet] && (() => {
-            const c = chosen[sheet], now = cur.pick[sheet]
+          {sheet !== null && cur && shown[sheet] && (() => {
+            const c = shown[sheet], now = cur.pick[sheet]
             const others = cur.pick.map((o, i) => ({ o, i })).filter((x) => x.i !== sheet)
             return (
               <>
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2.5 pr-6">
-                    <span className="size-3 shrink-0 rounded-full" style={{ background: colors[c.code]?.border }} />{c.name}
+                    <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: colors[c.code]?.border }} />{c.name}
                   </DialogTitle>
                   <DialogDescription>Elige el grupo que prefieras. El resto del horario se acomoda alrededor.</DialogDescription>
                 </DialogHeader>
@@ -482,23 +547,26 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
                   {optionsOf(c).map((a) => {
                     const isNow = a.sig === now.sig
                     const hits = others.filter((x) => clash(a, x.o))
-                    const blocked = hits.filter((x) => pins[chosen[x.i].code])
+                    const blocked = hits.filter((x) => pins[shown[x.i].code])
+                    // estado con ícono y texto (no solo color)
+                    const fit = isNow ? null
+                      : blocked.length ? { Icon: Lock, ink: "text-destructive", text: `Choca con ${shown[blocked[0].i].name}, que fijaste` }
+                      : hits.length ? { Icon: ArrowLeftRight, ink: "text-warning", text: `Mueve ${hits.length === 1 ? shown[hits[0].i].name : `${hits.length} materias`}` }
+                      : { Icon: Check, ink: "text-success", text: "Encaja sin mover nada" }
                     return (
                       <li key={a.sig}>
                         <button type="button" onClick={() => { pin(c.code, a.sig); setSheet(null) }} aria-current={isNow}
-                          className={cn("w-full rounded-xl border p-3.5 text-left transition-colors", isNow ? "border-foreground/40 bg-foreground/[0.04]" : "hover:bg-foreground/[0.03]")}>
+                          className={cn("w-full rounded-xl border p-3.5 text-left transition-colors", isNow ? "border-brand/60 bg-brand/[0.06]" : "hover:bg-foreground/[0.03]")}>
                           <span className="flex items-center justify-between gap-3">
-                            <span className="num font-semibold">Grupo {a.groups.join(" / ")}</span>
-                            {isNow ? <span className="flex items-center gap-1 text-xs font-medium text-brand"><Check className="size-3.5" />{pins[c.code] ? "Fijado" : "El actual"}</span>
-                              : blocked.length ? <span className="text-right text-xs text-destructive">Choca con {chosen[blocked[0].i].name}, que fijaste</span>
-                              : hits.length ? <span className="text-right text-xs text-warning">Mueve {hits.length === 1 ? chosen[hits[0].i].name : `${hits.length} materias`}</span>
-                              : <span className="text-xs text-success">Encaja sin mover nada</span>}
+                            <span className="font-semibold">Grupo <span className="num">{a.groups.join(" o ")}</span></span>
+                            {isNow && <span className="flex items-center gap-1 text-sm font-medium text-brand"><Check aria-hidden className="size-4" />{pins[c.code] ? "Fijado" : "El actual"}</span>}
                           </span>
                           <span className="mt-2.5 flex flex-wrap gap-1.5">
-                            {a.ses.length ? a.ses.map((s) => <span key={`${s.d}${s.s}`} className="num rounded-md bg-muted px-2 py-1 text-xs">{SHORT[s.d]} {timeLabel(s.s)}–{timeLabel(s.e)}</span>)
-                              : <span className="text-xs text-muted-foreground">Virtual, sin horario fijo</span>}
+                            {a.ses.length ? a.ses.map((s) => <span key={`${s.d}${s.s}`} className="rounded-md bg-muted px-2 py-1 text-sm">{SHORT[s.d]} <span className="num">{timeLabel(s.s)}–{timeLabel(s.e)}</span></span>)
+                              : <span className="text-sm text-muted-foreground">Virtual, sin horario fijo</span>}
                           </span>
-                          {a.teacher && <span className="mt-2 block truncate text-xs text-muted-foreground">{a.teacher}</span>}
+                          {fit && <span className="mt-2.5 flex items-center gap-1.5 text-sm"><fit.Icon aria-hidden className={cn("size-4 shrink-0", fit.ink)} /><span className="min-w-0">{fit.text}</span></span>}
+                          {a.teacher && <span className="mt-1.5 block truncate text-sm text-muted-foreground">{a.teacher}</span>}
                         </button>
                       </li>
                     )
@@ -513,24 +581,55 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
         </DialogContent>
       </Dialog>
 
-      {/* Prioridades: cuánto pesa cada criterio al ordenar (lo avanzado; lo común vive en los chips) */}
+      {/* Prioridades (PC): cuánto pesa cada criterio al ordenar. «Restablecer» solo devuelve los pesos */}
       <Dialog open={prioOpen} onOpenChange={setPrioOpen}>
-        <DialogContent className="gap-5 sm:max-w-sm">
+        <DialogContent className="gap-4 sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Prioridades</DialogTitle>
-            <DialogDescription>Cuánto pesa cada cosa al ordenar las propuestas.</DialogDescription>
+            <DialogDescription>Cuánto pesa cada cosa al ordenar las propuestas. A la derecha, más.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            {WEIGHTS.map(([k, label]) => (
-              <label key={k} className="grid grid-cols-[1fr_8rem] items-center gap-3 text-sm">
-                {label}
-                <input type="range" min={0} max={5} value={prefs.w[k]} onChange={(e) => setPrefs({ w: { ...prefs.w, [k]: Number(e.target.value) } })} className="h-8 accent-brand" />
-              </label>
-            ))}
-          </div>
+          <PriorityRows prefs={prefs} setPrefs={setPrefs} />
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setPrefs(DEFAULT_PREFS)} className="h-11 rounded-xl">Restablecer</Button>
+            <Button variant="ghost" onClick={() => setPrefs({ w: DEFAULT_PREFS.w })} disabled={sameWeights(prefs)} className="h-11 rounded-xl">Restablecer</Button>
             <Button onClick={() => setPrioOpen(false)} className="h-11 flex-1 rounded-xl">Listo</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Preferencias (celular y tablet): todo en una hoja, con botones grandes; las prioridades, plegadas al final */}
+      <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>
+        <DialogContent className="gap-5 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Preferencias</DialogTitle>
+            <DialogDescription>Las propuestas se ordenan según esto.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Stepper label="Salir antes de" value={prefs.end} min={8} max={22} onChange={(end) => setPrefs({ end })} timeLabel={timeLabel} />
+            <Stepper label="Entrar desde" value={prefs.start} min={6} max={14} onChange={(start) => setPrefs({ start })} timeLabel={timeLabel} />
+          </div>
+          <div>
+            <p id="ah-libre" className="mb-2 font-medium">Día libre</p>
+            <div role="radiogroup" aria-labelledby="ah-libre" className="grid grid-cols-2 gap-1.5">
+              {FREE.map(([v, l]) => (
+                <button key={v} type="button" role="radio" aria-checked={prefs.free === v} onClick={() => setPrefs({ free: v })}
+                  className={cn("h-11 touch-manipulation rounded-xl border text-sm font-medium transition-colors", prefs.free === v ? "border-transparent bg-foreground text-background" : "hover:bg-muted active:bg-muted")}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <details className="group rounded-xl border">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-medium [&::-webkit-details-marker]:hidden">
+              Prioridades <ChevronDown aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="border-t px-4 pt-2 pb-2">
+              <p className="pb-1 text-[13px] text-muted-foreground">Cuánto pesa cada cosa. A la derecha, más.</p>
+              <PriorityRows prefs={prefs} setPrefs={setPrefs} />
+            </div>
+          </details>
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={() => setPrefs(DEFAULT_PREFS)} disabled={samePrefs(prefs)} className="h-11 rounded-xl">Restablecer</Button>
+            <Button onClick={() => setPrefsOpen(false)} className="h-11 flex-1 rounded-xl">Listo</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -567,49 +666,88 @@ function Chip({ label, value, options, onChange }: { label: string; value: strin
   )
 }
 
-function PrefsBar({ prefs, setPrefs, timeLabel, onPriorities }: { prefs: PlanPrefs; setPrefs: (p: Partial<PlanPrefs>) => void; timeLabel: (m: number) => string; onPriorities: () => void }) {
+function PrefsBar({ prefs, setPrefs, timeLabel, onPriorities, onOpen }: {
+  prefs: PlanPrefs; setPrefs: (p: Partial<PlanPrefs>) => void; timeLabel: (m: number) => string; onPriorities: () => void; onOpen: () => void
+}) {
   const hoursOpts = (a: number, b: number) => range(a, b).map((h) => [String(h), timeLabel(h * 60)] as const)
+  // corto para que quepa en una línea: «Hasta 12:00 · lun o vie libre» (o «7:00 a 12:00 · …» si también cambiaste la entrada)
+  const hours = prefs.start !== DEFAULT_PREFS.start ? `${timeLabel(prefs.start * 60)} a ${timeLabel(prefs.end * 60)}` : `Hasta ${timeLabel(prefs.end * 60)}`
+  const summary = [hours, FREE_SUMMARY[prefs.free]].filter(Boolean).join(" · ")
   return (
-    <div className="flex flex-wrap gap-2">
+    <>
+      {/* celular y tablet: una fila con lo que está elegido; al tocarla se abre la hoja con todo */}
+      <button type="button" onClick={onOpen}
+        className="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-4 py-2.5 text-left transition-colors active:bg-muted lg:hidden">
+        <SlidersHorizontal aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Preferencias</span>
+          <span className="block truncate text-sm text-muted-foreground">{summary}</span>
+        </span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+      {/* PC: pastillas con el selector del sistema, en una fila */}
+      <div className="flex flex-wrap gap-2 max-lg:hidden">
       <Chip label="Salir antes de" value={String(prefs.end)} options={hoursOpts(8, 22)} onChange={(v) => setPrefs({ end: Number(v) })} />
       <Chip label="Día libre" value={prefs.free} options={FREE} onChange={(v) => setPrefs({ free: v as FreeDay })} />
       <Chip label="Entrar desde" value={String(prefs.start)} options={hoursOpts(6, 14)} onChange={(v) => setPrefs({ start: Number(v) })} />
-      <button type="button" onClick={onPriorities}
-        className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-input bg-card px-3.5 text-sm transition-colors hover:bg-muted pointer-coarse:h-11">
-        <SlidersHorizontal className="size-4 text-muted-foreground" /> Prioridades
+      <button type="button" onClick={onPriorities} title="Prioridades"
+        className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-input bg-card px-3.5 text-sm transition-colors hover:bg-muted pointer-coarse:h-11 lg:px-3">
+        <SlidersHorizontal aria-hidden className="size-4 text-muted-foreground" /><span className="lg:sr-only">Prioridades</span>
       </button>
+      </div>
+    </>
+  )
+}
+
+/** Una hora más o menos con un toque (botones grandes; el valor se anuncia al cambiar) */
+function Stepper({ label, value, min, max, onChange, timeLabel }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; timeLabel: (m: number) => string }) {
+  const btn = "grid size-11 touch-manipulation place-items-center transition-colors hover:bg-muted active:bg-muted disabled:pointer-events-none disabled:opacity-30"
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="font-medium">{label}</span>
+      <span role="group" aria-label={label} className="flex shrink-0 items-center overflow-hidden rounded-xl border">
+        <button type="button" onClick={() => onChange(value - 1)} disabled={value <= min} aria-label={`${label}: una hora antes`} className={btn}><Minus className="size-4" /></button>
+        <output aria-live="polite" className="num w-[5.5rem] text-center">{timeLabel(value * 60)}</output>
+        <button type="button" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`${label}: una hora después`} className={btn}><Plus className="size-4" /></button>
+      </span>
+    </div>
+  )
+}
+
+/** Prioridades en una línea cada una: el criterio y su deslizador (0–5). El valor se anuncia en palabras */
+function PriorityRows({ prefs, setPrefs }: { prefs: PlanPrefs; setPrefs: (p: Partial<PlanPrefs>) => void }) {
+  return (
+    <div>
+      {WEIGHTS.map(([k, label]) => (
+        <label key={k} className="grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(7rem,10rem)] items-center gap-3 text-sm">
+          {label}
+          <input type="range" min={0} max={5} value={prefs.w[k]} aria-valuetext={LEVELS[prefs.w[k]]}
+            onChange={(e) => setPrefs({ w: { ...prefs.w, [k]: Number(e.target.value) } })} className="h-11 w-full cursor-pointer accent-brand" />
+        </label>
+      ))}
     </div>
   )
 }
 
 /* ───────────── Encabezado de la propuesta: cuál es, qué la distingue, sus datos clave y cómo moverse ───────────── */
 
-function ProposalHeader({ result, idx, go, prefs, timeLabel, onApply }: {
-  result: ReturnType<typeof solve>; idx: number; go: (i: number) => void; prefs: PlanPrefs; timeLabel: (m: number) => string; onApply: () => void
+function ProposalHeader({ result, idx, go, prefs, timeLabel, onApply, slow }: {
+  result: ReturnType<typeof solve>; idx: number; go: (i: number) => void; prefs: PlanPrefs; timeLabel: (m: number) => string; onApply: () => void; slow: boolean
 }) {
   const p = result.list[idx], m = p.m
   const facts: { Icon: typeof Clock; ok: boolean | null; text: string }[] = [
-    { Icon: Hourglass, ok: !m.gap, text: m.gap ? `${hours(m.gap)} de huecos` : "Sin huecos" },
+    { Icon: Hourglass, ok: !m.gap, text: m.gap ? `${dur(m.gap)} de huecos` : "Sin huecos" },
     { Icon: Clock, ok: m.last <= prefs.end * 60, text: `Sales ${timeLabel(m.last)}` },
     { Icon: CalendarCheck, ok: prefs.free === "none" ? null : m.mon || m.fri, text: m.mon && m.fri ? "Lun y vie libres" : m.mon ? "Lunes libre" : m.fri ? "Viernes libre" : "Sin día libre" },
     { Icon: CalendarDays, ok: null, text: plural(m.days, "día", "días") },
   ]
   return (
-    <div className="flex items-center gap-3 p-4">
-      <div className="min-w-0 flex-1">
-        <h3 className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="text-base font-semibold">Propuesta <span className="num">{idx + 1}</span> <span className="font-normal text-muted-foreground">de <span className="num">{result.list.length}</span></span></span>
-          <span className={cn("text-xs font-medium", idx === 0 ? "text-brand" : "text-muted-foreground")}>{idx === 0 ? "Mejor opción" : diffTrait(p, result.list[0], timeLabel)}</span>
+    <div className="px-4 pt-3 pb-3.5">
+      <div className="flex items-center gap-3">
+        <h3 className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 leading-snug">
+          <span className="font-semibold">Propuesta <span className="num">{idx + 1}</span> <span className="font-normal text-muted-foreground">de <span className="num">{result.list.length}</span></span></span>
+          <span className={cn("text-sm font-medium", idx === 0 ? "text-brand" : "text-muted-foreground")}>{slow ? <span className="animate-fade-in text-muted-foreground">Calculando…</span> : idx === 0 ? "La mejor" : diffTrait(p, result.list[0], timeLabel)}</span>
         </h3>
-        <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
-          {facts.map(({ Icon, ok, text }) => (
-            <li key={text} className="flex items-center gap-1.5 whitespace-nowrap">
-              <Icon className={cn("size-3.5 shrink-0", ok === true ? "text-success" : ok === false ? "text-warning" : "")} />
-              <span className={cn(ok === false && "text-foreground")}>{text}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {([[-1, ArrowLeft, "Propuesta anterior"], [1, ArrowRight, "Siguiente propuesta"]] as const).map(([d, Icon, label]) => (
           <button key={label} type="button" onClick={() => go(idx + d)} disabled={idx + d < 0 || idx + d >= result.list.length} aria-label={label}
@@ -621,6 +759,15 @@ function ProposalHeader({ result, idx, go, prefs, timeLabel, onApply }: {
           <Check className="size-4" /> Usar este horario
         </Button>
       </div>
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[13px] text-muted-foreground">
+        {facts.map(({ Icon, ok, text }) => (
+          <li key={text} className="flex items-center gap-1.5 whitespace-nowrap">
+            <Icon aria-hidden className={cn("size-3.5 shrink-0", ok === true ? "text-success" : ok === false ? "text-warning" : "")} />
+            <span className={cn(ok === false && "text-foreground")}>{text}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -679,7 +826,7 @@ function Week({ pick, chosen, colors, prefs, sat, lit, setLit, onPick, timeLabel
   // en el teléfono el eje de horas es mínimo («7», «1p») para dejarle el ancho a las clases
   const twelve = /M$/.test(timeLabel(0))
   const shortHour = (h: number) => (twelve ? `${h % 12 || 12}${h < 12 ? "a" : "p"}` : String(h))
-  const byDay = Array.from({ length: nd }, (_, d) => pick.flatMap((o, ci) => o.ses.filter((s) => s.d === d).map((s, k) => ({ s, ci, k }))).sort((a, b) => a.s.s - b.s.s))
+  const byDay = Array.from({ length: nd }, (_, d) => pick.flatMap((o, ci) => o.ses.map((s, k) => ({ s, ci, k })).filter((x) => x.s.d === d)).sort((a, b) => a.s.s - b.s.s))
 
   return (
     <div className="pb-2">
@@ -705,14 +852,14 @@ function Week({ pick, chosen, colors, prefs, sat, lit, setLit, onPick, timeLabel
           {byDay.map((list, d) => {
             const gaps: { s: number; e: number }[] = []
             let end = -1
-            for (const { s } of list) { if (end >= 0 && s.s > end) gaps.push({ s: end, e: s.s }); end = Math.max(end, s.e) }
+            for (const { s } of list) { if (end >= 0 && s.s - end >= MIN_GAP) gaps.push({ s: end, e: s.s }); end = Math.max(end, s.e) }
             return (
               <div key={d} className={cn("relative flex-1 border-l border-border/60 transition-colors duration-200", !list.length && "bg-brand/[0.04]")}>
                 {range(0, h1 - h0).map((i) => <div key={i} className="absolute inset-x-0 border-t border-dashed border-border/50" style={{ top: i * PX + 6 }} />)}
                 {gaps.map((g) => (
                   <div key={g.s} className="absolute inset-x-0.5 grid place-items-center rounded-md border border-dashed border-warning/60 bg-warning/[0.06] text-xs font-medium text-warning sm:inset-x-1.5"
                     style={{ top: y(g.s) + 6 + 2, height: y(g.e) - y(g.s) - 4 }}>
-                    <span className="relative z-[6] rounded-sm bg-card px-1 tabular-nums"><span className="max-sm:hidden">Hueco </span>{hours(g.e - g.s)}</span>
+                    <span className="relative z-[6] rounded-sm bg-card px-1 tabular-nums"><span className="max-sm:hidden">Hueco </span>{dur(g.e - g.s)}</span>
                   </div>
                 ))}
                 {list.map(({ s, ci, k }) => {
@@ -722,11 +869,11 @@ function Week({ pick, chosen, colors, prefs, sat, lit, setLit, onPick, timeLabel
                     <div key={`${ci}-${k}`} role="button" tabIndex={0} aria-label={`${c.name}, ${SHORT[s.d]} ${timeLabel(s.s)}: cambiar grupo`}
                       onPointerEnter={(e) => e.pointerType === "mouse" && setLit(ci)} onPointerLeave={(e) => e.pointerType === "mouse" && setLit(null)}
                       onClick={() => onPick(ci)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(ci) } }}
-                      className={cn("subject-fill absolute inset-x-0.5 z-[1] cursor-pointer overflow-hidden rounded-md border px-1 py-1 text-left transition-[opacity,filter] duration-200 hyphens-auto [hyphenate-limit-chars:6_3_2] sm:inset-x-1.5 sm:px-2 sm:py-1.5",
-                        lit !== null && (lit === ci ? "z-10" : "opacity-40 saturate-50"))}
+                      className={cn("subject-fill absolute inset-x-0.5 z-[1] cursor-pointer overflow-hidden rounded-md border px-1 py-1 text-left transition-opacity duration-200 hyphens-auto [hyphenate-limit-chars:6_3_2] sm:inset-x-1.5 sm:px-2 sm:py-1.5",
+                        lit !== null && (lit === ci ? "z-10" : "opacity-40"))}
                       style={{ ...subjectVars(col), top: y(s.s) + 6 + 1, height: h, viewTransitionName: `pv-${ci}-${k}` }}>
                       <p lang="es" className="line-clamp-3 text-xs leading-tight font-semibold break-words sm:line-clamp-2">{c.name}</p>
-                      {h > 44 && <p className="mt-0.5 text-xs tabular-nums opacity-80 max-sm:hidden">Grupo {pick[ci].groups[0]} · {timeLabel(s.s)}</p>}
+                      {h > 44 && <p className="mt-0.5 text-xs opacity-80 max-sm:hidden">G<span className="num">{pick[ci].groups[0]}</span></p>}
                     </div>
                   )
                 })}

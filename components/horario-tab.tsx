@@ -256,7 +256,9 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         aria-label={[subject.name, `${DAYS[c.day]} de ${timeLabel(c.startTime)} a ${timeLabel(c.endTime)}`, c.room, st === "live" && "en curso", clash && `se cruza con ${clashNames(c)}`].filter(Boolean).join(", ")}
         title={[subject.name, time, c.room, c.group && `Grupo ${c.group}`, teacher, clash && `Se cruza con ${clashNames(c)}`].filter(Boolean).join(" · ")}
         className={cn(
-          "subject-fill absolute animate-scale-in overflow-hidden rounded-md border text-left text-xs leading-tight transition-[filter,scale] hover:z-20 hover:brightness-[0.96]",
+          // Al pasar el cursor: se levanta un poco (2 px, 3 % más grande, sombra de elemento flotante); al tocar, se hunde apenas
+          "subject-fill absolute animate-scale-in overflow-hidden rounded-md border text-left text-xs leading-tight transition-[filter,scale,translate,box-shadow] duration-200 ease-out",
+          "hover:z-20 hover:-translate-y-0.5 hover:scale-[1.03] hover:shadow-[var(--float-shadow)] hover:brightness-[0.98] dark:hover:brightness-110 active:translate-y-0 active:scale-[0.985]",
           tight ? "hyphens-auto px-1 py-1 [overflow-wrap:anywhere]" : narrow ? "hyphens-auto px-1.5 py-1 [overflow-wrap:anywhere]" : "px-2 py-1.5",
           st === "done" && "opacity-70",
           st === "live" && "z-10 ring-2 ring-now ring-offset-1 ring-offset-card",

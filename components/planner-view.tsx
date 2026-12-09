@@ -538,7 +538,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
       </aside>
 
       {/* Móvil: barra inferior anclada al borde (no tapa el contenido) */}
-      <nav className="kb-hide fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Secciones">
+      <nav className="kb-hide task-hide fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Secciones">
         <div className="mx-auto flex min-h-16 max-w-md">
           {MOBILE_ITEMS.map((item) => navButton(item, true))}
         </div>

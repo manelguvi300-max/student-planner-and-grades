@@ -1,7 +1,7 @@
 // Prueba rápida del lector y el optimizador: node --experimental-strip-types lib/schedule-planner.check.ts
 import assert from "node:assert/strict"
 // @ts-expect-error -- Node ejecuta el .ts directamente (sin compilar)
-import { parseSchedule, solve, DEFAULT_PREFS, parseRanges } from "./schedule-planner.ts"
+import { parseSchedule, solve, metrics, DEFAULT_PREFS, parseRanges } from "./schedule-planner.ts"
 
 const cell = (t: string, x: number, y: number) => ({ t, x0: x, x1: x + t.length * 4.5, y, h: 9 })
 const page = (rows: [string, number][][]) => rows.flatMap((r, i) => r.map(([t, x]) => cell(t, x, 700 - i * 14)))
@@ -40,4 +40,9 @@ assert.deepEqual(parseRanges("22/06/2026"), [])
 const r = solve(list, DEFAULT_PREFS, {})
 assert.deepEqual(r.list.map((p) => p.pick[0].groups[0]), ["02"])
 assert.equal(solve(list, DEFAULT_PREFS, { MAT101: "0.420.530,2.420.530" }).list.length, 0)
+// Huecos: los 10 min de paso entre clases no cuentan; desde 30 min sí
+const day = (...ses: [number, number][]) => [ses.map(([a, b]) => ({ d: 0, s: a, e: b })), [], [], [], []]
+assert.equal(metrics(day([420, 530], [540, 650]), DEFAULT_PREFS).gap, 0)
+assert.equal(metrics(day([420, 530], [560, 650]), DEFAULT_PREFS).gap, 30)
+assert.equal(metrics(day([420, 530], [660, 770], [780, 890]), DEFAULT_PREFS).gap, 130)
 console.log("OK")

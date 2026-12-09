@@ -357,6 +357,14 @@
    mientras se escribe, y el aviso con «Deshacer» baja hasta quedar sobre el teclado */
 html[data-kb] .kb-hide { display: none; }
 html[data-kb] .kb-toast { bottom: calc(var(--kb, 0px) + 0.75rem); }
+/* Tarea a pantalla completa en el celular (Armar horario): sin la barra de secciones; el aviso queda sobre el botón principal */
+html[data-task] .task-hide { display: none; }
+@media (max-width: 767px) { html[data-task]:not([data-kb]) .kb-toast { bottom: calc(5.25rem + env(safe-area-inset-bottom)); } }
+
+/* Cambio de propuesta en Armar horario (view transition): solo se mueven las clases; sin el fundido de toda la página,
+   que en teléfonos sencillos cuesta y no aporta (lo demás cambia al instante) */
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
 
 /* Al pasar el cursor por una fila: solo cambia el fondo (sin levantar ni sombra) */
 .lift { transition: background-color 0.15s ease, opacity 0.2s ease; }
