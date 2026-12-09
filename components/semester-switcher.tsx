@@ -117,7 +117,7 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
           {creating ? (
             <form onSubmit={(e) => { e.preventDefault(); create() }} className="animate-rise space-y-3 rounded-xl border bg-muted/30 p-3">
               <div className="space-y-1.5">
-                <label htmlFor="new-semester" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nombre del nuevo semestre</label>
+                <label htmlFor="new-semester" className="text-sm font-medium">Nombre del nuevo semestre</label>
                 <Input id="new-semester" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej. 2027-1" maxLength={24} />
               </div>
               <p className="text-xs text-muted-foreground">Empieza desde cero, sin materias ni profesores. La regla de faltas se mantiene; lo de {active.name} queda guardado y puedes volver a verlo cuando quieras.</p>

@@ -227,7 +227,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
         <section className={cn(card, "relative md:sticky md:top-20 lg:top-10")}>
           {run ? (
             <div className="relative flex flex-col items-center gap-4 p-5 text-center">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{run.kind === "break" ? "Descanso en curso" : run.pausedAt ? "En pausa" : "Sesión en curso"}</p>
+              <p className="text-sm font-semibold text-muted-foreground">{run.kind === "break" ? "Descanso en curso" : run.pausedAt ? "En pausa" : "Sesión en curso"}</p>
               <span style={{ color: runSubject?.border ?? "var(--brand)" }}>
                 <Ring value={focus.progress} size={168} stroke={9} className="text-current">
                   <span className="text-foreground">
@@ -240,7 +240,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
             </div>
           ) : (
             <div className="relative space-y-5 p-4 sm:p-5 lg:p-6">
-              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"><span aria-hidden className="size-2 rounded-full transition-colors duration-500" style={{ background: accent }} />Nueva sesión</p>
+              <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground"><span aria-hidden className="size-2 rounded-full transition-colors duration-500" style={{ background: accent }} />Nueva sesión</p>
 
               {/* Duración: − / número (toca para escribir) / + */}
               <div className="flex items-center justify-center gap-5">

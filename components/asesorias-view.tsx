@@ -156,7 +156,7 @@ export function AsesoriasView({ teachers, subjects, nowMin, todayIdx, timeLabel,
         >
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-black/10 text-sm font-bold">{initials(next.e.name)}</span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-semibold uppercase tracking-wider opacity-70">{next.live ? "Asesoría en curso" : "Próxima asesoría"}</span>
+            <span className="block text-sm font-medium opacity-80">{next.live ? "Asesoría en curso" : "Próxima asesoría"}</span>
             <span className="block truncate font-semibold">{next.e.name}</span>
             <span className="num block truncate text-sm opacity-80">{when(next)} · {timeLabel(next.e.start)} – {timeLabel(next.e.end)} · {next.e.subjectNames}</span>
           </span>
@@ -181,7 +181,7 @@ export function AsesoriasView({ teachers, subjects, nowMin, todayIdx, timeLabel,
       <div className="space-y-4">
         {days.map(({ name, i, list }) => (
           <section key={i} className="space-y-2">
-            <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
               {name}
               {i === todayIdx && <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] tracking-normal text-background">Hoy</span>}
             </h3>

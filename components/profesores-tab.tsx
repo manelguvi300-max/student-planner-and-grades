@@ -156,7 +156,7 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Asesorías</h3>
+          <h3 className="text-sm font-semibold text-muted-foreground">Asesorías</h3>
           {t.slots && t.slots.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {t.slots.map((sl) => (
@@ -173,7 +173,7 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Materias que da</h3>
+          <h3 className="text-sm font-semibold text-muted-foreground">Materias que da</h3>
           {subjects.length === 0 ? (
             <p className="text-xs text-muted-foreground">Aún no tienes materias. Créalas en la pestaña Materias.</p>
           ) : (
