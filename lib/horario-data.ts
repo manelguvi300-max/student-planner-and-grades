@@ -210,6 +210,7 @@ export type SubjectConfig = {
   teachers?: Teacher[]  // solo en la entrada reservada TEACHERS_KEY: el directorio de profesores
   semesters?: SemestersMeta // solo en la entrada reservada SEMESTERS_KEY: la lista de semestres y los archivados
   kinds?: EventKind[]    // solo en la entrada reservada KINDS_KEY: las categorías propias de la agenda
+  settings?: Record<string, unknown> // solo en la entrada reservada SETTINGS_ACCOUNT_KEY: los ajustes de la app
   custom?: boolean       // true = la materia tiene regla propia (mode/percent/maxAbsences); si no, usa la global
   mode?: AbsenceMode     // regla: "calc" | "manual" | "none"
   percent?: number       // regla "calc": % de las HD que se puede faltar (20 por defecto)
@@ -354,8 +355,6 @@ export const withPlan = (c: Record<string, SubjectConfig>, plan: SavedPlan | und
   return plan ? { ...rest, [PLAN_KEY]: { plan } } : rest
 }
 
-const CUSTOM_COLORS_KEY = "horario-custom-colors"
-
 /** Genera un borde en tono más oscuro/saturado a partir de un color de fondo (hex). */
 export function borderFromBg(hex: string): string {
   const clean = hex.replace("#", "")
@@ -368,49 +367,11 @@ export function borderFromBg(hex: string): string {
   return `#${toHex(darken(r))}${toHex(darken(g))}${toHex(darken(b))}`
 }
 
-/** Lee del localStorage los colores personalizados guardados por el usuario. */
-export function loadCustomColors(): ColorSwatch[] {
-  if (typeof window === "undefined") return []
-  try {
-    const raw = window.localStorage.getItem(CUSTOM_COLORS_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (c): c is ColorSwatch => typeof c?.bg === "string" && typeof c?.border === "string"
-    )
-  } catch {
-    return []
-  }
-}
-
-/** Guarda un nuevo color personalizado (evitando duplicados) y devuelve la lista actualizada. */
-export function saveCustomColor(swatch: ColorSwatch): ColorSwatch[] {
-  const current = loadCustomColors()
-  const exists = current.some((c) => c.bg.toLowerCase() === swatch.bg.toLowerCase())
-  const next = exists ? current : [...current, swatch]
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(next))
-    } catch {
-      // almacenamiento no disponible, se ignora silenciosamente
-    }
-  }
-  return next
-}
-
-/** Elimina un color personalizado guardado y devuelve la lista actualizada. */
-export function removeCustomColor(bg: string): ColorSwatch[] {
-  const next = loadCustomColors().filter((c) => c.bg.toLowerCase() !== bg.toLowerCase())
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(next))
-    } catch {
-      // almacenamiento no disponible, se ignora silenciosamente
-    }
-  }
-  return next
-}
+/* Ajustes de la app (tema, formato de hora, colores propios…): viven en la cuenta, en subjectConfigs[SETTINGS_ACCOUNT_KEY],
+ * compartidos entre semestres. Ver lib/settings.tsx. */
+export const SETTINGS_ACCOUNT_KEY = "__settings"
+export const withSettings = (c: Record<string, SubjectConfig>, settings: Record<string, unknown>): Record<string, SubjectConfig> =>
+  ({ ...c, [SETTINGS_ACCOUNT_KEY]: { settings } })
 
 export const PASSING_GRADE = 3.0
 export const FINAL_WEIGHT = 25

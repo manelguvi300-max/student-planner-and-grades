@@ -10,13 +10,14 @@ import { FieldGroup, FieldRow } from "@/components/ui/field-group"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import {
-  COLORS_PALETTE, DAY_SHORT, borderFromBg, subjectVars, loadCustomColors, removeCustomColor, saveCustomColor, teachersOf,
+  COLORS_PALETTE, DAY_SHORT, borderFromBg, subjectVars, teachersOf,
   type Absence, type ClassSession, type ColorSwatch, type Exam, type Grade, type Subject, type SubjectConfig, type Teacher,
 } from "@/lib/horario-data"
 import { MultiPicker } from "./multi-picker"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { Avatar, saveTeacher, teacherColor, toggleAssign, type TeacherOps } from "./teacher-parts"
 import { toTop } from "@/lib/use-keyboard"
+import { useSettings } from "@/lib/settings"
 
 const norm = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 
@@ -31,11 +32,13 @@ const COLOR_NAMES = ["Crema", "Salmón", "Azul", "Azul claro", "Naranja", "Verde
 /* ───────────── Selector de color (paleta + personalizados) ───────────── */
 
 export function ColorPicker({ value, onChange }: { value: ColorSwatch; onChange: (c: ColorSwatch) => void }) {
-  const [custom, setCustom] = useState<ColorSwatch[]>([])
+  // colores propios: en los ajustes, así se ven en todos tus dispositivos
+  const { settings, set } = useSettings()
+  const custom = settings.customColors
+  const same = (a: ColorSwatch, b: ColorSwatch) => a.bg.toLowerCase() === b.bg.toLowerCase()
   const [picking, setPicking] = useState(false)
   const [hex, setHex] = useState("#c9b8f0")
   const inputRef = useRef<HTMLInputElement>(null)
-  useEffect(() => setCustom(loadCustomColors()), [])
 
   const dot = (c: ColorSwatch, key: string, removable = false, name = "Color propio") => (
     <div key={key} className="group relative">
@@ -51,7 +54,7 @@ export function ColorPicker({ value, onChange }: { value: ColorSwatch; onChange:
       {removable && (
         <button
           type="button"
-          onClick={() => { setCustom(removeCustomColor(c.bg)); if (value.bg === c.bg) onChange(COLORS_PALETTE[0]) }}
+          onClick={() => { set("customColors", custom.filter((x) => !same(x, c))); if (value.bg === c.bg) onChange(COLORS_PALETTE[0]) }}
           aria-label="Quitar color"
           className="absolute -right-1.5 -top-1.5 grid size-4 place-items-center rounded-full bg-neutral-800 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
         >
@@ -75,7 +78,7 @@ export function ColorPicker({ value, onChange }: { value: ColorSwatch; onChange:
             className="min-h-8 px-1.5 text-sm font-medium"
             onClick={() => {
               const sw = { bg: hex, border: borderFromBg(hex) }
-              setCustom(saveCustomColor(sw))
+              if (!custom.some((x) => same(x, sw))) set("customColors", [...custom, sw])
               onChange(sw)
               setPicking(false)
             }}

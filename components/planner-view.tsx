@@ -6,14 +6,14 @@ import { CalendarDays, GraduationCap, ClipboardList, UserX, House, Settings, Wif
 import { clearOfflineCache } from "@/components/sw-register"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { HoyTab } from "@/components/hoy-tab"
-import { NO_HIDDEN, addStudy, planFromConfigs, studyFromConfigs, withStudy, withStudyGoal, type HiddenMap } from "@/lib/horario-data"
+import { NO_HIDDEN, SETTINGS_ACCOUNT_KEY, addStudy, planFromConfigs, studyFromConfigs, withSettings, withStudy, withStudyGoal, type HiddenMap } from "@/lib/horario-data"
 import dynamic from "next/dynamic"
 import type { PlannerState } from "@/app/actions/planner"
 import { SemesterSwitcher } from "@/components/semester-switcher"
 import { usePlanner, type SaveStatus } from "@/lib/use-planner"
 import { ToastProvider } from "@/components/toast"
 import { Button } from "@/components/ui/button"
-import { useSettings } from "@/lib/settings"
+import { normalizeSettings, useSettings } from "@/lib/settings"
 import { useKeyboard } from "@/lib/use-keyboard"
 import { cn } from "@/lib/utils"
 
@@ -81,7 +81,7 @@ export function PlannerView(props: { initial: PlannerState; userName: string; us
 }
 
 function Planner({ initial, userName, userEmail, userImage }: { initial: PlannerState; userName: string; userEmail: string; userImage: string }) {
-  const { settings, loaded } = useSettings()
+  const { settings, loaded, replace: replaceSettings } = useSettings()
   useKeyboard()
   const [tab, setTab] = useState<string>("hoy")
   // Cada vista vive en la dirección (?tab=…): Atrás y Adelante del navegador o del teléfono funcionan, y se puede recargar o compartir
@@ -109,6 +109,26 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
     kinds, setKinds,
     hidden: hiddenSubjectsByTab, setHidden: setHiddenSubjectsByTab,
   } = usePlanner(initial, userEmail)
+
+  // Ajustes en la cuenta: lo que cambias aquí se sube con lo demás; lo que cambió en otro dispositivo se aplica aquí.
+  // `synced` es lo último en que coincidieron, para saber de qué lado vino el cambio.
+  const accountSettings = subjectConfigs[SETTINGS_ACCOUNT_KEY]?.settings
+  const synced = useRef<string | null>(null)
+  useEffect(() => {
+    if (!loaded) return
+    const here = JSON.stringify(settings)
+    if (!accountSettings) { synced.current = here; setSubjectConfigs((prev) => withSettings(prev, settings)); return } // primera vez: suben los de este navegador
+    let account = normalizeSettings(accountSettings)
+    if (synced.current === null) {
+      // al abrir: colores propios que solo estaban guardados en este navegador se suman a los de la cuenta
+      const extra = settings.customColors.filter((c) => !account.customColors.some((a) => a.bg.toLowerCase() === c.bg.toLowerCase()))
+      if (extra.length) { account = { ...account, customColors: [...account.customColors, ...extra] }; setSubjectConfigs((prev) => withSettings(prev, account)) }
+    }
+    const there = JSON.stringify(account)
+    if (there === here) synced.current = here
+    else if (synced.current === null || there !== synced.current) { synced.current = there; replaceSettings(account) } // vino de la cuenta
+    else { synced.current = here; setSubjectConfigs((prev) => withSettings(prev, settings)) } // cambió aquí
+  }, [loaded, settings, accountSettings, replaceSettings, setSubjectConfigs])
 
   // Modo enfoque: cada sesión suma sus minutos al registro del día
   const logStudy = useCallback((subjectId: string, minutes: number) => {

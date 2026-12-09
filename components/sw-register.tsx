@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { clearSyncedLocalCopies } from "@/lib/use-planner"
+import { SETTINGS_KEY } from "@/lib/settings"
 
 /** Registra el service worker (solo en producción) para que la app abra aunque no haya internet. */
 export function SwRegister() {
@@ -17,6 +18,7 @@ export function SwRegister() {
  *  Las copias con cambios que aún no se subieron se conservan para no perderlos. */
 export async function clearOfflineCache() {
   clearSyncedLocalCopies()
+  try { localStorage.removeItem(SETTINGS_KEY) } catch {} // son de la cuenta: vuelven al entrar
   try {
     const keys = await caches.keys()
     await Promise.all(keys.filter((k) => k.startsWith("ms-pages")).map((k) => caches.delete(k)))

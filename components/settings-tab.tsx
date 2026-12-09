@@ -72,7 +72,7 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
   const { settings, set, reset } = useSettings()
   const [leaving, setLeaving] = useState(false)
   const initial = (userName || userEmail || "?").trim().charAt(0).toUpperCase()
-  const changed = (Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]).some((k) => settings[k] !== DEFAULT_SETTINGS[k])
+  const changed = (Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]).some((k) => k !== "customColors" && settings[k] !== DEFAULT_SETTINGS[k])
   const t = (m: number) => minutesToLabel(m, settings.timeFormat)
 
   async function logout() {
