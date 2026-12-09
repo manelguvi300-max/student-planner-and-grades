@@ -51,7 +51,7 @@ const nextConfig = {
       { source: '/:path*', headers: SECURITY_HEADERS },
       {
         source: '/:path*',
-        has: [{ type: 'host', value: 'gestion-universitaria-fikx.vercel.app' }],
+        has: [{ type: 'host', value: 'misemestre.vercel.app' }],
         headers: [{ key: 'X-Robots-Tag', value: 'index, follow' }],
       },
     ]

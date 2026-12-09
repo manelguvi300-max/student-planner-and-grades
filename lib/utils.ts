@@ -6,7 +6,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 // Dominio público (canonical, sitemap, robots). Si cambia, actualizar también next.config.mjs y los .html de public/.
-export const SITE_URL = 'https://gestion-universitaria-fikx.vercel.app'
+export const SITE_URL = 'https://misemestre.vercel.app'
 
 /** Cifra con coma decimal, como se escribe en Colombia: fmt(3.456) → "3,5"; fmt(12, 0) → "12". */
 export const fmt = (n: number, decimals = 1) =>
