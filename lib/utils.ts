@@ -6,4 +6,4 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 // Dominio público (canonical, sitemap, robots). Si cambia, actualizar también next.config.mjs y los .html de public/.
-export const SITE_URL = 'https://gestion-universitaria-fikx.vercel.app'
+export const SITE_URL = 'https://misemestre.vercel.app'
