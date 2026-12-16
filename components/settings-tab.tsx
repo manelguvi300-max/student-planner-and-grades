@@ -223,7 +223,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
   )
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-6 lg:grid-cols-[17rem_1fr] lg:items-start">
+    <div className="mx-auto grid max-w-4xl grid-cols-1 gap-6 lg:grid-cols-[17rem_1fr] lg:items-start">
       {/* Cuenta */}
       <section className="rounded-xl border bg-card p-4 lg:sticky lg:top-10 lg:p-5 lg:text-center">
         <div>
@@ -268,7 +268,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
         </Group>
 
         <Group title="Avisos en este dispositivo" delay={98}>
-          <Row title="Planes nuevos de tus amigos" note={{
+          <Row title="Planes nuevos y solicitudes de amistad" note={{
             no: "Este navegador no puede recibir avisos.",
             instalar: "En iPhone, primero agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí.",
             bloqueado: "Están bloqueados. Permite las notificaciones de este sitio en los ajustes del navegador.",
@@ -277,7 +277,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
           }[avisos.state]}>
             {(avisos.state === "on" || avisos.state === "off") && (
               <div className={cn(avisos.busy && "pointer-events-none opacity-60")} aria-busy={avisos.busy}>
-                <Seg label="Avisos de planes nuevos" value={avisos.state} onChange={(v) => v !== avisos.state && void avisos.toggle(v === "on").then((e) => e && toast(e))} options={[{ value: "on", label: "Sí" }, { value: "off", label: "No" }]} />
+                <Seg label="Avisos de planes y solicitudes" value={avisos.state} onChange={(v) => v !== avisos.state && void avisos.toggle(v === "on").then((e) => e && toast(e))} options={[{ value: "on", label: "Sí" }, { value: "off", label: "No" }]} />
               </div>
             )}
           </Row>

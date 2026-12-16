@@ -8,7 +8,7 @@ import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { friendGroup, friendGroupMember, friendship, shareCode, sharedPlan } from "@/lib/db/schema"
 import { deletePair, findPair, loadSchedules, loadSocial, membersOf, packOf, pairOf, peopleOf } from "@/lib/social-server"
-import { notifyPlan } from "@/lib/push-server"
+import { notifyPlan, notifyRequest } from "@/lib/push-server"
 import { withTimes } from "@/lib/horario-data"
 import { CODE_RE, cleanCode, type Answer, type Block, type Person, type SchedulePack, type Social } from "@/lib/social"
 
@@ -134,11 +134,12 @@ export async function requestFriend(to: { code: string } | { mateId: string }): 
   if (!other || other === me) return GONE
   const [{ n }] = await db.select({ n: count() }).from(friendship).where(or(eq(friendship.a, me), eq(friendship.b, me)))
   if (n >= MAX_FRIENDS) return { error: `Llegaste al máximo de ${MAX_FRIENDS} amigos.` }
-  await db.insert(friendship).values({ ...pairOf(me, other), requestedBy: me }).onConflictDoUpdate({
+  const [row] = await db.insert(friendship).values({ ...pairOf(me, other), requestedBy: me }).onConflictDoUpdate({
     target: [friendship.a, friendship.b],
     set: { accepted: true },
     setWhere: eq(friendship.requestedBy, other), // ya te lo había pedido: aceptas. Si la pediste tú antes, no cambia nada
-  })
+  }).returning({ accepted: friendship.accepted })
+  if (row && !row.accepted) { const to = other; after(() => notifyRequest(me, to)) } // repetir la misma solicitud no vuelve a avisar
   return done(me)
 }
 

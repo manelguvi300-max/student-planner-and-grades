@@ -114,6 +114,7 @@ export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, o
     <div className="space-y-6 pb-16 md:pb-0">
       <Header />
       <div className="empty:hidden lg:max-w-sm">{inbox()}</div>
+      <AvisosInvite avisos={avisos} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10">
         <div className="lg:pt-4">
           <h3 className="text-2xl font-semibold tracking-tight text-balance">Encuentra cuándo coincides con tus amigos</h3>
@@ -238,6 +239,7 @@ export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, o
           <Button size="sm" onClick={() => onCode({ kind: "agregar" })}><UserPlus className="size-4" />Agregar amigo</Button>
         </Header>
       )}
+      {beside && <div className="mb-6 empty:hidden"><AvisosInvite avisos={avisos} /></div>}
       <div className={cn(current ? "xl:grid xl:grid-cols-[18rem_minmax(0,1fr)] xl:items-start xl:gap-8" : aside && waiting && "grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-8 xl:grid-cols-[minmax(0,1fr)_23rem]")}>
         {(pc || !current) && (
           <div key={beside ? "lado" : "resumen"} className="min-w-0 animate-fade-in">
@@ -283,13 +285,14 @@ function ListHeading({ id, title, action, actionLabel, onAction }: { id: string;
 function AvisosInvite({ avisos }: { avisos: Avisos }) {
   const toast = useToast()
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem("planner.avisos.luego") === "1" } catch { return false } })
-  if (hidden || avisos.state !== "off") return null
+  const install = avisos.state === "instalar"
+  if (hidden || (avisos.state !== "off" && !install)) return null
   return (
     <section aria-label="Avisos" className={cn(card, "flex items-center gap-3 py-2.5 pl-4 pr-1.5 lg:max-w-xl")}>
       <Bell aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-      <p className="min-w-0 flex-1"><span className="block font-medium leading-tight">Avisos de planes nuevos</span><span className="mt-0.5 block text-xs text-muted-foreground">Aunque la app esté cerrada</span></p>
+      <p className="min-w-0 flex-1"><span className="block font-medium leading-tight">Avisos de planes y solicitudes</span><span className="mt-0.5 block text-xs text-muted-foreground">{install ? "En iPhone, agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y actívalos desde ahí." : "Aunque la app esté cerrada"}</span></p>
       <div className="flex shrink-0 items-center">
-        <Button type="button" size="sm" variant="outline" disabled={avisos.busy} onClick={() => void avisos.toggle(true).then((e) => toast(e ?? "Listo: te avisaremos en este dispositivo."))}>Activar</Button>
+        {!install && <Button type="button" size="sm" variant="outline" disabled={avisos.busy} onClick={() => void avisos.toggle(true).then((e) => toast(e ?? "Listo: te avisaremos en este dispositivo."))}>Activar</Button>}
         <Button type="button" size="icon" variant="ghost" aria-label="Ahora no" title="Ahora no" className="text-muted-foreground" onClick={() => { setHidden(true); try { localStorage.setItem("planner.avisos.luego", "1") } catch {} toast("Puedes activarlos cuando quieras en Ajustes.") }}><X className="size-4" /></Button>
       </div>
     </section>

@@ -222,8 +222,8 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   // Amigos: sus planes también salen en Hoy, Horario y Agenda. Las dos ventanas (códigos y planes) se abren desde cualquier
   // sección; `open` va aparte del contenido para que no se vacíen mientras se cierran.
   const toast = useToast()
-  const avisos = useAvisos(initialSocial?.me)
   const api = useSocial(initialSocial, (text) => (tab === "amigos" ? toast(text) : toast(text, () => go("amigos"), "Ver")))
+  const avisos = useAvisos(api.social?.me) // si Amigos no cargó al abrir, se activa cuando cargue
   const [codeWin, setCodeWin] = useState<{ open: boolean; w: CodeWindow } | null>(null)
   const [planWin, setPlanWin] = useState<{ open: boolean; w: PlanWindow } | null>(null)
   const openCode = (w: CodeWindow) => setCodeWin({ open: true, w })

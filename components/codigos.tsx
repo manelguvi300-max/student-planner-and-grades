@@ -34,7 +34,7 @@ function CodeBox({ code, message }: { code: string | null; message: string }) {
       {code
         ? <p className="num select-all text-center text-2xl font-semibold tracking-wide">{showCode(code)}</p>
         : <div className="skeleton mx-auto h-8 w-44 rounded-md" role="status" aria-label="Preparando el código" />}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" className="flex-1" disabled={!code} onClick={() => copy(showCode(code!))}>
           {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}<span aria-live="polite">{copied ? "Copiado" : "Copiar"}</span>
         </Button>
