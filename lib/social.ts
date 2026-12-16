@@ -132,7 +132,6 @@ export type Placed = Span & {
   /** Posición (en la lista de personas) de quienes están en esa clase */ who: number[]
   /** Columna, cuántas tiene su grupo de cruces y cuántas ocupa esta. Sin cruces: 0, 1 y 1 (todo el ancho) */
   col: number; cols: number; span: number
-  /** Lo que se cruza entre sí comparte grupo */ cluster: number
 }
 /**
  * Acomoda lo de todos en un día. Cada cosa ocupa todo el ancho, como en tu horario; solo lo que se cruza se reparte el
@@ -141,10 +140,10 @@ export type Placed = Span & {
 export function placeDay(people: Block[][], day: number, plans: Plan[] = []): Placed[] {
   const lanes = people.map((list) => list.filter((b) => b.day === day))
   const used = new Set<Block>()
-  const items: Placed[] = plans.map((plan) => ({ plan, start: plan.start, end: plan.end, who: [], col: 0, cols: 1, span: 1, cluster: 0 }))
+  const items: Placed[] = plans.map((plan) => ({ plan, start: plan.start, end: plan.end, who: [], col: 0, cols: 1, span: 1 }))
   lanes.forEach((list, lane) => list.forEach((block) => {
     if (used.has(block)) return
-    const it: Placed = { block, start: block.start, end: block.end, who: [lane], col: 0, cols: 1, span: 1, cluster: 0 }
+    const it: Placed = { block, start: block.start, end: block.end, who: [lane], col: 0, cols: 1, span: 1 }
     for (let next = lane + 1; next < lanes.length; next++) {
       const match = lanes[next].find((b) => !used.has(b) && sameClass(block, b))
       if (!match) continue
@@ -156,7 +155,7 @@ export function placeDay(people: Block[][], day: number, plans: Plan[] = []): Pl
   const cross = (a: Span, b: Span) => a.start < b.end && b.start < a.end
   items.sort((a, b) => a.start - b.start || owner(a) - owner(b))
 
-  let group: Placed[] = [], ends: number[] = [], groupEnd = -1, cluster = 0
+  let group: Placed[] = [], ends: number[] = [], groupEnd = -1
   const close = () => {
     if (group.length > 1) {
       const owners = [...new Set(group.map(owner))].sort((a, b) => a - b)
@@ -169,14 +168,13 @@ export function placeDay(people: Block[][], day: number, plans: Plan[] = []): Pl
         while (open(p.col - 1)) { p.col--; p.span++ }
       }
     }
-    group = []; ends = []; cluster++
+    group = []; ends = []
   }
   for (const p of items) {
     if (group.length && p.start >= groupEnd) close()
     const at = ends.findIndex((e) => e <= p.start)
     p.col = at < 0 ? ends.length : at
     ends[p.col] = p.end
-    p.cluster = cluster
     group.push(p)
     groupEnd = Math.max(group.length > 1 ? groupEnd : -1, p.end)
   }
