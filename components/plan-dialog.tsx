@@ -1,12 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { AlertTriangle, CalendarDays, Check, CheckCircle2, Clock, MapPin, Repeat, Trash2, Type, Users, X } from "lucide-react"
+import { AlertTriangle, CalendarDays, Check, CheckCircle2, Clock, Hourglass, MapPin, Repeat, Trash2, Type, Users, X } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
-import { TimeSelect } from "@/components/ui/time-select"
 import { PlanTag, durText, firstName } from "@/components/amigos-parts"
 import { answerPlan, deletePlan, savePlan, type Result } from "@/app/actions/social"
 import { DAYS, minutesToLabel } from "@/lib/horario-data"
@@ -52,6 +51,19 @@ export function PlanDialog({ open, window: w, api, mine, onClose, onToast }: {
       </DialogContent>
     </Dialog>
   )
+}
+
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
+/**
+ * El reloj del sistema. En táctil se ve la hora como en el resto de la app y tocar cualquier parte de la fila abre el
+ * reloj del teléfono; en PC se escribe la hora directamente o se abre con su icono.
+ */
+function ClockField({ id, value, onChange, label, disabled }: { id: string; value: number; onChange: (min: number) => void; label: (m: number) => string; disabled?: boolean }) {
+  return <>
+    <span aria-hidden className="hidden text-right text-base font-semibold tabular-nums pointer-coarse:block">{label(value)}</span>
+    <input id={id} type="time" required disabled={disabled} value={hhmm(value)} onChange={(e) => { const [h, m] = e.target.value.split(":").map(Number); if (e.target.value) onChange(h * 60 + m) }}
+      className="ml-auto block h-12 cursor-pointer bg-transparent text-base font-semibold text-foreground tabular-nums outline-none disabled:cursor-default disabled:[&::-webkit-calendar-picker-indicator]:hidden focus-visible:shadow-none pointer-coarse:absolute pointer-coarse:inset-0 pointer-coarse:z-10 pointer-coarse:h-full pointer-coarse:w-full pointer-coarse:opacity-0" />
+  </>
 }
 
 /** Quién tiene clase a la hora del plan. null si aún no se sabe (los horarios de los demás no han llegado). */
@@ -132,7 +144,9 @@ function PlanForm({ base, api, mine, onClose, onToast }: { base: Plan; api: Soci
   })
   const [date, setDate] = useState(when.date)
   const [start, setStart] = useState(when.start)
-  const [end, setEnd] = useState(when.end)
+  const [dur, setDur] = useState(when.end - when.start)
+  const [other, setOther] = useState(dur !== 60 && dur !== 120) // ni 1 h ni 2 h: se elige a qué hora termina
+  const end = Math.min(start + dur, 24 * 60 - 1)
   const [weekly, setWeekly] = useState(base.weekly)
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -143,7 +157,6 @@ function PlanForm({ base, api, mine, onClose, onToast }: { base: Plan; api: Soci
 
   const people = planPeople(base, s)
   const clashes = date && end > start ? clashesAt({ date, start, end }, people, api, mine) : null
-  const moveStart = (m: number | null) => { if (m === null) return; setEnd(Math.min(m + Math.max(end - start, 15), 24 * 60 - 1)); setStart(m) }
 
   async function send(action: () => Promise<Result>, ok: () => void) {
     setBusy(true); setError("")
@@ -176,8 +189,25 @@ function PlanForm({ base, api, mine, onClose, onToast }: { base: Plan; api: Soci
           <input id="plan-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} onClick={(e) => { try { e.currentTarget.showPicker() } catch { /* navegador sin showPicker: abre con el teclado */ } }}
             className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
         </FieldRow>
-        <FieldRow icon={<Clock />} label="Empieza" htmlFor="plan-start"><TimeSelect bare id="plan-start" value={start} onChange={moveStart} label={label} to={23 * 60 + 30} /></FieldRow>
-        <FieldRow icon={<span />} label="Termina" htmlFor="plan-end"><TimeSelect bare id="plan-end" value={end} onChange={(m) => m !== null && setEnd(m)} label={(m) => (m > start ? `${label(m)} (${durText(m - start)})` : label(m))} from={start + 15} to={23 * 60 + 59} /></FieldRow>
+        <FieldRow icon={<Clock />} label="Empieza" htmlFor="plan-start"><ClockField id="plan-start" value={start} onChange={setStart} label={label} /></FieldRow>
+        <FieldRow icon={<Hourglass />} label="Dura">
+          <div role="group" aria-label="Duración" className="flex justify-end gap-1.5 py-1">
+            {([[60, "1 h"], [120, "2 h"], [0, "Otra"]] as const).map(([m, text]) => {
+              const on = m ? !other && dur === m : other
+              return (
+                <button key={text} type="button" aria-pressed={on} onClick={() => { setOther(!m); if (m) setDur(m) }}
+                  className={cn("h-9 min-w-11 shrink-0 whitespace-nowrap rounded-full border px-2 text-sm min-[22.5rem]:min-w-13 min-[22.5rem]:px-3.5 font-medium tabular-nums transition-colors pointer-coarse:h-11", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>{text}</button>
+              )
+            })}
+          </div>
+        </FieldRow>
+        {/* con 1 h o 2 h se calcula sola; con «Otra» se elige */}
+        <FieldRow icon={<span />} label="Termina" htmlFor="plan-end">
+          <div className="flex items-center justify-end gap-3">
+            {other && end > start && <span className="text-sm text-muted-foreground">{durText(end - start)}</span>}
+            <div><ClockField id="plan-end" value={end} onChange={(m) => setDur(m - start)} label={label} disabled={!other} /></div>
+          </div>
+        </FieldRow>
         <FieldRow icon={<MapPin />}>
           <Input value={place} onChange={(e) => setPlace(e.target.value)} aria-label="Lugar (opcional)" placeholder="Lugar (opcional)" maxLength={60} className={BARE} />
         </FieldRow>
@@ -196,6 +226,7 @@ function PlanForm({ base, api, mine, onClose, onToast }: { base: Plan; api: Soci
         ? <p role="status" className="flex gap-2 text-sm font-medium text-warning"><AlertTriangle aria-hidden className="mt-1 size-4 shrink-0" />A esa hora {names(clashes).replace(/^Tú/, "tú")}.</p>
         : <p role="status" className="flex gap-2 text-sm font-medium text-success"><CheckCircle2 aria-hidden className="mt-1 size-4 shrink-0" />{people.length === 2 ? "Los dos están libres" : "Todos están libres"} a esa hora.</p>)}
       {editing && <div className="rounded-xl bg-muted p-3"><Attendance plan={base} api={api} /></div>}
+      {end <= start && <p role="alert" className="text-sm text-destructive">Debe terminar después de empezar, el mismo día.</p>}
       {(error || (tried && (!title.trim() || !date))) && <p id="plan-error" role="alert" className="text-sm text-destructive">{error || (!title.trim() ? "Ponle un nombre al plan." : "Elige una fecha.")}</p>}
 
       <div className="sheet-actions flex items-center gap-2 pt-1">

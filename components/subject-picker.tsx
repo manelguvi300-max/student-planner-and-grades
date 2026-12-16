@@ -94,25 +94,25 @@ export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, no
         <div className={cn("animate-fade-in overflow-hidden rounded-lg border bg-card", bare && "mb-3")} onMouseDown={(e) => e.preventDefault()}>
           <ul id={`${uid}-list`} role="listbox" aria-label="Materias" className="max-h-56 overflow-y-auto p-1">
             {showNone && (
-              <li><button id={optId(0)} type="button" role="option" aria-selected={none} tabIndex={-1} onClick={() => choose("")} className={cn(row(0, none), "text-muted-foreground")}>
+              <li role="none"><button id={optId(0)} type="button" role="option" aria-selected={none} tabIndex={-1} onClick={() => choose("")} className={cn(row(0, none), "text-muted-foreground")}>
                 <Dot /><span className="min-w-0 flex-1 truncate">{noneLabel}</span>
                 {none && <Check aria-hidden className="size-4 shrink-0 text-brand" />}
               </button></li>
             )}
             {matches.map((s, k) => (
-              <li key={s.id}><button id={optId(first + k)} type="button" role="option" aria-selected={s.id === value} tabIndex={-1} onClick={() => choose(s.id)} className={row(first + k, s.id === value)}>
+              <li key={s.id} role="none"><button id={optId(first + k)} type="button" role="option" aria-selected={s.id === value} tabIndex={-1} onClick={() => choose(s.id)} className={row(first + k, s.id === value)}>
                 <Dot s={s} /><span className="min-w-0 flex-1 truncate">{s.name}</span>
                 {hint && <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{hint(s)}</span>}
                 {s.id === value && <Check aria-hidden className="size-4 shrink-0 text-brand" />}
               </button></li>
             ))}
             {matches.length === 0 && (q || !onCreate) && (
-              <li className="px-3 py-3 text-center text-muted-foreground">
+              <li role="none" className="px-3 py-3 text-center text-muted-foreground">
                 {subjects.length ? `Ninguna materia se llama «${query.trim()}».` : "Aún no hay materias: créalas en Materias."}
               </li>
             )}
             {onCreate && (
-              <li className="sticky bottom-0 -mx-1 -mb-1 border-t bg-card p-1">
+              <li role="none" className="sticky bottom-0 -mx-1 -mb-1 border-t bg-card p-1">
                 <button id={optId(count - 1)} type="button" role="option" aria-selected={false} tabIndex={-1} onClick={create} className={row(count - 1, true)}>
                   <Plus aria-hidden className="size-4 shrink-0" />{query.trim() ? <>Crear «{query.trim()}»</> : "Nueva materia"}
                 </button>

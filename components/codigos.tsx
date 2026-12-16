@@ -1,11 +1,12 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Check, ChevronDown, Copy, Loader2, Minus, Plus, Send, Share2 } from "lucide-react"
+import { Check, ChevronDown, Copy, Equal, Loader2, Minus, Plus, Send, Share2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PersonAvatar, colorsOf, firstName } from "@/components/amigos-parts"
+import { SubjectPicker } from "@/components/subject-picker"
 import { friendSchedule, lookupCode, myCode, requestFriend, sendSchedule, shareSchedule, type Found } from "@/app/actions/social"
 import { CODE_RE, cleanCode, dateOf, matchSubjects, showCode, ymd, type Links, type SchedulePack } from "@/lib/social"
 import type { SocialApi } from "@/lib/use-social"
@@ -111,6 +112,7 @@ const Dot = ({ s }: { s: Pick<Subject, "bg" | "border"> }) => <span aria-hidden 
 /** Cada materia recibida y cuál es en tu horario. Cerrada si no hay nada que decidir (todas coinciden o no te queda ninguna libre). */
 function Equivalences({ pack, subjects, links, setLinks }: { pack: SchedulePack; subjects: Subject[]; links: Links; setLinks: (l: Links) => void }) {
   const [open] = useState(() => Object.values(links).includes("new") && subjects.some((s) => !Object.values(links).includes(s.id)))
+  const [editing, setEditing] = useState<string | null>(null) // una a la vez
   const all = pack.subjects.map((s) => links[s.id])
   const fresh = all.filter((v) => v === "new").length, skip = all.filter((v) => v === "skip").length, same = all.length - fresh - skip
   return (
@@ -123,24 +125,38 @@ function Equivalences({ pack, subjects, links, setLinks }: { pack: SchedulePack;
         <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
       <div className="border-t px-3 py-2.5">
-        <p className="text-xs text-muted-foreground">¿Alguna es la misma con otro nombre? Elige cuál es en tu horario: conserva su nombre, notas y faltas, y toma estas horas.</p>
+        <p className="text-xs text-muted-foreground">¿Alguna es la misma con otro nombre? Tócala y elige la tuya: conserva su nombre, notas y faltas, y toma estas horas.</p>
         <ul className="mt-1.5 divide-y">
           {pack.subjects.map((s) => {
-            const v = links[s.id], mine = subjects.find((x) => x.id === v)
+            const v = links[s.id], mine = subjects.find((x) => x.id === v), on = editing === s.id
+            const choose = (to: string) => { setLinks({ ...links, [s.id]: to }); setEditing(null); document.getElementById(`eq-${s.id}`)?.focus({ preventScroll: true }) }
             return (
-              <li key={s.id} className="grid grid-cols-2 items-center gap-3 py-2">
-                <span className="flex min-w-0 items-center gap-2.5 pl-0.5"><Dot s={s} /><span className="line-clamp-3 min-w-0 text-sm leading-tight [overflow-wrap:anywhere]">{s.name}</span></span>
-                <label className={cn("relative flex min-h-11 items-center gap-2.5 rounded-lg border border-input bg-card py-1.5 pr-8 pl-3 text-sm leading-tight transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring hover:bg-muted", !mine && "text-muted-foreground")}>
-                  {mine ? <Dot s={mine} /> : v === "new" ? <Plus aria-hidden className="size-3.5 shrink-0" /> : <Minus aria-hidden className="size-3.5 shrink-0" />}
-                  <span aria-hidden className={cn("line-clamp-2 min-w-0 [overflow-wrap:anywhere]", mine && "font-medium")}>{mine?.name ?? (v === "new" ? "Nueva" : "No copiar")}</span>
-                  <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 size-4 text-muted-foreground" />
-                  <select aria-label={`${s.name}: cuál es en tu horario`} value={v} onChange={(e) => setLinks({ ...links, [s.id]: e.target.value })}
-                    className="absolute inset-0 w-full cursor-pointer bg-popover text-popover-foreground opacity-0 [&_optgroup]:bg-popover [&_option]:bg-popover [&_option]:text-popover-foreground">
-                    <option value="new">Agregar como nueva</option>
-                    <option value="skip">No copiar</option>
-                    <optgroup label="Es la misma que">{subjects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
-                  </select>
-                </label>
+              <li key={s.id}>
+                <button id={`eq-${s.id}`} type="button" aria-expanded={on} onClick={() => setEditing(on ? null : s.id)} className="flex min-h-15 w-full items-center gap-3 rounded-md px-1 py-2 text-left transition-colors hover:bg-muted">
+                  <span className="min-w-0 flex-1 space-y-1">
+                    <span className="flex items-baseline gap-2.5"><Dot s={s} /><span className={cn("min-w-0 font-medium leading-tight [overflow-wrap:anywhere]", v === "skip" && "text-muted-foreground line-through")}>{s.name}</span></span>
+                    <span className="flex items-baseline gap-2.5 text-sm leading-tight text-muted-foreground">
+                      <span aria-hidden className="grid w-3 shrink-0 place-items-center self-center">{mine ? <Equal className="size-3.5" /> : v === "new" ? <Plus className="size-3.5" /> : <Minus className="size-3.5" />}</span>
+                      {mine ? <><span className="sr-only">Es la misma que </span><Dot s={mine} /><span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{mine.name}</span></> : v === "new" ? "Se agrega como nueva" : "No se copia"}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-brand">{on ? "Cerrar" : "Cambiar"}</span>
+                </button>
+                {on && (
+                  // Escape cierra solo esta materia, no la ventana
+                  <div className="animate-fade-in space-y-3 pb-3 pt-1" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); choose(v) } }}>
+                    <div className="grid grid-cols-2 gap-2">
+                      {([["new", "Es nueva", Plus], ["skip", "No copiar", Minus]] as const).map(([to, text, Icon]) => (
+                        <Button key={to} type="button" variant={v === to ? "default" : "outline"} aria-pressed={v === to} onClick={() => choose(to)}><Icon className="size-4" />{text}</Button>
+                      ))}
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor={`eq-buscar-${s.id}`} className="block text-sm font-medium">O es la misma que esta tuya:</label>
+                      {/* sin valor: así la lista sale abierta de una vez, sin esperar a que se toque el campo */}
+                      <SubjectPicker id={`eq-buscar-${s.id}`} subjects={subjects} value="" onChange={choose} hint={(x) => (x.id === v ? "Elegida" : "")} />
+                    </div>
+                  </div>
+                )}
               </li>
             )
           })}
