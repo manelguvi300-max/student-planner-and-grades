@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { migrateFromLocal, savePlannerData, type PlannerState } from "@/app/actions/planner"
-import { DEFAULT_CLASSES, NO_HIDDEN, normalizeHidden, migrateTeachers, teachersFromConfigs, withDirectory, kindsFromConfigs, withKinds, semestersFromConfigs, withSemesters, vividColors, SEMESTERS_KEY, TEACHERS_KEY, PLAN_KEY, type SemesterData, type Teacher, type EventKind, type ClassSession, type Exam, type Grade, type Absence, type SubjectConfig, type HiddenMap } from "@/lib/horario-data"
+import { DEFAULT_CLASSES, NO_HIDDEN, normalizeHidden, migrateTeachers, teachersFromConfigs, withDirectory, kindsFromConfigs, withKinds, semestersFromConfigs, withSemesters, vividColors, withTimes, SEMESTERS_KEY, TEACHERS_KEY, PLAN_KEY, type SemesterData, type Teacher, type EventKind, type ClassSession, type Exam, type Grade, type Absence, type SubjectConfig, type HiddenMap } from "@/lib/horario-data"
 import type { Subject } from "@/lib/horario-data"
 
 const LOCAL_KEYS = {
@@ -92,7 +92,8 @@ export function usePlanner(initial: PlannerState, owner: string) {
     return { ...initial, subjects: vividColors(mig.subjects), subjectConfigs: mig.configs, hidden: normalizeHidden(initial.hidden) }
   })
   const [subjects, setSubjects] = useState<Subject[]>(init.subjects)
-  const [classes, setClasses] = useState<ClassSession[]>(init.classes)
+  const [rawClasses, setClasses] = useState<ClassSession[]>(init.classes)
+  const classes = useMemo(() => withTimes(rawClasses), [rawClasses]) // del servidor, de este dispositivo o de un semestre archivado
   const [grades, setGrades] = useState<Record<string, Grade[]>>(init.grades)
   const [exams, setExams] = useState<Exam[]>(init.exams)
   const [absences, setAbsences] = useState<Absence[]>(init.absences ?? [])

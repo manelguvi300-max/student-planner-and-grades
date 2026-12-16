@@ -130,7 +130,7 @@ export function CompararHorarios({ rows, days, monday, plans, now, px, onFree, o
                     </span>
                     {narrow ? lines > 2 && !plan && <span className="block truncate opacity-80">{who}</span>
                       : (open || h >= 44) && <span className="mt-0.5 block truncate tabular-nums opacity-80">{time}</span>}
-                    {who && !narrow && (open || h >= 52) && <span className="block truncate opacity-80">{who}</span>}
+                    {who && !narrow && (open || h >= (single ? 52 : 82)) && <span className="block truncate opacity-80">{who}</span>}
                     {plan && !narrow && h >= 60 && <PlanTag plan={plan} short={!single} className="mt-0.5 [&_svg]:size-3" />}
                     {b?.room && !narrow && (open || h >= 90) && <span className={cn("block opacity-80", !open && "truncate")}>{b.room}</span>}
                     </>}

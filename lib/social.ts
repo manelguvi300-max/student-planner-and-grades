@@ -222,21 +222,32 @@ export function personColors<T>(ids: string[], palette: T[]): Record<string, T> 
 /* ───────────── Copiar un horario ───────────── */
 
 /**
- * Suma un horario recibido al tuyo. Las materias que ya tienes (mismo nombre) se reutilizan con sus notas y faltas; el
- * resto se crean. "replace" cambia todas tus clases por las recibidas; "add" conserva las tuyas y no repite las iguales.
+ * Qué es cada materia recibida en tu horario: el id de una tuya (equivalentes, aunque se llamen distinto), "new" para
+ * crearla o "skip" para no traerla.
  */
-export function mergeSchedule(mine: SchedulePack, got: SchedulePack, mode: "add" | "replace", palette: ColorSwatch[]): SchedulePack {
+export type Links = Record<string, string>
+/** Para empezar: equivalen las que se llaman igual; el resto son nuevas. */
+export const matchSubjects = (mine: SchedulePack["subjects"], got: SchedulePack["subjects"]): Links =>
+  Object.fromEntries(got.map((s) => [s.id, mine.find((x) => norm(x.name) === norm(s.name))?.id ?? "new"]))
+
+/**
+ * Suma un horario recibido al tuyo. Las equivalentes conservan su nombre, notas y faltas, y toman las horas recibidas; las
+ * nuevas se crean. "replace" quita todas tus clases; "add" conserva las de tus otras materias y no repite las iguales.
+ */
+export function mergeSchedule(mine: SchedulePack, got: SchedulePack, mode: "add" | "replace", palette: ColorSwatch[], links: Links = matchSubjects(mine.subjects, got.subjects)): SchedulePack {
   const teachers = [...mine.teachers], subjects = [...mine.subjects]
   const teacherId = new Map<string, string>(), subjectId = new Map<string, string>()
-  for (const t of got.teachers) {
+  const wanted = got.subjects.filter((s) => links[s.id] !== "skip")
+  const used = new Set([...wanted.flatMap((s) => s.teacherIds ?? []), ...got.classes.filter((c) => links[c.subjectId] !== "skip").map((c) => c.teacherId)])
+  for (const t of got.teachers.filter((t) => used.has(t.id))) {
     const same = teachers.find((x) => norm(x.name) === norm(t.name))
     if (same) { teacherId.set(t.id, same.id); continue }
     const id = crypto.randomUUID()
     teachers.push({ ...t, id }); teacherId.set(t.id, id)
   }
-  for (const s of got.subjects) {
+  for (const s of wanted) {
     const ids = (s.teacherIds ?? []).map((t) => teacherId.get(t)).filter((t): t is string => !!t)
-    const i = subjects.findIndex((x) => norm(x.name) === norm(s.name))
+    const i = subjects.findIndex((x) => x.id === links[s.id])
     if (i >= 0) {
       subjectId.set(s.id, subjects[i].id)
       if (ids.length) subjects[i] = { ...subjects[i], teacherIds: [...new Set([...(subjects[i].teacherIds ?? []), ...ids])] }
@@ -247,12 +258,14 @@ export function mergeSchedule(mine: SchedulePack, got: SchedulePack, mode: "add"
     subjects.push({ ...s, id, bg: free?.bg ?? s.bg, border: free?.border ?? s.border, teacherIds: ids })
     subjectId.set(s.id, id)
   }
-  const classes = mode === "replace" ? [] : [...mine.classes]
-  for (const c of got.classes) {
+  const same = (a: ClassSession, b: ClassSession) => a.subjectId === b.subjectId && a.day === b.day && a.startTime === b.startTime && a.endTime === b.endTime
+  const incoming = got.classes.flatMap((c) => {
     const sid = subjectId.get(c.subjectId)
-    if (!sid || classes.some((x) => x.subjectId === sid && x.day === c.day && x.startTime === c.startTime && x.endTime === c.endTime)) continue
-    classes.push({ ...c, id: crypto.randomUUID(), subjectId: sid, teacherId: c.teacherId ? teacherId.get(c.teacherId) : undefined })
-  }
+    return sid ? [{ ...c, id: crypto.randomUUID(), subjectId: sid, teacherId: c.teacherId ? teacherId.get(c.teacherId) : undefined }] : []
+  })
+  // de una equivalente solo quedan las clases que coinciden: sus otras horas las cambia el horario recibido
+  const classes = mode === "replace" ? [] : mine.classes.filter((c) => !incoming.some((x) => x.subjectId === c.subjectId) || incoming.some((x) => same(x, c)))
+  for (const c of incoming) if (!classes.some((x) => same(x, c))) classes.push(c)
   return { subjects, classes, teachers }
 }
 

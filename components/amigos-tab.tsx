@@ -121,7 +121,7 @@ export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: 
           </ul>
         </div>
         <section className={cn(card, "p-4 sm:p-5")}>
-          <AddFriend api={api} hasClasses={classes.length > 0} onImport={onImport} onDone={() => void refresh()} />
+          <AddFriend api={api} subjects={subjects} hasClasses={classes.length > 0} onImport={onImport} onDone={() => void refresh()} />
         </section>
       </div>
       <Outgoing social={s} busy={busy} act={act} />

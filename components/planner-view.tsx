@@ -227,10 +227,10 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   const openCode = (w: CodeWindow) => setCodeWin({ open: true, w })
   const openPlan = (w: PlanWindow) => setPlanWin({ open: true, w })
   const closeCode = () => setCodeWin((c) => c && { ...c, open: false })
-  const importSchedule: ImportSchedule = (pack, mode, from) => {
+  const importSchedule: ImportSchedule = (pack, mode, from, links) => {
     const before = { subjects, classes, teachers }
     const put = (p: typeof before) => { setSubjects(p.subjects); setClasses(p.classes); setTeachers(p.teachers) }
-    const next = mergeSchedule(before, pack, mode, COLORS_PALETTE)
+    const next = mergeSchedule(before, pack, mode, COLORS_PALETTE, links)
     closeCode()
     setPlanning(false)
     put(next)
@@ -659,7 +659,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
           <p>Por Manuel Gutiérrez. Todos los derechos reservados.</p>
         </footer>
 
-        {codeWin && <CodeDialogs open={codeWin.open} window={codeWin.w} onClose={closeCode} api={api} hasClasses={classes.length > 0} onImport={importSchedule} />}
+        {codeWin && <CodeDialogs open={codeWin.open} window={codeWin.w} onClose={closeCode} api={api} subjects={subjects} hasClasses={classes.length > 0} onImport={importSchedule} />}
         {planWin && <PlanDialog open={planWin.open} window={planWin.w} api={api} mine={myBlocks(subjects, classes)} onClose={() => setPlanWin((p) => p && { ...p, open: false })} onToast={toast} />}
 
         <FocusOverlay focus={focus} subjects={subjects} subjectConfigs={subjectConfigs} />

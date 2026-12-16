@@ -1,14 +1,16 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Check, Copy, Loader2, Send, Share2 } from "lucide-react"
+import { Check, ChevronDown, Copy, Loader2, Minus, Plus, Send, Share2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PersonAvatar, colorsOf, firstName } from "@/components/amigos-parts"
 import { friendSchedule, lookupCode, myCode, requestFriend, sendSchedule, shareSchedule, type Found } from "@/app/actions/social"
-import { CODE_RE, cleanCode, dateOf, showCode, ymd, type SchedulePack } from "@/lib/social"
+import { CODE_RE, cleanCode, dateOf, matchSubjects, showCode, ymd, type Links, type SchedulePack } from "@/lib/social"
 import type { SocialApi } from "@/lib/use-social"
+import { DAYS, DAY_SHORT, clashColumns, hourLabel, minutesToLabel, subjectVars, visibleDays, type Subject } from "@/lib/horario-data"
+import { useSettings } from "@/lib/settings"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { cn, fmtDate } from "@/lib/utils"
 
@@ -41,28 +43,132 @@ function CodeBox({ code, message }: { code: string | null; message: string }) {
   )
 }
 
-export type ImportSchedule = (pack: SchedulePack, mode: "add" | "replace", from: string) => void
+export type ImportSchedule = (pack: SchedulePack, mode: "add" | "replace", from: string, links: Links) => void
+
+const PX = 30 // alto de una hora: una semana corriente cabe sin desplazarse
+/** La semana del horario recibido, con sus horas a escala. Tocar una clase muestra sus datos completos debajo. */
+function WeekPreview({ pack, name }: { pack: SchedulePack; name: string }) {
+  const { settings } = useSettings()
+  const label = (m: number) => minutesToLabel(m, settings.timeFormat)
+  const [picked, setPicked] = useState<string | null>(null)
+  const subject = new Map(pack.subjects.map((s) => [s.id, s]))
+  const classes = [...pack.classes].sort((a, b) => a.startTime - b.startTime)
+  const days = visibleDays(classes.map((c) => c.day))
+  const from = Math.floor(classes[0].startTime / 60), to = Math.ceil(Math.max(...classes.map((c) => c.endTime)) / 60)
+  const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  const top = (m: number) => (m / 60 - from) * PX + 10
+  const about = (c: (typeof classes)[number]) =>
+    [`${DAYS[c.day]}, ${label(c.startTime)} – ${label(c.endTime)}`, c.room && `Salón ${c.room}`, c.group && `Grupo ${c.group}`, pack.teachers.find((t) => t.id === c.teacherId)?.name].filter(Boolean).join(" · ")
+  const sel = classes.find((c) => c.id === picked)
+
+  return (
+    <div data-week role="group" aria-label={`Semana de ${name}`} className="overflow-hidden rounded-xl border bg-card">
+      <div className="flex border-b py-1.5 pl-12 text-center text-xs font-semibold text-muted-foreground">
+        {days.map((d) => <span key={d} className="flex-1">{DAY_SHORT[d]}</span>)}
+      </div>
+      <div className="relative flex pl-12" style={{ height: top(to * 60) + 10 }}>
+        {hours.map((h) => (
+          <div key={h} aria-hidden className="absolute inset-x-0 flex h-4 -translate-y-1/2 items-center" style={{ top: top(h * 60) }}>
+            <span className="num w-12 shrink-0 pr-1.5 text-right text-xs text-muted-foreground">{hourLabel(h, settings.timeFormat)}</span>
+            <span className="flex-1 border-t border-border/60" />
+          </div>
+        ))}
+        {days.map((d) => {
+          const list = classes.filter((c) => c.day === d), pos = clashColumns(list)
+          return (
+            <div key={d} className="relative min-w-0 flex-1 border-l border-border/60">
+              {list.map((c) => {
+                const s = subject.get(c.subjectId), { col, cols } = pos.get(c.id)!
+                const h = Math.max(((c.endTime - c.startTime) / 60) * PX - 2, 18)
+                return (
+                  <button key={c.id} type="button" aria-pressed={picked === c.id} aria-label={`${s?.name ?? "Clase"}, ${about(c)}`} title={s?.name}
+                    onClick={() => setPicked(picked === c.id ? null : c.id)}
+                    className={cn("subject-fill absolute overflow-hidden rounded-md border px-1 text-left text-xs font-semibold leading-tight hyphens-auto [overflow-wrap:anywhere] transition-[filter] hover:brightness-95 dark:hover:brightness-110",
+                      cols > 1 && "grid place-items-center px-0", picked === c.id && "ring-2 ring-foreground")}
+                    style={{ ...subjectVars(s), top: top(c.startTime) + 1, height: h, left: `calc(${col} * (100% - 4px) / ${cols} + 2px)`, width: `calc((100% - 4px) / ${cols} - ${col + 1 < cols ? 2 : 0}px)` }}>
+                    {cols > 1 // se cruza con otra: tan angosta que el nombre se lee de lado
+                      ? <span className="max-h-full truncate [writing-mode:vertical-rl]">{s?.name}</span>
+                      : <span lang="es" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.floor((h - 2) / 16.25)), overflow: "hidden" }}>{s?.name}</span>}
+                  </button>
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+      {/* alto fijo: al tocar una clase nada se mueve de sitio */}
+      <div aria-live="polite" className="min-h-16 border-t px-3 py-2.5">
+        {sel
+          ? <><p className="truncate font-semibold">{subject.get(sel.subjectId)?.name}</p><p className="text-xs text-muted-foreground">{about(sel)}</p></>
+          : <p className="text-xs text-muted-foreground">Toca una clase para ver su nombre completo, hora y salón.</p>}
+      </div>
+    </div>
+  )
+}
+
+const Dot = ({ s }: { s: Pick<Subject, "bg" | "border"> }) => <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: s.bg, boxShadow: `0 0 0 1.5px ${s.border}` }} />
+
+/** Cada materia recibida y cuál es en tu horario. Cerrada si no hay nada que decidir (todas coinciden o no te queda ninguna libre). */
+function Equivalences({ pack, subjects, links, setLinks }: { pack: SchedulePack; subjects: Subject[]; links: Links; setLinks: (l: Links) => void }) {
+  const [open] = useState(() => Object.values(links).includes("new") && subjects.some((s) => !Object.values(links).includes(s.id)))
+  const all = pack.subjects.map((s) => links[s.id])
+  const fresh = all.filter((v) => v === "new").length, skip = all.filter((v) => v === "skip").length, same = all.length - fresh - skip
+  return (
+    <details open={open} className="group rounded-xl border">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block font-medium">Equivalencias</span>
+          <span aria-live="polite" className="block text-xs text-muted-foreground">{[same && `${same} ya ${same === 1 ? "la" : "las"} tienes`, fresh && plural(fresh, "nueva", "nuevas"), skip && `${skip} sin copiar`].filter(Boolean).join(" · ")}</span>
+        </span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t px-3 py-2.5">
+        <p className="text-xs text-muted-foreground">¿Alguna es la misma con otro nombre? Elige cuál es en tu horario: conserva su nombre, notas y faltas, y toma estas horas.</p>
+        <ul className="mt-1.5 divide-y">
+          {pack.subjects.map((s) => {
+            const v = links[s.id], mine = subjects.find((x) => x.id === v)
+            return (
+              <li key={s.id} className="grid grid-cols-2 items-center gap-3 py-2">
+                <span className="flex min-w-0 items-center gap-2.5 pl-0.5"><Dot s={s} /><span className="line-clamp-3 min-w-0 text-sm leading-tight [overflow-wrap:anywhere]">{s.name}</span></span>
+                <label className={cn("relative flex min-h-11 items-center gap-2.5 rounded-lg border border-input bg-card py-1.5 pr-8 pl-3 text-sm leading-tight transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring hover:bg-muted", !mine && "text-muted-foreground")}>
+                  {mine ? <Dot s={mine} /> : v === "new" ? <Plus aria-hidden className="size-3.5 shrink-0" /> : <Minus aria-hidden className="size-3.5 shrink-0" />}
+                  <span aria-hidden className={cn("line-clamp-2 min-w-0 [overflow-wrap:anywhere]", mine && "font-medium")}>{mine?.name ?? (v === "new" ? "Nueva" : "No copiar")}</span>
+                  <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 size-4 text-muted-foreground" />
+                  <select aria-label={`${s.name}: cuál es en tu horario`} value={v} onChange={(e) => setLinks({ ...links, [s.id]: e.target.value })}
+                    className="absolute inset-0 w-full cursor-pointer bg-popover text-popover-foreground opacity-0 [&_optgroup]:bg-popover [&_option]:bg-popover [&_option]:text-popover-foreground">
+                    <option value="new">Agregar como nueva</option>
+                    <option value="skip">No copiar</option>
+                    <optgroup label="Es la misma que">{subjects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
+                  </select>
+                </label>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </details>
+  )
+}
 
 /** Lo que trae un horario compartido y cómo sumarlo al tuyo. */
-function CopySchedule({ found, hasClasses, onImport }: { found: Extract<Found, { kind: "horario" }>; hasClasses: boolean; onImport: ImportSchedule }) {
+function CopySchedule({ found, subjects, hasClasses, onImport }: { found: Extract<Found, { kind: "horario" }>; subjects: Subject[]; hasClasses: boolean; onImport: ImportSchedule }) {
   const [mode, setMode] = useState<"add" | "replace">("add")
   const { pack, from } = found
+  const [links, setLinks] = useState(() => matchSubjects(subjects, pack.subjects))
   const name = firstName(from.name)
   if (!pack.classes.length) return <p className="rounded-xl bg-muted p-4 text-muted-foreground">{name} todavía no tiene clases en su horario.</p>
+  const loose = pack.subjects.filter((s) => !pack.classes.some((c) => c.subjectId === s.id))
   return (
     <div className="animate-fade-in space-y-4">
       <div>
         <p className="font-semibold">Horario de {from.name}</p>
         <p className="text-muted-foreground">{packText(pack)}. Sin sus notas, faltas ni agenda.</p>
       </div>
-      <ul className="flex flex-wrap gap-1.5">
-        {pack.subjects.map((s) => (
-          <li key={s.id} className="subject-fill max-w-full truncate rounded-md border px-2 py-0.5 text-xs font-medium" style={{ "--sbg": s.bg, "--sb": s.border } as React.CSSProperties}>{s.name}</li>
-        ))}
-      </ul>
+      <WeekPreview pack={pack} name={name} />
+      {loose.length > 0 && <p className="text-xs text-muted-foreground">También trae, sin clases en la semana: {loose.map((s) => s.name).join(", ")}.</p>}
       {hasClasses && (
         <div role="radiogroup" aria-label="Cómo copiarlo" className="divide-y overflow-hidden rounded-xl border">
-          {([["add", "Sumarlo al mío", "Conservas tus clases y se agregan las que no tienes."], ["replace", "Reemplazar mis clases", "Tus materias, notas y faltas no se borran."]] as const).map(([v, title, sub]) => (
+          {([["add", "Sumarlo al mío", "Las materias que ya tienes toman estas horas y las nuevas se agregan. Lo demás no cambia."], ["replace", "Reemplazar mis clases", "Tus materias, notas y faltas no se borran."]] as const).map(([v, title, sub]) => (
             <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)} className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/60">
               <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", mode === v ? "border-brand" : "border-input")}>{mode === v && <span className="size-2.5 animate-pop rounded-full bg-brand" />}</span>
               <span className="min-w-0"><span className="block font-medium">{title}</span><span className="block text-xs text-muted-foreground">{sub}</span></span>
@@ -70,7 +176,8 @@ function CopySchedule({ found, hasClasses, onImport }: { found: Extract<Found, {
           ))}
         </div>
       )}
-      <Button type="button" className="h-11 w-full" onClick={() => onImport(pack, hasClasses ? mode : "replace", name)}>Copiar a mi horario</Button>
+      {subjects.length > 0 && <Equivalences pack={pack} subjects={subjects} links={links} setLinks={setLinks} />}
+      <div className="sheet-actions"><Button type="button" className="h-11 w-full" disabled={Object.values(links).every((v) => v === "skip")} onClick={() => onImport(pack, hasClasses ? mode : "replace", name, links)}>Copiar a mi horario</Button></div>
     </div>
   )
 }
@@ -79,10 +186,11 @@ function CopySchedule({ found, hasClasses, onImport }: { found: Extract<Found, {
  * «Tengo un código»: un solo campo para los dos tipos. La app reconoce si es de una persona o de un horario, así nadie
  * tiene que saber cuál le pasaron.
  */
-function Redeem({ initialCode, initialFound, api, hasClasses, onImport, onDone, label }: {
+function Redeem({ initialCode, initialFound, api, subjects, hasClasses, onImport, onDone, label }: {
   initialCode?: string
   initialFound?: () => Promise<Found | { error: string }>
   api: SocialApi
+  subjects: Subject[]
   hasClasses: boolean
   onImport: ImportSchedule
   onDone: () => void
@@ -126,7 +234,7 @@ function Redeem({ initialCode, initialFound, api, hasClasses, onImport, onDone, 
     else setSent(true)
   }
 
-  if (found?.kind === "horario") return <CopySchedule found={found} hasClasses={hasClasses} onImport={onImport} />
+  if (found?.kind === "horario") return <CopySchedule found={found} subjects={subjects} hasClasses={hasClasses} onImport={onImport} />
   if (found) {
     const { person, relation } = found
     const friends = relation === "amigo" || (sent && relation === "recibida")
@@ -223,7 +331,7 @@ function MyCode() {
 }
 
 /** Tu código y el campo para el de tu amigo. Es la ventana «Agregar amigo» y también la pantalla de Amigos cuando aún no tienes. */
-export function AddFriend(props: { api: SocialApi; hasClasses: boolean; onImport: ImportSchedule; onDone: () => void }) {
+export function AddFriend(props: { api: SocialApi; subjects: Subject[]; hasClasses: boolean; onImport: ImportSchedule; onDone: () => void }) {
   return (
     <div className="space-y-5">
       <section className="space-y-2">
@@ -250,6 +358,7 @@ export function CodeDialogs({ open, window: w, onClose, onImport, ...rest }: {
   window: CodeWindow
   onClose: () => void
   api: SocialApi
+  subjects: Subject[]
   hasClasses: boolean
   onImport: ImportSchedule
 }) {
@@ -259,7 +368,7 @@ export function CodeDialogs({ open, window: w, onClose, onImport, ...rest }: {
   const props = { ...rest, onImport, onDone: onClose }
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92dvh] gap-5 overflow-y-auto sm:max-w-md">
+      <DialogContent className="max-h-[92dvh] gap-5 overflow-y-auto sm:max-w-md sm:has-[[data-week]]:max-w-xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

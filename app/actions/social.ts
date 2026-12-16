@@ -7,6 +7,7 @@ import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { friendGroup, friendGroupMember, friendship, shareCode, sharedPlan } from "@/lib/db/schema"
 import { deletePair, findPair, loadSchedules, loadSocial, membersOf, packOf, pairOf, peopleOf } from "@/lib/social-server"
+import { withTimes } from "@/lib/horario-data"
 import { CODE_RE, cleanCode, type Answer, type Block, type Person, type SchedulePack, type Social } from "@/lib/social"
 
 /* Todo lo que llega aquí viene del navegador: se valida otra vez y se comprueba que quien lo pide tenga permiso.
@@ -100,7 +101,8 @@ export async function lookupCode(raw: string): Promise<Found | Fail> {
   if (!row || (row.toUserId && row.toUserId !== me)) return { error: "No encontramos ese código. Pídele a tu amigo que te lo envíe otra vez." }
   if (row.expiresAt && row.expiresAt < new Date()) return { error: "Ese código ya venció. Pídele a tu amigo uno nuevo." }
   const person = (await peopleOf([row.userId]))[row.userId]
-  if (row.kind === "horario") return { kind: "horario", from: person, pack: row.data as SchedulePack }
+  const pack = row.data as SchedulePack
+  if (row.kind === "horario") return { kind: "horario", from: person, pack: { ...pack, classes: withTimes(pack.classes) } }
   if (row.userId === me) return { kind: "amigo", person, relation: "yo" }
   const pair = await findPair(me, row.userId)
   return { kind: "amigo", person, relation: !pair ? "nuevo" : pair.accepted ? "amigo" : pair.requestedBy === me ? "enviada" : "recibida" }

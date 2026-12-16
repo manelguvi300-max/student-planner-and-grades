@@ -120,6 +120,20 @@ export type ClassSession = {
   teacherId?: string // profesor que da esta clase (de los de la materia)
 }
 
+/**
+ * Hasta julio de 2026 una clase guardaba su franja de dos horas (`block`: 0 = 6–8, 1 = 8–10…) y no sus horas. Quien no ha
+ * vuelto a editar esas clases las tiene así en su cuenta: toda clase guardada pasa por aquí antes de usarse.
+ * Si no trae ni horas ni franja, queda de 6 a 8, a la vista para corregirla.
+ */
+export function withTimes(classes: ClassSession[] | null | undefined): ClassSession[] {
+  return (classes ?? []).map((c) => {
+    if (Number.isFinite(c.startTime) && Number.isFinite(c.endTime)) return c
+    const { block, ...rest } = c as ClassSession & { block?: number }
+    const startTime = 360 + (Number(block) || 0) * 120
+    return { ...rest, startTime, endTime: startTime + 120 }
+  })
+}
+
 export type Grade = {
   id: string
   name: string
