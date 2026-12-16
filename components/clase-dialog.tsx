@@ -5,7 +5,7 @@ import { Trash2, TriangleAlert, Home, UserRound, Clock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { TimeSelect } from "@/components/ui/time-select"
+import { ClockField } from "@/components/ui/clock-field"
 import { SubjectPicker } from "@/components/subject-picker"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
 import { autoFocusText, cn } from "@/lib/utils"
@@ -196,13 +196,12 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label htmlFor={`${uid}-start`} className="text-sm font-normal text-muted-foreground">Empieza</Label>
-              <TimeSelect id={`${uid}-start`} value={start} label={timeLabel} onChange={(m) => m !== null && setStart(m)} />
+              <ClockField boxed id={`${uid}-start`} value={start} label={timeLabel} onChange={setStart} />
             </div>
             <div className="space-y-1">
               <Label htmlFor={`${uid}-end`} className="text-sm font-normal text-muted-foreground">Termina</Label>
-              {customEnd
-                ? <TimeSelect id={`${uid}-end`} value={timeOk ? end : null} empty="Elige" from={start + 15} to={23 * 60 + 45} label={timeLabel} onChange={(m) => m !== null && setDur(m - start)} />
-                : <p id={`${uid}-end`} className="flex h-10 items-center font-semibold tabular-nums pointer-coarse:h-11">{timeOk ? timeLabel(end) : "—"}</p>}
+              {/* con una duración fija se calcula sola; con «Otra hora» se elige */}
+              <ClockField boxed id={`${uid}-end`} value={end < 24 * 60 ? end : null} label={timeLabel} onChange={(m) => setDur(m - start)} disabled={!customEnd} />
             </div>
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Duración">

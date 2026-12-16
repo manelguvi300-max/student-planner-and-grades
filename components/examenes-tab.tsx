@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { SubjectPicker } from "@/components/subject-picker"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
-import { TimeSelect } from "@/components/ui/time-select"
+import { ClockField } from "@/components/ui/clock-field"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { Fab } from "@/components/fab"
 import { autoFocusText, cn, fmtDate, revealFromUrl } from "@/lib/utils"
@@ -304,8 +304,8 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, onSave, onCancel, 
             className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
         </FieldRow>
         <FieldRow icon={<Clock />} label="Hora" htmlFor="exam-time">
-          <TimeSelect bare id="exam-time" value={time ? timeToMinutes(time) : null} onChange={(m) => setTime(m === null ? "" : minutesToTime(m))}
-            label={(m) => minutesToLabel(m, settings.timeFormat)} from={6 * 60} to={23 * 60 + 59} empty="Sin hora" />
+          <ClockField id="exam-time" value={time ? timeToMinutes(time) : null} onChange={(m) => setTime(minutesToTime(m))}
+            label={(m) => minutesToLabel(m, settings.timeFormat)} empty={{ text: "Sin hora", onClear: () => setTime("") }} />
         </FieldRow>
       </FieldGroup>
 

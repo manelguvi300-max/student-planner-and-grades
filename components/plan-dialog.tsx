@@ -5,6 +5,7 @@ import { AlertTriangle, CalendarDays, Check, CheckCircle2, Clock, Hourglass, Map
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { ClockField } from "@/components/ui/clock-field"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
 import { PlanTag, durText, firstName } from "@/components/amigos-parts"
 import { answerPlan, deletePlan, savePlan, type Result } from "@/app/actions/social"
@@ -51,19 +52,6 @@ export function PlanDialog({ open, window: w, api, mine, onClose, onToast }: {
       </DialogContent>
     </Dialog>
   )
-}
-
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
-/**
- * El reloj del sistema. En táctil se ve la hora como en el resto de la app y tocar cualquier parte de la fila abre el
- * reloj del teléfono; en PC se escribe la hora directamente o se abre con su icono.
- */
-function ClockField({ id, value, onChange, label, disabled }: { id: string; value: number; onChange: (min: number) => void; label: (m: number) => string; disabled?: boolean }) {
-  return <>
-    <span aria-hidden className="hidden text-right text-base font-semibold tabular-nums pointer-coarse:block">{label(value)}</span>
-    <input id={id} type="time" required disabled={disabled} value={hhmm(value)} onChange={(e) => { const [h, m] = e.target.value.split(":").map(Number); if (e.target.value) onChange(h * 60 + m) }}
-      className="ml-auto block h-12 cursor-pointer bg-transparent text-base font-semibold text-foreground tabular-nums outline-none disabled:cursor-default disabled:[&::-webkit-calendar-picker-indicator]:hidden focus-visible:shadow-none pointer-coarse:absolute pointer-coarse:inset-0 pointer-coarse:z-10 pointer-coarse:h-full pointer-coarse:w-full pointer-coarse:opacity-0" />
-  </>
 }
 
 /** Quién tiene clase a la hora del plan. null si aún no se sabe (los horarios de los demás no han llegado). */
@@ -205,7 +193,7 @@ function PlanForm({ base, api, mine, onClose, onToast }: { base: Plan; api: Soci
         <FieldRow icon={<span />} label="Termina" htmlFor="plan-end">
           <div className="flex items-center justify-end gap-3">
             {other && end > start && <span className="text-sm text-muted-foreground">{durText(end - start)}</span>}
-            <div><ClockField id="plan-end" value={end} onChange={(m) => setDur(m - start)} label={label} disabled={!other} /></div>
+            <ClockField id="plan-end" value={end} onChange={(m) => setDur(m - start)} label={label} disabled={!other} />
           </div>
         </FieldRow>
         <FieldRow icon={<MapPin />}>

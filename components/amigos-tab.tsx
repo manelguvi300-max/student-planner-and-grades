@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, CalendarPlus, Check, ChevronRight, Eye, Copy, Ellipsis, LogOut, Pencil, Plus, RefreshCw, Send, Share2, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react"
+import { ArrowLeft, Bell, CalendarPlus, Check, ChevronRight, Eye, Copy, Ellipsis, LogOut, Pencil, Plus, RefreshCw, Send, Share2, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react"
 import { acceptFriend, answerPlan, dismissShare, leaveGroup, removeFriend, requestFriend, saveGroup, sendSchedule, type Result } from "@/app/actions/social"
 import { AddFriend, type CodeWindow, type ImportSchedule } from "@/components/codigos"
 import { CompararDia, CompararHorarios, type Row } from "@/components/comparar-horarios"
@@ -15,6 +15,7 @@ import { useToast } from "@/components/toast"
 import { DAYS, DAY_SHORT, minutesToLabel, visibleDays, type ClassSession, type SemestersMeta, type Subject } from "@/lib/horario-data"
 import { addDays, dateOf, freeSpans, mondayOf, occurrences, planPeople, planWith, statusNow, togetherCount, unanswered, weekdayOf, ymd, type Block, type Group, type Plan, type Social } from "@/lib/social"
 import type { SocialApi } from "@/lib/use-social"
+import type { Avisos } from "@/lib/use-avisos"
 import { ROW_PX, useSettings } from "@/lib/settings"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { useWide } from "@/lib/use-wide"
@@ -22,6 +23,7 @@ import { cn, fmt, fmtDate } from "@/lib/utils"
 
 type Props = {
   api: SocialApi
+  avisos: Avisos
   subjects: Subject[]
   classes: ClassSession[]
   onCode: (w: CodeWindow) => void
@@ -57,7 +59,7 @@ function useCon() {
   return [con, select, back] as const
 }
 
-export function AmigosTab({ api, subjects, semesters, classes, onCode, onPlan, onImport }: Props) {
+export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, onPlan, onImport }: Props) {
   const { social: s, schedules, failed, run, refresh, watch } = api
   const toast = useToast()
   const now = useNow()
@@ -161,6 +163,7 @@ export function AmigosTab({ api, subjects, semesters, classes, onCode, onPlan, o
   const list = (
     <div className="min-w-0 space-y-6">
       {!(overview && aside) && inbox()}
+      {!beside && <AvisosInvite avisos={avisos} />}
       {s.groups.length > 0 && (
         <section aria-labelledby="h-grupos">
           <ListHeading id="h-grupos" title="Grupos" action={s.friends.length ? "Nuevo" : undefined} actionLabel="Nuevo grupo" onAction={() => setGroup({ open: true })} />
@@ -273,6 +276,23 @@ function ListHeading({ id, title, action, actionLabel, onAction }: { id: string;
       <h3 id={id} className="font-semibold">{title}</h3>
       {action && <button type="button" onClick={onAction} aria-label={actionLabel} className="flex h-11 items-center gap-1 rounded-md px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"><Plus aria-hidden className="size-4" />{action}</button>}
     </div>
+  )
+}
+
+/** Invitación a activar los avisos. Sale hasta que se activan o se descarta; después, en Ajustes. */
+function AvisosInvite({ avisos }: { avisos: Avisos }) {
+  const toast = useToast()
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem("planner.avisos.luego") === "1" } catch { return false } })
+  if (hidden || avisos.state !== "off") return null
+  return (
+    <section aria-label="Avisos" className={cn(card, "flex items-center gap-3 py-2.5 pl-4 pr-1.5 lg:max-w-xl")}>
+      <Bell aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <p className="min-w-0 flex-1"><span className="block font-medium leading-tight">Avisos de planes nuevos</span><span className="mt-0.5 block text-xs text-muted-foreground">Aunque la app esté cerrada</span></p>
+      <div className="flex shrink-0 items-center">
+        <Button type="button" size="sm" variant="outline" disabled={avisos.busy} onClick={() => void avisos.toggle(true).then((e) => toast(e ?? "Listo: te avisaremos en este dispositivo."))}>Activar</Button>
+        <Button type="button" size="icon" variant="ghost" aria-label="Ahora no" title="Ahora no" className="text-muted-foreground" onClick={() => { setHidden(true); try { localStorage.setItem("planner.avisos.luego", "1") } catch {} toast("Puedes activarlos cuando quieras en Ajustes.") }}><X className="size-4" /></Button>
+      </div>
+    </section>
   )
 }
 

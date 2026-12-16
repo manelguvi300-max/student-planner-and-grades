@@ -115,3 +115,12 @@ export const shareCode = pgTable("share_code", {
   createdAt: timestamp("createdAt").notNull().defaultNow(),
   expiresAt: timestamp("expiresAt"),
 }, (t) => [index("share_code_user_idx").on(t.userId), index("share_code_to_idx").on(t.toUserId)])
+
+/** Dispositivos donde alguien activó los avisos. Una fila por navegador: si ahí entra otra cuenta, pasa a ser suya. */
+export const pushDevice = pgTable("push_device", {
+  endpoint: text("endpoint").primaryKey(), // dirección que da el navegador (Google, Apple, Mozilla…)
+  userId: text("userId").notNull().references(() => user.id, { onDelete: "cascade" }),
+  p256dh: text("p256dh").notNull(), // llaves para cifrar el mensaje
+  auth: text("auth").notNull(),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+}, (t) => [index("push_device_user_idx").on(t.userId)])

@@ -3,10 +3,12 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import { and, count, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { headers } from "next/headers"
+import { after } from "next/server"
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { friendGroup, friendGroupMember, friendship, shareCode, sharedPlan } from "@/lib/db/schema"
 import { deletePair, findPair, loadSchedules, loadSocial, membersOf, packOf, pairOf, peopleOf } from "@/lib/social-server"
+import { notifyPlan } from "@/lib/push-server"
 import { withTimes } from "@/lib/horario-data"
 import { CODE_RE, cleanCode, type Answer, type Block, type Person, type SchedulePack, type Social } from "@/lib/social"
 
@@ -250,6 +252,7 @@ export async function savePlan(p: PlanInput): Promise<Result> {
     if (left >= MAX_PLANS) return { error: "Tienes demasiados planes. Elimina los que ya no necesites." }
   }
   await db.insert(sharedPlan).values({ id: randomUUID(), createdBy: me, withId, groupId, ...data })
+  after(() => notifyPlan({ createdBy: me, withId, groupId, ...data })) // después de responder: quien agenda no espera
   return done(me)
 }
 

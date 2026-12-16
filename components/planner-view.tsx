@@ -5,6 +5,7 @@ import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, FocusClock, FocusPill 
 import { LogoMark } from "@/app/components/logo-mark"
 import { CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Contact, Users, Pencil, ChevronRight, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react"
 import { clearOfflineCache } from "@/components/sw-register"
+import { useAvisos } from "@/lib/use-avisos"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { HoyTab } from "@/components/hoy-tab"
 import { COLORS_PALETTE, NO_HIDDEN, SETTINGS_ACCOUNT_KEY, addStudy, planFromConfigs, studyFromConfigs, withSettings, withStudy, withStudyGoal, type HiddenMap } from "@/lib/horario-data"
@@ -221,6 +222,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   // Amigos: sus planes también salen en Hoy, Horario y Agenda. Las dos ventanas (códigos y planes) se abren desde cualquier
   // sección; `open` va aparte del contenido para que no se vacíen mientras se cierran.
   const toast = useToast()
+  const avisos = useAvisos(initialSocial?.me)
   const api = useSocial(initialSocial, (text) => (tab === "amigos" ? toast(text) : toast(text, () => go("amigos"), "Ver")))
   const [codeWin, setCodeWin] = useState<{ open: boolean; w: CodeWindow } | null>(null)
   const [planWin, setPlanWin] = useState<{ open: boolean; w: PlanWindow } | null>(null)
@@ -631,13 +633,14 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
             />
           </TabsContent>
           <TabsContent value="amigos" className="animate-rise">
-            <AmigosTab api={api} subjects={subjects} semesters={semesters} classes={classes} onCode={openCode} onPlan={openPlan} onImport={importSchedule} />
+            <AmigosTab api={api} avisos={avisos} subjects={subjects} semesters={semesters} classes={classes} onCode={openCode} onPlan={openPlan} onImport={importSchedule} />
           </TabsContent>
           <TabsContent value="ajustes">
             <SettingsTab
               userName={userName}
               userEmail={userEmail}
               userImage={userImage}
+              avisos={avisos}
               hiddenCount={hiddenCount}
               onShowHidden={() => setHiddenSubjectsByTab(NO_HIDDEN)}
             />

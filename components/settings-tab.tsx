@@ -16,6 +16,8 @@ import { authClient } from "@/lib/auth-client"
 import { getPlannerData } from "@/app/actions/planner"
 import { refreshSocial } from "@/app/actions/social"
 import { forgetLocalCopy } from "@/lib/use-planner"
+import type { Avisos } from "@/lib/use-avisos"
+import { useToast } from "@/components/toast"
 
 type Opt<T extends string> = { value: T; label: string; icon?: typeof Sun }
 
@@ -176,11 +178,13 @@ type Props = {
   userName: string
   userEmail: string
   userImage: string
+  avisos: Avisos
   hiddenCount: number
   onShowHidden: () => void
 }
 
-export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onShowHidden }: Props) {
+export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCount, onShowHidden }: Props) {
+  const toast = useToast()
   const [imgFailed, setImgFailed] = useState(false)
   const { settings, set, reset } = useSettings()
   const [leaving, setLeaving] = useState(false)
@@ -260,6 +264,22 @@ export function SettingsTab({ userName, userEmail, userImage, hiddenCount, onSho
             manual: "Ninguno: tú marcas cada evento cuando lo hagas.",
           }[settings.eventDone]}>
             <Seg label="Qué eventos se marcan solos" value={settings.eventDone} onChange={(v) => set("eventDone", v)} options={[{ value: "auto", label: "Todos" }, { value: "eventos", label: "Exámenes" }, { value: "manual", label: "Ninguno" }]} />
+          </Row>
+        </Group>
+
+        <Group title="Avisos en este dispositivo" delay={98}>
+          <Row title="Planes nuevos de tus amigos" note={{
+            no: "Este navegador no puede recibir avisos.",
+            instalar: "En iPhone, primero agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí.",
+            bloqueado: "Están bloqueados. Permite las notificaciones de este sitio en los ajustes del navegador.",
+            off: "Te llegan aunque la app esté cerrada.",
+            on: "Te llegan aunque la app esté cerrada.",
+          }[avisos.state]}>
+            {(avisos.state === "on" || avisos.state === "off") && (
+              <div className={cn(avisos.busy && "pointer-events-none opacity-60")} aria-busy={avisos.busy}>
+                <Seg label="Avisos de planes nuevos" value={avisos.state} onChange={(v) => v !== avisos.state && void avisos.toggle(v === "on").then((e) => e && toast(e))} options={[{ value: "on", label: "Sí" }, { value: "off", label: "No" }]} />
+              </div>
+            )}
           </Row>
         </Group>
 

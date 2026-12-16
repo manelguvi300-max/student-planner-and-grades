@@ -46,3 +46,22 @@ self.addEventListener("fetch", (event) => {
     )
   }
 })
+
+// Avisos con la app cerrada (lib/push-server.ts). Tocar el aviso abre la app donde se responde.
+self.addEventListener("push", (event) => {
+  let m = {}
+  try { m = event.data.json() } catch { /* sin datos: se avisa igual, los navegadores lo exigen */ }
+  event.waitUntil(self.registration.showNotification(m.title || "Tienes una novedad en Mi semestre", {
+    body: m.body, tag: m.tag, icon: "/icon-192.png", lang: "es", data: { url: m.url || "/?tab=amigos" },
+  }))
+})
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close()
+  const url = new URL(event.notification.data?.url || "/", self.location.origin).href
+  event.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: "window", includeUncontrolled: true })
+    if (open) { try { await open.navigate(url); return await open.focus() } catch { /* no se dejó: se abre otra */ } }
+    return self.clients.openWindow(url)
+  })())
+})

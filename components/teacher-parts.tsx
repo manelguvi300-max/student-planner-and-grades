@@ -6,7 +6,7 @@ import { MultiPicker } from "./multi-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
-import { TimeSelect } from "@/components/ui/time-select"
+import { ClockField } from "@/components/ui/clock-field"
 import { autoFocusText, cn } from "@/lib/utils"
 import { useDirty } from "@/components/ui/dialog"
 import {
@@ -121,7 +121,7 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
     setOpen(false)
   }
   function changeStart(v: number) {
-    setEnd(end > start ? v + (end - start) : v + 120) // conserva la duración
+    setEnd(Math.min(v + (end > start ? end - start : 120), 24 * 60 - 1)) // conserva la duración
     setStart(v)
   }
 
@@ -153,9 +153,9 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
             })}
           </div>
           <div className="flex items-center gap-2">
-            <TimeSelect aria-label="Desde" value={start} label={timeLabel} from={6 * 60} to={22 * 60} onChange={(m) => m !== null && changeStart(m)} className="flex-1" />
+            <ClockField boxed aria-label="Desde" value={start} label={timeLabel} onChange={changeStart} className="flex-1" />
             <span className="text-muted-foreground">a</span>
-            <TimeSelect aria-label="Hasta" value={Math.min(end, 23 * 60 + 45)} label={timeLabel} from={6 * 60} to={23 * 60} onChange={(m) => m !== null && setEnd(m)} className="flex-1" />
+            <ClockField boxed aria-label="Hasta" value={end} label={timeLabel} onChange={setEnd} className="flex-1" />
           </div>
           {end <= start && <p className="text-sm text-destructive">La hora de fin debe ser después de la de inicio.</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
