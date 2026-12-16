@@ -150,7 +150,8 @@ function GoogleIcon() {
 const field =
   "h-12 w-full rounded-lg border border-input bg-card px-3.5 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-brand"
 
-export function SignInCard({ initialMode = "in" }: { initialMode?: "in" | "up" }) {
+export function SignInCard({ initialMode = "in", code }: { initialMode?: "in" | "up"; code?: string }) {
+  const home = code ? `/?tab=amigos&codigo=${code}` : "/"
   const [mode, setMode] = useState<"in" | "up">(initialMode)
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
@@ -166,7 +167,7 @@ export function SignInCard({ initialMode = "in" }: { initialMode?: "in" | "up" }
     setError(null)
     setBusy("google")
     try {
-      const { error } = await authClient.signIn.social({ provider: "google", callbackURL: "/" })
+      const { error } = await authClient.signIn.social({ provider: "google", callbackURL: home })
       if (error) { setError({ text: message(error) }); setBusy("") }
     } catch {
       setError({ text: "No pudimos conectar con Google. Revisa tu conexión e inténtalo de nuevo." })
@@ -183,7 +184,7 @@ export function SignInCard({ initialMode = "in" }: { initialMode?: "in" | "up" }
         ? await authClient.signUp.email({ email, password, name: name.trim() || email.split("@")[0] })
         : await authClient.signIn.email({ email, password })
       if (error) setError({ text: message(error), exists: !!error.code && EXISTS.includes(error.code) })
-      else { window.location.replace("/"); return } // recarga completa: el servidor ve la cookie nueva
+      else { window.location.replace(home); return } // recarga completa: el servidor ve la cookie nueva
     } catch {
       setError({ text: message(null) })
     }
@@ -211,7 +212,7 @@ export function SignInCard({ initialMode = "in" }: { initialMode?: "in" | "up" }
           <Link href="/" className="mb-8 block w-fit rounded-lg lg:hidden" aria-label="Mi semestre: ir a la portada"><Brand /></Link>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{up ? "Crea tu cuenta" : "Entra a tu cuenta"}</h1>
           <p className="mt-2 text-muted-foreground">
-            {up ? "Gratis. Tu horario, notas y faltas quedan guardados en todos tus dispositivos." : "Para ver cómo va tu semana."}
+            {code ? "Un amigo te compartió un código. Entra y lo abrimos por ti." : up ? "Gratis. Tu horario, notas y faltas quedan guardados en todos tus dispositivos." : "Para ver cómo va tu semana."}
           </p>
 
           <button

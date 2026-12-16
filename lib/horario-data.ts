@@ -171,7 +171,9 @@ export const allKinds = (custom: EventKind[]): EventKind[] => [...BUILTIN_KINDS,
 
 /** Busca una categoría por id; si ya no existe (se borró), se muestra como un evento neutro. */
 export const findKind = (custom: EventKind[], id: string): EventKind =>
-  allKinds(custom).find((k) => k.id === id) ?? { id, name: "Evento", color: "slate" }
+  allKinds(custom).find((k) => k.id === id) ?? (id === PLAN_KIND.id ? PLAN_KIND : { id, name: "Evento", color: "slate" })
+/** Los planes con amigos se ven en la agenda como un tipo más, pero se crean desde Amigos: no salen al elegir el tipo. */
+export const PLAN_KIND: EventKind = { id: "__plan", name: "Plan con amigos", color: "indigo" }
 
 /** Tipos que son algo por hacer o entregar: con "eventos" no se dan por hechos solos (que pase la fecha no significa que se entregó). */
 const TODO_KINDS = ["tarea", "entrega"]
@@ -410,10 +412,11 @@ export function averageOf(subjects: Subject[], grades: Record<string, Grade[]>, 
 }
 
 /** Para dibujar lado a lado las clases de un día que se cruzan: columna de cada clase y cuántas columnas tiene su grupo. */
-export function clashColumns(list: ClassSession[]): Map<string, { col: number; cols: number }> {
+type Timed = Pick<ClassSession, "id" | "startTime" | "endTime">
+export function clashColumns(list: Timed[]): Map<string, { col: number; cols: number }> {
   const out = new Map<string, { col: number; cols: number }>()
   const sorted = [...list].sort((a, b) => a.startTime - b.startTime || b.endTime - a.endTime)
-  let group: ClassSession[] = [], ends: number[] = [], groupEnd = -1
+  let group: Timed[] = [], ends: number[] = [], groupEnd = -1
   const close = () => { for (const c of group) out.get(c.id)!.cols = ends.length; group = []; ends = [] }
   for (const c of sorted) {
     if (c.startTime >= groupEnd) close()

@@ -9,6 +9,7 @@ Planificador universitario para organizar materias, clases, notas, exámenes y f
 - **Horario:** crea y edita clases, materias y profesores; consulta la semana y exporta el horario a PDF o a un calendario compatible con Google, Apple y Outlook.
 - **Armar horario desde PDF:** importa la oferta de horarios de la universidad, selecciona materias y grupos y compara combinaciones sin cruces según preferencias como evitar huecos, salir temprano, no madrugar o tener días libres. El PDF se procesa en el dispositivo y debe contener texto seleccionable; no se pueden leer horarios en imágenes escaneadas.
 - **Profesores y asesorías:** guarda información de contacto, asocia profesores con materias y registra sus horarios de asesoría.
+- **Amigos:** agrega amigos con un código o enlace, arma grupos, compara los horarios uno al lado del otro (clases en común y horas libres a la vez) y agenda planes de un día o semanales que salen en el calendario de todos. También permite compartir el horario completo con un código para que otra persona lo copie. Los amigos ven el horario; nunca las notas, las faltas ni la agenda.
 - **Notas:** registra evaluaciones y sus porcentajes, revisa el acumulado y el promedio (ponderado por créditos cuando están configurados), y calcula qué notas necesitas para alcanzar una meta.
 - **Agenda:** administra exámenes, tareas, entregas, presentaciones y otros eventos; usa vistas de lista o calendario, filtros por materia y categoría, categorías personalizadas, recordatorios visuales de fechas próximas y exportación `.ics`.
 - **Faltas:** lleva el conteo por materia y configura límites calculados a partir de las horas de clase, límites manuales o solo conteo. Las reglas pueden expresarse en clases u horas y ajustarse por materia.
@@ -77,8 +78,9 @@ Planificador universitario para organizar materias, clases, notas, exámenes y f
 | Ruta | Contenido |
 | --- | --- |
 | `app/` | Rutas de Next.js, autenticación, acciones del servidor y manifiesto PWA. |
-| `components/` | Vistas del planificador: Hoy, Enfoque, Horario, Notas, Agenda, Faltas, profesores y ajustes. |
+| `components/` | Vistas del planificador: Hoy, Enfoque, Amigos, Horario, Notas, Agenda, Faltas, profesores y ajustes. |
 | `lib/` | Lógica de datos, persistencia, autenticación, cálculos, exportación de calendarios y armado de horarios. |
-| `lib/db/schema.ts` | Esquema PostgreSQL de usuarios, sesiones y datos del planificador. |
+| `lib/db/schema.ts` | Esquema PostgreSQL de usuarios, sesiones, datos del planificador, amigos, grupos y planes. |
+| `lib/social.ts` | Cálculos de Amigos (horas libres, clases en común, planes). Prueba: `node --experimental-strip-types lib/social.check.ts`. |
 | `public/` | Iconos, service worker y documentos legales. |
 

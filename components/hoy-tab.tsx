@@ -7,6 +7,9 @@ import { CountUp } from "@/components/ui/count-up"
 import { dailyGoalOf, focusStats, fmtMin } from "@/components/focus"
 import { cn, fmt } from "@/lib/utils"
 import { useSettings } from "@/lib/settings"
+import { PlanTag } from "@/components/amigos-parts"
+import { addDays, occurrences, ymd, type Plan } from "@/lib/social"
+import type { PlanView } from "@/lib/use-social"
 import {
   DAYS,
   findKind,
@@ -45,6 +48,9 @@ type Props = {
   onFocus: () => void
   /** Abre «Armar horario» (desde el PDF de la universidad) */
   onPlan: () => void
+  /** Planes con amigos: van en la lista del día */
+  plans: PlanView[]
+  onOpenPlan: (p: Plan) => void
 }
 
 const fmtDur = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`)
@@ -84,7 +90,7 @@ const card = "surface overflow-hidden rounded-xl border bg-card"
 const row = "lift relative flex w-full items-center gap-3 px-4 py-3 text-left"
 const tile = "surface lift min-w-0 rounded-xl border bg-card p-4 text-left"
 
-export function HoyTab({ subjects, classes, grades, exams: savedExams, absences, subjectConfigs, hiddenNotas, onNavigate, onFocus, onPlan }: Props) {
+export function HoyTab({ subjects, classes, grades, exams: savedExams, absences, subjectConfigs, hiddenNotas, onNavigate, onFocus, onPlan, plans, onOpenPlan }: Props) {
   const { settings } = useSettings()
   const now = useNow()
   const [allAlerts, setAllAlerts] = useState(false)
@@ -189,17 +195,21 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
 
   // ── El día: hoy completo (lo que ya pasó, atenuado); si hoy no hay nada, el siguiente día con clases ──
   const todayEvents = exams.filter((e) => daysUntil(e.date) === 0)
-  const showNext = todays.length === 0 && todayEvents.length === 0 && later !== null
+  const plansIn = (days: number) => { const d = addDays(ymd(now), days); return occurrences(plans, d, d).map((o) => o.plan as PlanView) }
+  const todayPlans = plansIn(0)
+  const showNext = todays.length === 0 && todayEvents.length === 0 && todayPlans.length === 0 && later !== null
   const dayClasses = showNext ? live.filter((c) => c.day === later!.day).sort(byStart) : todays
   const dayEvents = showNext ? upcoming.filter((e) => daysUntil(e.date) === later!.off) : todayEvents
-  type Item = { at: number; cls?: ClassSession; ev?: Exam }
+  const dayPlans = showNext ? plansIn(later!.off) : todayPlans
+  type Item = { at: number; cls?: ClassSession; ev?: Exam; plan?: PlanView }
   // hoy: solo lo que falta (las clases que ya terminaron y los eventos hechos se van)
   const dayLine: Item[] = [
     ...dayClasses.filter((c) => showNext || c.endTime > nowMin).map((c) => ({ at: c.startTime, cls: c })),
     ...dayEvents.filter((e) => showNext || !e.done).map((e) => ({ at: tmin(e.time) ?? 24 * 60, ev: e })),
+    ...dayPlans.filter((p) => showNext || p.end > nowMin).map((p) => ({ at: p.start, plan: p })),
   ].sort((a, b) => a.at - b.at)
   const dayTitle = showNext ? (later!.off === 1 ? "Mañana" : `Tu ${dayName(later!.day)}`) : "Lo que sigue hoy"
-  const dayDone = !showNext && dayLine.length === 0 && dayClasses.length + dayEvents.length > 0
+  const dayDone = !showNext && dayLine.length === 0 && dayClasses.length + dayEvents.length + dayPlans.length > 0
   // la agenda de al lado no repite lo que ya está en el día
   const agenda = upcoming.filter((e) => !dayEvents.includes(e))
   const teaser = agenda[0]
@@ -417,6 +427,23 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
             const prev = dayLine[i - 1]
             // «Libre» solo entre dos clases seguidas
             const gap = it.cls && prev?.cls ? it.cls.startTime - prev.cls.endTime : 0
+            if (it.plan) {
+              const p = it.plan
+              return (
+                <li key={p.id}>
+                  <button type="button" onClick={() => onOpenPlan(p)} className={cn(row, "min-h-16")}>
+                    <span className="num w-12 shrink-0 text-sm font-semibold">{label(p.start)}</span>
+                    <span aria-hidden className="h-10 w-1 shrink-0 rounded-full bg-brand" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{p.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground">hasta <span className="num">{label(p.end)}</span> · {[p.who, p.place].filter(Boolean).join(" · ")}</span>
+                      <PlanTag plan={p} className="mt-0.5 text-xs font-medium text-brand" />
+                    </span>
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </li>
+              )
+            }
             if (it.ev) {
               const e = it.ev
               const s = getSubject(subjects, e.subjectId)

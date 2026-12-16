@@ -37,6 +37,7 @@
   --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
   --animate-rise: rise 0.34s var(--ease-out-soft) both;
   --animate-fade-in: fade 0.2s ease-out both;
+  --animate-push: push 0.28s var(--ease-out-soft) both;
   --animate-slide-up: rise 0.34s var(--ease-out-soft) both;
   --animate-scale-in: settle 0.24s var(--ease-out-soft) both;
   --animate-pop: pop 0.38s cubic-bezier(0.3, 1.5, 0.5, 1) both;
@@ -205,6 +206,7 @@
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes push { from { opacity: 0; transform: translateX(28px); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes settle { from { opacity: 0; transform: scale(0.96); } }
 @keyframes pop { 0% { opacity: 0; transform: scale(0.6); } 100% { opacity: 1; transform: scale(1); } }
@@ -230,6 +232,8 @@
   input, textarea { caret-color: var(--brand); }
   /* Foco visible igual en toda la app: contorno sólido de 2 px en la tinta índigo (≥3:1 en ambos temas) */
   :focus-visible { outline: 2px solid var(--focus, var(--ring)) !important; outline-offset: 2px; }
+  /* la ventana misma recibe el foco al abrirse sola (un enlace): no es algo que se pueda accionar, no lleva contorno */
+  [role="dialog"]:focus-visible { outline: none !important; }
   /* En los campos donde se escribe, el foco es el mismo campo: borde índigo y un halo suave (sin doble marco) */
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible, textarea:focus-visible, select:focus-visible {
     outline: none !important; border-color: var(--focus, var(--ring)); box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus, var(--ring)) 22%, transparent);
@@ -345,6 +349,8 @@
    Como en Android (dp/sp) y en Apple: el texto crece, pero márgenes, huecos, iconos y controles no (--spacing en px),
    y el texto se parte en líneas en vez de cortarse con «…». Con la variante tight: se reacomoda lo que aun así no cabe. */
 @custom-variant tight (@media (width < 18rem));
+/* Pantalla baja (portátil con zoom): el menú lateral se compacta para que quepan todas las secciones */
+@custom-variant short (@media (height < 46rem));
 @media (width < 18rem) {
   :root { --spacing: 4px; --appbar-h: calc(56px + env(safe-area-inset-top)); }
   body { overflow-wrap: break-word; hyphens: auto; }

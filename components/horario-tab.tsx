@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
-import { Plus, Download, CalendarPlus, Ellipsis, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw } from "lucide-react"
+import { Plus, Download, CalendarPlus, Ellipsis, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, Share2, Users, AlertTriangle, Ticket } from "lucide-react"
 import { ArmarHorario, type PlanPick } from "./armar-horario"
 import { pickDefaultColor } from "./materias-tab"
 import { withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
@@ -40,6 +40,10 @@ import { Fab } from "@/components/fab"
 import { cn, fmt, revealFromUrl } from "@/lib/utils"
 import { useToast } from "@/components/toast"
 import { HorarioPrint } from "./horario-print"
+import { PlanTag, planTagText } from "@/components/amigos-parts"
+import type { CodeWindow } from "@/components/codigos"
+import { addDays, dateOf, mondayOf, occurrences, weekdayOf, ymd, type Plan } from "@/lib/social"
+import type { PlanView } from "@/lib/use-social"
 
 // Espacio reservado arriba/abajo del grid para que las etiquetas de hora
 // nunca se encimen con el encabezado de días ni se corten al final
@@ -64,6 +68,11 @@ type Props = {
   /** Qué se ve: el horario, la lista de materias o los profesores (cada una con su dirección: ?tab=horario|materias|profesores) */
   view: HorarioView
   onView: (v: HorarioView) => void
+  /** Planes con amigos: salen en la semana que se muestra, sin contarse como clases */
+  plans: PlanView[]
+  onOpenPlan: (p: Plan) => void
+  onCode: (w: CodeWindow) => void
+  onCompare: () => void
 }
 type HorarioView = "semana" | "materias" | "profesores"
 
@@ -81,7 +90,7 @@ function useNowMinutes() {
   return now
 }
 
-export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView }: Props) {
+export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, onCompare }: Props) {
   const { settings } = useSettings()
   const toast = useToast()
   const PX_PER_HOUR = ROW_PX[settings.rowHeight]
@@ -99,8 +108,18 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const touchStartX = useRef<number | null>(null)
   const touchStartY = useRef<number | null>(null)
 
-  // Sábado y domingo aparecen solo si tienen clases
-  const days = useMemo(() => visibleDays(classes.map((c) => c.day)), [classes])
+  // La semana en curso; si hoy es fin de semana y no hay nada, la que viene
+  const today = mounted ? ymd(new Date()) : null
+  const week = useMemo(() => {
+    if (!today) return null
+    const t = weekdayOf(today)
+    const monday = addDays(mondayOf(today), t < 5 || classes.some((c) => c.day === t) || occurrences(plans, today, today).length ? 0 : 7)
+    return { monday, plans: occurrences(plans, monday, addDays(monday, 6)).map((o) => ({ ...o.plan, id: `p:${o.plan.id}`, plan: o.plan as PlanView, day: weekdayOf(o.date), startTime: o.plan.start, endTime: o.plan.end })) }
+  }, [today, classes, plans])
+  type PlanBlock = NonNullable<typeof week>["plans"][number]
+  const plansOn = (d: number) => week?.plans.filter((p) => p.day === d) ?? []
+  // Sábado y domingo aparecen solo si tienen clases o planes
+  const days = useMemo(() => visibleDays([...classes, ...(week?.plans ?? [])].map((c) => c.day)), [classes, week])
   const day = days.includes(selectedMobileDay) ? selectedMobileDay : 0
   const clashes = useMemo(() => clashesOf(classes), [classes])
   const clashCount = [...clashes.values()].reduce((n, l) => n + l.length, 0) / 2
@@ -114,7 +133,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     const params = new URL(window.location.href).searchParams
     const target = classes.find((c) => c.id === params.get("ver"))
     const t = todayIndex()
-    setSelectedMobileDay(target ? target.day : visibleDays(classes.map((c) => c.day)).includes(t) ? t : 0)
+    const now = ymd(new Date())
+    setSelectedMobileDay(target ? target.day : t < 5 || classes.some((c) => c.day === t) || occurrences(plans, now, now).length ? t : 0)
     if (target) revealFromUrl()
   }, []) // solo al abrir Horario
 
@@ -141,7 +161,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     let endH = DEFAULT_END_HOUR
 
     if (classes.length > 0) {
-      const maxEnd = Math.max(...classes.map((c) => c.endTime))
+      const maxEnd = Math.max(...[...classes, ...(week?.plans ?? [])].map((c) => c.endTime))
       const desiredEndH = Math.ceil(maxEnd / 60) + 1 // siempre 1 hora extra en blanco tras la última clase
       if (desiredEndH > endH) endH = desiredEndH
     }
@@ -149,7 +169,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     const hrs: number[] = []
     for (let h = startH; h <= endH; h++) hrs.push(h)
     return { gridStartMin: startH * 60, gridEndMin: endH * 60, hours: hrs }
-  }, [classes])
+  }, [classes, week])
 
   const totalMinutes = gridEndMin - gridStartMin
   const gridHeight = (totalMinutes / 60) * PX_PER_HOUR + GRID_PAD_TOP + GRID_PAD_BOTTOM
@@ -212,13 +232,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const hoursText = (h: number) => (Number.isInteger(h) ? String(h) : fmt(h))
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-  // número del día en la semana en curso; si hoy es fin de semana sin clases, la semana que viene
-  const weekDates = useMemo(() => {
-    if (!mounted) return null
-    const d = new Date(), t = todayIndex(d)
-    const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - t + (days.includes(t) ? 0 : 7))
-    return DAYS.map((_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i).getDate())
-  }, [mounted, days])
+  // número de cada día en la semana que se muestra
+  const weekDates = week && DAYS.map((_, i) => dateOf(addDays(week.monday, i)).getDate())
 
   /** Nombre del profesor que da esta clase (si se asignó). */
   function teacherOf(c: ClassSession) {
@@ -275,6 +290,23 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         {!compact && <span className="mt-0.5 block tabular-nums opacity-80">{time}</span>}
         {!compact && c.room && h >= 90 && <span className="block truncate opacity-80">{c.room}</span>}
         {!mobile && h >= 110 && teacher && <span className="block truncate opacity-80">{teacher}</span>}
+      </button>
+    )
+  }
+
+  /** Plan con amigos en la cuadrícula: índigo lleno, para que no se confunda con una clase; dice si se repite. */
+  function planBlock(p: PlanBlock, pos = { col: 0, cols: 1 }, delay = 0, tight = false) {
+    const h = Math.max(durationPx(p.startTime, p.endTime) - 3, tight ? 20 : 28), gap = tight ? 2 : 4
+    const narrow = tight || pos.cols > 1
+    return (
+      <button key={p.id} type="button" onClick={(e) => { e.stopPropagation(); onOpenPlan(p.plan) }}
+        aria-label={`Plan: ${p.title}, ${DAYS[p.day]} de ${timeLabel(p.startTime)} a ${timeLabel(p.endTime)}, con ${p.plan.who}, ${planTagText(p)}`}
+        title={[p.title, `${timeLabel(p.startTime)}–${timeLabel(p.endTime)}`, p.plan.who, planTagText(p)].join(" · ")}
+        className={cn("absolute z-[6] animate-scale-in overflow-hidden rounded-md bg-brand text-left text-xs leading-tight text-brand-foreground transition-[filter,scale] duration-200 hover:z-20 hover:brightness-110", narrow ? "hyphens-auto px-1 py-1 [overflow-wrap:anywhere]" : "px-2 py-1.5")}
+        style={{ top: minutesToPx(p.startTime) + 1, height: h, animationDelay: `${delay}ms`, left: `calc(${pos.col} * (100% - ${gap * 2}px) / ${pos.cols} + ${gap}px)`, width: `calc((100% - ${gap * 2}px) / ${pos.cols} - 2px)` }}>
+        <span className={cn("font-semibold", narrow ? "block" : "line-clamp-2")} style={narrow ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.floor((h - 8) / 16)), overflow: "hidden" } : undefined}>{p.title}</span>
+        {!narrow && h >= 44 && <PlanTag plan={p} short className="mt-0.5 [&_svg]:size-3" />}
+        {!narrow && h >= 84 && <span className="mt-0.5 block truncate opacity-90">{p.plan.who}</span>}
       </button>
     )
   }
@@ -359,28 +391,34 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
 
   const dayList = classesForDay(day)
   // Las clases del día que se cruzan van juntas (una sola fila avisa del cruce, no una por clase)
-  const dayGroups: { list: ClassSession[]; start: number; end: number }[] = []
+  const dayPlans = plansOn(day)
+  const dayGroups: { list: ClassSession[]; start: number; end: number; plan?: PlanBlock }[] = []
   for (const c of dayList) {
     const g = dayGroups[dayGroups.length - 1]
     if (g && c.startTime < g.end) { g.list.push(c); g.end = Math.max(g.end, c.endTime) }
     else dayGroups.push({ list: [c], start: c.startTime, end: c.endTime })
   }
+  // los planes van en su hora, cada uno en su fila
+  for (const p of dayPlans) dayGroups.push({ list: [], start: p.startTime, end: p.endTime, plan: p })
+  dayGroups.sort((a, b) => a.start - b.start)
   const dayHours = dayList.reduce((n, c) => n + (c.endTime - c.startTime), 0) / 60
 
   return (
     <div className="space-y-5 pb-16 animate-fade-in md:pb-0">
       {mounted && <HorarioPrint subjects={subjects} classes={classes} format={settings.timeFormat} />}
       <Dialog open={!!exportOpen} onOpenChange={setExportOpen}>
-        <DialogContent className="gap-4 sm:max-w-sm">
+        <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>{exportOpen === "menu" ? "Tu horario" : "Exportar horario"}</DialogTitle>
-            <DialogDescription>{exportOpen === "menu" ? "Ármalo de nuevo desde el PDF o llévalo a tu calendario." : "Lleva tus clases a tu calendario o guárdalas en PDF."}</DialogDescription>
+            <DialogTitle>{exportOpen === "menu" ? "Tu horario" : "Compartir horario"}</DialogTitle>
+            <DialogDescription>{exportOpen === "menu" ? "Compáralo, compártelo o ármalo de nuevo." : "Pásaselo a un amigo, llévalo a tu calendario o guárdalo en PDF."}</DialogDescription>
           </DialogHeader>
           <div className="divide-y overflow-hidden rounded-lg border">
             {[
+              ...(exportOpen === "menu" ? [{ Icon: Users, title: "Comparar con amigos", sub: "Clases en común y horas libres a la vez.", run: onCompare }] : []),
+              { Icon: Share2, title: "Compartir con un código", sub: "Quien lo pegue copia tu horario completo.", run: () => onCode({ kind: "compartir" }) },
               ...(exportOpen === "menu" ? [{ Icon: CalendarCog, title: "Armar horario", sub: "Desde el PDF de tu universidad, sin cruces.", run: () => setPlanning(true) }] : []),
               { Icon: CalendarPlus, title: "Agregar a mi calendario", sub: "Google, Apple u Outlook. Se repite 16 semanas.", run: exportIcs },
-              { Icon: Download, title: "Guardar como PDF", sub: "Para imprimir o compartir.", run: exportPdf },
+              { Icon: Download, title: "Guardar como PDF", sub: "Para imprimir o enviar como archivo.", run: exportPdf },
             ].map(({ Icon, title, sub, run }) => (
               <button key={title} type="button" onClick={() => { setExportOpen(false); setTimeout(run, 250) }}
                 className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 active:bg-muted">
@@ -427,7 +465,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                 </button>
               ))}
             </div>
-            <Button onClick={() => setExportOpenState("menu")} variant="outline" size="icon" aria-label="Más opciones: armar o exportar el horario" className="size-11">
+            <Button onClick={() => setExportOpenState("menu")} variant="outline" size="icon" aria-label="Más opciones: comparar, compartir o armar el horario" className="size-11">
               <Ellipsis className="size-5" />
             </Button>
           </div>
@@ -437,10 +475,10 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
             <Button onClick={() => setPlanning(true)} variant="outline" size="sm">
               <CalendarCog className="mr-1 size-4" />Armar horario
             </Button>
-            {/* Un solo botón para sacar el horario de la app: calendario o PDF */}
-            <Button onClick={() => setExportOpen(true)} variant="outline" size="sm" aria-label="Exportar horario" title="Exportar horario" className="max-sm:w-11 max-sm:px-0">
+            {/* Un solo botón para sacar el horario de la app: un amigo, el calendario o PDF */}
+            <Button onClick={() => setExportOpen(true)} variant="outline" size="sm" aria-label="Compartir horario" title="Compartir horario" className="max-sm:w-11 max-sm:px-0">
               <Share className="size-4 sm:mr-1" />
-              <span className="hidden sm:inline">Exportar</span>
+              <span className="hidden sm:inline">Compartir</span>
             </Button>
             <Button onClick={() => openNew()} size="sm" className="hidden md:inline-flex">
               <Plus className="mr-1 size-4" /> Clase
@@ -525,6 +563,10 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
             <p className="mt-1 mb-4 text-muted-foreground">Una clase a la vez: materia, días y hora. La materia la creas ahí mismo.</p>
             <Button variant="outline" className="w-fit max-sm:w-full" onClick={() => openNew()}><Plus className="mr-1.5 size-4" />Agregar una clase</Button>
           </section>
+          <button type="button" onClick={() => onCode({ kind: "codigo" })} className="flex min-h-14 items-center gap-3 rounded-xl border bg-card px-5 py-3 text-left transition-colors hover:bg-muted/60 sm:col-span-2 sm:px-6">
+            <Ticket aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1"><span className="font-medium">¿Un amigo ya lo tiene?</span> <span className="text-muted-foreground">Pega su código y copia su horario.</span></span>
+          </button>
         </div>
       )}
 
@@ -535,7 +577,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
             {/* Días: fecha, cuántas clases hay y si alguna se cruza (en la vista Semana ya están en la cuadrícula) */}
             {mobileView === "lista" && <div role="group" aria-label="Día" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
               {days.map((d) => {
-                const n = classesForDay(d).length
+                const n = classesForDay(d).length, np = plansOn(d).length
                 const clash = classes.some((c) => c.day === d && clashes.has(c.id))
                 const on = d === day
                 return (
@@ -544,7 +586,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                     type="button"
                     onClick={() => setSelectedMobileDay(d)}
                     aria-pressed={on}
-                    aria-label={`${DAYS[d]}${d === todayIdx ? " (hoy)" : ""}: ${n === 0 ? "sin clases" : plural(n, "clase", "clases")}${clash ? ", con un cruce" : ""}`}
+                    aria-label={`${DAYS[d]}${d === todayIdx ? " (hoy)" : ""}: ${n === 0 ? "sin clases" : plural(n, "clase", "clases")}${np ? `, ${plural(np, "plan", "planes")}` : ""}${clash ? ", con un cruce" : ""}`}
                     className={cn("flex min-h-[4.25rem] select-none flex-col items-center justify-center gap-0.5 rounded-lg border py-1 transition-colors",
                       on ? "border-border bg-muted text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/60")}
                   >
@@ -553,7 +595,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       {weekDates?.[d] ?? ""}
                     </span>
                     <span aria-hidden className={cn("flex h-4 items-center gap-0.5 text-xs tabular-nums tight:h-auto", !on && "text-muted-foreground")}>
-                      {n || ""}{clash && <span className="ml-0.5 size-1.5 rounded-full bg-warning" />}
+                      {n || ""}{np > 0 && <span className="ml-0.5 size-1.5 rounded-full bg-brand" />}{clash && <span className="ml-0.5 size-1.5 rounded-full bg-warning" />}
                     </span>
                   </button>
                 )
@@ -564,7 +606,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
               <p className="whitespace-nowrap tabular-nums text-muted-foreground tight:whitespace-normal" aria-live="polite">
                 {mobileView === "semana" ? <>{plural(classes.length, "clase", "clases")} · {hoursText(totalHours)}{" "}h por semana</> : <>
                 <b className="font-semibold text-foreground">{DAYS[day]}</b>
-                {` · ${dayList.length === 0 ? "sin clases" : plural(dayList.length, "clase", "clases").replace(" ", "\u00a0")}${dayList.length ? ` · ${hoursText(dayHours)}\u00a0h` : ""}`}
+                {` · ${dayList.length === 0 ? "sin clases" : plural(dayList.length, "clase", "clases").replace(" ", "\u00a0")}${dayList.length ? ` · ${hoursText(dayHours)}\u00a0h` : ""}${dayPlans.length ? ` · ${plural(dayPlans.length, "plan", "planes").replace(" ", "\u00a0")}` : ""}`}
               </>}
               </p>
             </div>
@@ -572,7 +614,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
             <div key={mobileView === "semana" ? "semana" : day} className="animate-fade-in touch-pan-y"
               onTouchStart={mobileView === "lista" ? handleTouchStart : undefined} onTouchEnd={mobileView === "lista" ? handleTouchEnd : undefined}>
               {mobileView === "lista" ? (
-                dayList.length === 0 ? (
+                dayGroups.length === 0 ? (
                   <div className="rounded-lg border border-dashed px-4 py-8 text-center text-muted-foreground">
                     Sin clases el {DAYS[day].toLowerCase()}.
                     <Button variant="outline" onClick={() => openNew()} className="mx-auto mt-3 flex"><Plus className="mr-1.5 size-4" />Agregar una clase</Button>
@@ -580,10 +622,12 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                 ) : (
                   <ol className="stagger rows">
                     {dayGroups.map((g, gi) => {
-                      const gap = gi ? g.start - dayGroups[gi - 1].end : 0
+                      const gap = gi ? g.start - Math.max(...dayGroups.slice(0, gi).map((x) => x.end)) : 0
                       const together = g.list.length > 1
+                      const p = g.plan
+                      const over = p && dayList.find((c) => c.startTime < p.endTime && p.startTime < c.endTime)
                       return (
-                        <li key={g.list[0].id}>
+                        <li key={p?.id ?? g.list[0].id}>
                           {gap >= 30 && (
                             <p className="border-b border-border/70 bg-muted/40 py-1.5 pl-24 text-sm tabular-nums text-muted-foreground">Libre · {durText(gap)}</p>
                           )}
@@ -592,6 +636,23 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                               <span aria-hidden className="-ml-4 size-2 shrink-0 rounded-full bg-warning" />
                               {g.list.length === 2 ? `Se cruzan durante ${durText(Math.min(g.list[0].endTime, g.list[1].endTime) - g.list[1].startTime)}` : `${g.list.length} clases se cruzan`}
                             </p>
+                          )}
+                          {p && (
+                            <button type="button" onClick={() => onOpenPlan(p.plan)}
+                              className={cn("lift relative flex w-full items-stretch gap-3 p-3 text-left tight:flex-wrap tight:gap-y-1", day === todayIdx && nowMin !== null && p.endTime <= nowMin && "opacity-70")}>
+                              <span className="num flex w-14 shrink-0 flex-col text-sm tight:w-full tight:flex-row tight:gap-1.5">
+                                <b className="font-semibold">{timeLabel(p.startTime)}</b>
+                                <span aria-hidden className="hidden text-muted-foreground tight:inline">–</span>
+                                <span className="text-muted-foreground">{timeLabel(p.endTime)}</span>
+                              </span>
+                              <span aria-hidden className="w-1 shrink-0 rounded-full bg-brand" />
+                              <span className="min-w-0 flex-1">
+                                <span className="line-clamp-2 font-semibold">{p.title}</span>
+                                <span className="mt-0.5 block text-muted-foreground">{[`Con ${p.plan.who}`, p.place].filter(Boolean).join(" · ")}</span>
+                                <PlanTag plan={p} className="mt-1 font-medium text-brand" />
+                                {over && <span className="mt-1 flex items-center gap-1 font-medium text-warning"><AlertTriangle aria-hidden className="size-3.5 shrink-0" />Se cruza con {getSubject(subjects, over.subjectId)?.name ?? "una clase"}</span>}
+                              </span>
+                            </button>
                           )}
                           <div className={cn(together && "divide-y divide-border/70")}>
                           {g.list.map((c) => {
@@ -665,8 +726,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       ))}
                     </div>
                     {days.map((d) => {
-                      const list = classesForDay(d)
-                      const cols = clashColumns(list)
+                      const list = classesForDay(d), withFriends = plansOn(d)
+                      const cols = clashColumns([...list, ...withFriends])
                       return (
                         <div key={d} className="relative min-w-0 flex-1 border-l border-border/70">
                           {d === todayIdx && <div aria-hidden className="pointer-events-none absolute inset-0 bg-foreground/[0.04]" />}
@@ -675,6 +736,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                           ))}
                           {nowLine(d)}
                           {list.map((c, i) => block(c, true, cols.get(c.id), Math.min(d * 40 + i * 30, 320), true))}
+                          {withFriends.map((p) => planBlock(p, cols.get(p.id), Math.min(d * 40 + 60, 320), true))}
                         </div>
                       )
                     })}
@@ -722,8 +784,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                 </div>
 
                 {days.map((d) => {
-                  const list = classesForDay(d)
-                  const cols = clashColumns(list)
+                  const list = classesForDay(d), withFriends = plansOn(d)
+                  const cols = clashColumns([...list, ...withFriends])
                   return (
                     <div
                       key={d}
@@ -749,6 +811,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                         </div>
                       )}
                       {list.map((c, i) => block(c, false, cols.get(c.id), Math.min(d * 45 + i * 30, 360)))}
+                      {withFriends.map((p) => planBlock(p, cols.get(p.id), Math.min(d * 45 + 60, 360)))}
                     </div>
                   )
                 })}

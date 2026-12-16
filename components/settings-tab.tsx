@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { authClient } from "@/lib/auth-client"
 import { getPlannerData } from "@/app/actions/planner"
+import { refreshSocial } from "@/app/actions/social"
 import { forgetLocalCopy } from "@/lib/use-planner"
 
 type Opt<T extends string> = { value: T; label: string; icon?: typeof Sun }
@@ -75,7 +76,7 @@ function DataGroup({ userName, userEmail, onRelogin }: { userName: string; userE
   async function download() {
     setDl("busy")
     try {
-      const file = { app: "Mi semestre", exportado: new Date().toISOString(), cuenta: { nombre: userName, correo: userEmail }, datos: await getPlannerData() }
+      const file = { app: "Mi semestre", exportado: new Date().toISOString(), cuenta: { nombre: userName, correo: userEmail }, datos: await getPlannerData(), amigos: await refreshSocial().catch(() => null) }
       const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }))
       Object.assign(document.createElement("a"), { href: url, download: `mi-semestre-mis-datos-${new Date().toLocaleDateString("en-CA")}.json` }).click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)

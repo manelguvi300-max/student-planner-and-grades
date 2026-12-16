@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, jsonb } from "drizzle-orm/pg-core"
+import { pgTable, text, timestamp, boolean, jsonb, integer, primaryKey, index } from "drizzle-orm/pg-core"
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -62,3 +62,56 @@ export const plannerData = pgTable("planner_data", {
   hiddenSubjects: jsonb("hiddenSubjects").notNull().default({}),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
 })
+
+/* ───────────── Amigos, grupos y planes (ver lib/social-server.ts) ─────────────
+ * Todo cuelga de la cuenta: al eliminarla se borra con ella. */
+
+/** Una fila por pareja, con los ids en orden (a < b): así dos solicitudes cruzadas no crean dos amistades. */
+export const friendship = pgTable("friendship", {
+  a: text("a").notNull().references(() => user.id, { onDelete: "cascade" }),
+  b: text("b").notNull().references(() => user.id, { onDelete: "cascade" }),
+  requestedBy: text("requestedBy").notNull(),
+  accepted: boolean("accepted").notNull().default(false),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.a, t.b] }), index("friendship_b_idx").on(t.b)])
+
+export const friendGroup = pgTable("friend_group", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  // quien lo administra; si ya no está en el grupo, pasa a ser quien lleve más tiempo en él
+  ownerId: text("ownerId").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+})
+
+export const friendGroupMember = pgTable("friend_group_member", {
+  groupId: text("groupId").notNull().references(() => friendGroup.id, { onDelete: "cascade" }),
+  userId: text("userId").notNull().references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("friend_group_member_user_idx").on(t.userId)])
+
+/** Un plan entre dos amigos (withId) o de un grupo (groupId). */
+export const sharedPlan = pgTable("shared_plan", {
+  id: text("id").primaryKey(),
+  createdBy: text("createdBy").notNull().references(() => user.id, { onDelete: "cascade" }),
+  withId: text("withId").references(() => user.id, { onDelete: "cascade" }),
+  groupId: text("groupId").references(() => friendGroup.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  place: text("place").notNull().default(""),
+  date: text("date").notNull(), // AAAA-MM-DD; si se repite, la primera vez
+  startTime: integer("startTime").notNull(), // minutos desde medianoche, como las clases
+  endTime: integer("endTime").notNull(),
+  weekly: boolean("weekly").notNull().default(false),
+  answers: jsonb("answers").notNull().default({}), // { idUsuario: "si" | "no" }
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+}, (t) => [index("shared_plan_by_idx").on(t.createdBy), index("shared_plan_with_idx").on(t.withId), index("shared_plan_group_idx").on(t.groupId)])
+
+/** Códigos para compartir: el de amistad de cada persona y los de un horario (copia del momento, con vencimiento). */
+export const shareCode = pgTable("share_code", {
+  code: text("code").primaryKey(),
+  userId: text("userId").notNull().references(() => user.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(), // "amigo" | "horario"
+  toUserId: text("toUserId").references(() => user.id, { onDelete: "cascade" }), // horario enviado a un amigo
+  data: jsonb("data"),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+  expiresAt: timestamp("expiresAt"),
+}, (t) => [index("share_code_user_idx").on(t.userId), index("share_code_to_idx").on(t.toUserId)])

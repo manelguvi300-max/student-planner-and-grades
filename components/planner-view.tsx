@@ -3,16 +3,21 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useDeferredValue, useSyncExternalStore, type ReactNode, type RefObject } from "react"
 import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, FocusClock, FocusPill } from "@/components/focus"
 import { LogoMark } from "@/app/components/logo-mark"
-import { CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Users, Pencil, ChevronRight, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react"
+import { CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Contact, Users, Pencil, ChevronRight, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react"
 import { clearOfflineCache } from "@/components/sw-register"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { HoyTab } from "@/components/hoy-tab"
-import { NO_HIDDEN, SETTINGS_ACCOUNT_KEY, addStudy, planFromConfigs, studyFromConfigs, withSettings, withStudy, withStudyGoal, type HiddenMap } from "@/lib/horario-data"
+import { COLORS_PALETTE, NO_HIDDEN, SETTINGS_ACCOUNT_KEY, addStudy, planFromConfigs, studyFromConfigs, withSettings, withStudy, withStudyGoal, type HiddenMap } from "@/lib/horario-data"
 import dynamic from "next/dynamic"
 import type { PlannerState } from "@/app/actions/planner"
 import { SemesterSwitcher } from "@/components/semester-switcher"
 import { usePlanner, type SaveStatus } from "@/lib/use-planner"
-import { ToastProvider } from "@/components/toast"
+import { useSocial } from "@/lib/use-social"
+import { CODE_RE, mergeSchedule, type Social } from "@/lib/social"
+import { myBlocks } from "@/components/amigos-parts"
+import type { CodeWindow, ImportSchedule } from "@/components/codigos"
+import type { PlanWindow } from "@/components/plan-dialog"
+import { ToastProvider, useToast } from "@/components/toast"
 import { Button } from "@/components/ui/button"
 import { normalizeSettings, useSettings } from "@/lib/settings"
 import { useKeyboard } from "@/lib/use-keyboard"
@@ -25,6 +30,9 @@ const tabLoaders = {
   examenes: () => import("@/components/examenes-tab").then((m) => m.ExamenesTab),
   faltas: () => import("@/components/faltas-tab").then((m) => m.FaltasTab),
   ajustes: () => import("@/components/settings-tab").then((m) => m.SettingsTab),
+  amigos: () => import("@/components/amigos-tab").then((m) => m.AmigosTab),
+  codigos: () => import("@/components/codigos").then((m) => m.CodeDialogs),
+  plan: () => import("@/components/plan-dialog").then((m) => m.PlanDialog),
 }
 const TabSkeleton = () => <div aria-hidden className="h-64 animate-pulse rounded-xl bg-muted/40" />
 const HorarioTab = dynamic(tabLoaders.horario, { loading: TabSkeleton })
@@ -32,17 +40,21 @@ const NotasTab = dynamic(tabLoaders.notas, { loading: TabSkeleton })
 const ExamenesTab = dynamic(tabLoaders.examenes, { loading: TabSkeleton })
 const FaltasTab = dynamic(tabLoaders.faltas, { loading: TabSkeleton })
 const SettingsTab = dynamic(tabLoaders.ajustes, { loading: TabSkeleton })
+const AmigosTab = dynamic(tabLoaders.amigos, { loading: TabSkeleton })
+const CodeDialogs = dynamic(tabLoaders.codigos)
+const PlanDialog = dynamic(tabLoaders.plan)
 
 type NavItem = { value: string; label: string; icon: LucideIcon }
-// Escritorio: lista completa (atajos 1–9). Notas, Faltas, Profesores y Mis materias van bajo el título «Materias».
+// Escritorio: lista completa (atajos 1–9 y 0). Notas, Faltas, Profesores y Mis materias van bajo el título «Materias».
 const NAV_ITEMS: NavItem[] = [
   { value: "hoy", label: "Hoy", icon: House },
   { value: "horario", label: "Horario", icon: CalendarDays },
   { value: "examenes", label: "Agenda", icon: ClipboardList },
   { value: "enfoque", label: "Enfoque", icon: Timer },
+  { value: "amigos", label: "Amigos", icon: Users },
   { value: "notas", label: "Notas", icon: BookCheck },
   { value: "faltas", label: "Faltas", icon: UserX },
-  { value: "profesores", label: "Profesores", icon: Users },
+  { value: "profesores", label: "Profesores", icon: Contact },
   { value: "materias", label: "Mis materias", icon: BookOpen },
   { value: "ajustes", label: "Ajustes", icon: Settings },
 ]
@@ -52,9 +64,9 @@ const MATERIAS_GROUP = ["notas", "faltas", "profesores", "materias"]
 // Materias y Profesores las muestra HorarioTab (comparten con el horario la ventana de clase)
 const HORARIO_HOST = ["horario", "materias", "profesores"]
 const nav = (v: string) => NAV_ITEMS.find((n) => n.value === v)!
-// Móvil y tablet: cinco destinos del mismo estilo
+// Móvil y tablet: cinco destinos del mismo estilo. Amigos va arriba, junto a tu cuenta, con su aviso de pendientes
 const MOBILE_ITEMS: NavItem[] = [nav("hoy"), nav("horario"), nav("examenes"), { value: "notas", label: "Materias", icon: BookOpen }, nav("enfoque")]
-const TITLES: Record<string, string> = { hoy: "Hoy", horario: "Horario", examenes: "Agenda", enfoque: "Enfoque", ajustes: "Ajustes", notas: "Materias", faltas: "Materias", profesores: "Materias", materias: "Materias" }
+const TITLES: Record<string, string> = { hoy: "Hoy", horario: "Horario", examenes: "Agenda", enfoque: "Enfoque", amigos: "Amigos", ajustes: "Ajustes", notas: "Materias", faltas: "Materias", profesores: "Materias", materias: "Materias" }
 const tabFromUrl = () => {
   const q = new URLSearchParams(window.location.search)
   const t = q.get("tab"), v = q.get("vista")
@@ -68,7 +80,7 @@ const railFade = "transition-opacity duration-200 rail:opacity-0"
 // Filas del menú de PC. Contraído, cada una es un ícono solo, un blanco chico: al presionarlo se hunde más (90 % en vez
 // del 98 % de toda la app). El color del texto cambia sin transición: una de color la corre el hilo de la app, y al
 // cambiar de vista ese hilo se ocupa dibujándola, así que se congelaría a medias y saltaría.
-const rowBtn = "group relative flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-[scale] duration-150 rail:w-11 rail:active:scale-90"
+const rowBtn = "group relative flex h-11 w-full short:h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-[scale] duration-150 rail:w-11 rail:active:scale-90"
 // Fondos de la fila: con el menú abierto, la barra entera; contraído, un cuadro alrededor del ícono. Hay uno gris (puntero
 // encima) y otro índigo (sección activa), y cada cambio (pasar el puntero, elegir sección, contraer) es solo opacidad o
 // escala: el navegador lo anima aparte del hilo de la app, fluido aunque la vista nueva tarde en dibujarse y también sin
@@ -134,11 +146,15 @@ function Rail({ main, children }: { main: RefObject<HTMLElement | null>; childre
   ))
 }
 
-export function PlannerView(props: { initial: PlannerState; userName: string; userEmail: string; userImage: string }) {
+/** Cuántas cosas de Amigos esperan tu respuesta */
+const Count = ({ n, className }: { n: number; className?: string }) => <span aria-hidden className={cn("num grid h-5 min-w-5 animate-pop place-items-center rounded-full bg-brand px-1.5 text-xs font-semibold text-brand-foreground", className)}>{n > 9 ? "9+" : n}</span>
+
+type PlannerProps = { initial: PlannerState; social: Social | null; userName: string; userEmail: string; userImage: string }
+export function PlannerView(props: PlannerProps) {
   return <ToastProvider><Planner {...props} /></ToastProvider>
 }
 
-function Planner({ initial, userName, userEmail, userImage }: { initial: PlannerState; userName: string; userEmail: string; userImage: string }) {
+function Planner({ initial, social: initialSocial, userName, userEmail, userImage }: PlannerProps) {
   const { settings, loaded, replace: replaceSettings } = useSettings()
   useKeyboard()
   const [tab, setTab] = useState<string>("hoy")
@@ -150,6 +166,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
     if (url.searchParams.get("tab") === next && !ver) return
     url.searchParams.set("tab", next)
     url.searchParams.delete("vista") // la sub-vista pertenece a la pestaña anterior
+    url.searchParams.delete("con")
     if (ver) url.searchParams.set("ver", ver)
     else url.searchParams.delete("ver")
     window.history[replace ? "replaceState" : "pushState"](null, "", url)
@@ -200,6 +217,26 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
   const plan = planFromConfigs(subjectConfigs)
   const startPlanning = () => { setPlanning(true); go("horario") }
 
+  // Amigos: sus planes también salen en Hoy, Horario y Agenda. Las dos ventanas (códigos y planes) se abren desde cualquier
+  // sección; `open` va aparte del contenido para que no se vacíen mientras se cierran.
+  const toast = useToast()
+  const api = useSocial(initialSocial)
+  const [codeWin, setCodeWin] = useState<{ open: boolean; w: CodeWindow } | null>(null)
+  const [planWin, setPlanWin] = useState<{ open: boolean; w: PlanWindow } | null>(null)
+  const openCode = (w: CodeWindow) => setCodeWin({ open: true, w })
+  const openPlan = (w: PlanWindow) => setPlanWin({ open: true, w })
+  const closeCode = () => setCodeWin((c) => c && { ...c, open: false })
+  const importSchedule: ImportSchedule = (pack, mode, from) => {
+    const before = { subjects, classes, teachers }
+    const put = (p: typeof before) => { setSubjects(p.subjects); setClasses(p.classes); setTeachers(p.teachers) }
+    const next = mergeSchedule(before, pack, mode, COLORS_PALETTE)
+    closeCode()
+    setPlanning(false)
+    put(next)
+    setTimeout(() => go("horario"), 250) // la ventana retira su entrada del historial al cerrarse: se navega después
+    toast(`Copiaste el horario de ${from}.`, () => put(before))
+  }
+
   // Precarga el resto de pestañas cuando el navegador está libre (salvo con ahorro de datos): al cambiar de pestaña ya están listas.
   useEffect(() => {
     if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
@@ -215,6 +252,14 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
     if (!loaded) return
     // los atajos del icono (/?tab=examenes) mandan sobre la pestaña de inicio elegida en Ajustes
     const wanted = tabFromUrl()
+    // enlace de un amigo (/?tab=amigos&codigo=…): se abre una vez y sale de la dirección
+    const code = new URLSearchParams(window.location.search).get("codigo")
+    if (code) {
+      const url = new URL(window.location.href)
+      url.searchParams.delete("codigo")
+      window.history.replaceState(null, "", url)
+      if (CODE_RE.test(code)) openCode({ kind: "codigo", code })
+    }
     if (wanted && new URLSearchParams(window.location.search).get("vista")) go(wanted, true)
     else if (wanted) setTab(wanted)
     else go(settings.startTab, true)
@@ -244,12 +289,12 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
     return () => { document.removeEventListener("visibilitychange", check); window.removeEventListener("pageshow", onShow) }
   }, [])
 
-  // Atajos de teclado en escritorio: 1–7 cambian de pestaña
+  // Atajos de teclado en escritorio: 1–9 y 0 cambian de pestaña
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       if (e.ctrlKey || e.metaKey || e.altKey || el?.closest("input, textarea, select, [contenteditable], [role=dialog]")) return
-      const item = NAV_ITEMS[Number(e.key) - 1]
+      const item = /^\d$/.test(e.key) && NAV_ITEMS[(Number(e.key) + 9) % 10]
       if (item) go(item.value)
     }
     window.addEventListener("keydown", onKey)
@@ -355,6 +400,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
   const navButton = (item: NavItem, compact: boolean, rail = false) => {
     const active = compact ? isActive(item.value) : item.value === tab
     const running = item.value === "enfoque" && focus.run
+    const pending = item.value === "amigos" ? api.pending : 0
     return (
       <button
         key={item.value + (compact ? "-m" : "")}
@@ -376,12 +422,12 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
           </span>
         ) : running && rail ? (
           <span className="-mx-[5px] grid size-[30px] shrink-0 place-items-center"><FocusNavBadge focus={focus} size={30} /></span>
-        ) : <item.icon className="size-5 shrink-0" />}
-        {compact ? <span className={cn("max-w-full truncate", !active && "tight:sr-only")}>{item.label}</span> : <span className={cn("flex-1 whitespace-nowrap text-left", railFade)}>{item.label}</span>}
+        ) : <span className="relative shrink-0"><item.icon className="size-5" />{pending > 0 && <span aria-hidden className={cn("absolute -right-1 -top-1 size-2.5 rounded-full bg-brand ring-2 ring-sidebar transition-opacity duration-200", !rail && "opacity-0")} />}</span>}
+        {compact ? <span className={cn("max-w-full truncate", !active && "tight:sr-only")}>{item.label}</span> : <span className={cn("flex-1 whitespace-nowrap text-left", railFade)}>{item.label}{pending > 0 && <span className="sr-only">, {pending} por responder</span>}</span>}
         {!compact && (running ? (
           <FocusClock run={focus.run!} className="num rounded-md bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand rail:hidden" />
-        ) : (
-          <kbd className="num hidden rounded border px-1.5 text-xs text-muted-foreground xl:block rail:hidden">{NAV_ITEMS.indexOf(item) + 1}</kbd>
+        ) : pending ? <Count n={pending} className="rail:hidden" /> : (
+          <kbd className="num hidden rounded border px-1.5 text-xs text-muted-foreground xl:block rail:hidden">{(NAV_ITEMS.indexOf(item) + 1) % 10}</kbd>
         ))}
       </button>
     )
@@ -405,7 +451,7 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
               </div>
             </div>
             <div inert={rail} className={cn("-mt-1 mb-3 px-1 rail:pointer-events-none", railFade)}>{semesterSwitcher}</div>
-            <nav aria-label="Secciones" className="flex flex-col gap-1">
+            <nav aria-label="Secciones" className="-m-1 flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden p-1 *:shrink-0 short:gap-0">
               {NAV_ITEMS.filter((n) => !MATERIAS_GROUP.includes(n.value) && n.value !== "ajustes").map((item) => navButton(item, false, rail))}
               <p className={cn("mt-3 mb-0.5 px-3 text-xs font-semibold text-muted-foreground", railFade)}>Materias</p>
               {NAV_ITEMS.filter((n) => MATERIAS_GROUP.includes(n.value)).map((item) => navButton(item, false, rail))}
@@ -425,7 +471,13 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
           <div className="flex h-14 items-center gap-2">
             <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight tight:text-base">{TITLES[tab] ?? "Mi semestre"}</p>
             {focus.run && tab !== "enfoque" && <FocusPill run={focus.run} onOpen={() => focus.setOpen(true)} />}
-            {semesterSwitcher}
+            {/* en el celular, mientras corre el enfoque su reloj ocupa el sitio del semestre */}
+            <div className={cn("contents", focus.run && tab !== "enfoque" && "max-sm:hidden")}>{semesterSwitcher}</div>
+            <button type="button" onClick={() => go("amigos")} aria-current={tab === "amigos" ? "page" : undefined} aria-label={api.pending ? `Amigos, ${api.pending} por responder` : "Amigos"}
+              className={cn("relative grid size-11 shrink-0 place-items-center rounded-full transition-colors", tab === "amigos" ? "bg-brand/10 text-brand" : "text-muted-foreground")}>
+              <Users className="size-[22px]" />
+              {api.pending > 0 && <Count n={api.pending} className="absolute -right-0.5 top-0 ring-2 ring-background" />}
+            </button>
             <button
               type="button"
               onClick={() => go(inSettings ? beforeSettings.current : "ajustes")}
@@ -506,6 +558,8 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
               subjectConfigs={subjectConfigs}
               hiddenNotas={hiddenSubjectsByTab.notas}
               onNavigate={(t, ver) => go(t, false, ver)}
+              plans={api.plans}
+              onOpenPlan={(plan) => openPlan({ plan })}
               onFocus={() => go("enfoque")}
               onPlan={startPlanning}
             />
@@ -530,6 +584,10 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
               plan={plan}
               planning={planning}
               setPlanning={setPlanning}
+              plans={api.plans}
+              onOpenPlan={(plan) => openPlan({ plan })}
+              onCode={openCode}
+              onCompare={() => go("amigos")}
             />
           </TabsContent>
           <TabsContent value="notas" className="animate-rise">
@@ -552,6 +610,8 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
               setExams={setExams}
               kinds={kinds}
               setKinds={setKinds}
+              plans={api.plans}
+              onOpenPlan={(plan) => openPlan({ plan })}
               hiddenSubjects={hiddenSubjectsByTab.examenes}
               onToggleHidden={(id) => toggleHidden("examenes", id)}
             />
@@ -568,6 +628,9 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
               onToggleHidden={(id) => toggleHidden("faltas", id)}
               onGoMaterias={() => go("materias")}
             />
+          </TabsContent>
+          <TabsContent value="amigos" className="animate-rise">
+            <AmigosTab api={api} subjects={subjects} classes={classes} onCode={openCode} onPlan={openPlan} onImport={importSchedule} />
           </TabsContent>
           <TabsContent value="ajustes">
             <SettingsTab
@@ -594,6 +657,9 @@ function Planner({ initial, userName, userEmail, userImage }: { initial: Planner
         <footer className={cn("mt-10 text-center text-xs text-muted-foreground", !viewInSettings && "hidden")}>
           <p>Por Manuel Gutiérrez. Todos los derechos reservados.</p>
         </footer>
+
+        {codeWin && <CodeDialogs open={codeWin.open} window={codeWin.w} onClose={closeCode} api={api} hasClasses={classes.length > 0} onImport={importSchedule} />}
+        {planWin && <PlanDialog open={planWin.open} window={planWin.w} api={api} mine={myBlocks(subjects, classes)} onClose={() => setPlanWin((p) => p && { ...p, open: false })} onToast={toast} />}
 
         <FocusOverlay focus={focus} subjects={subjects} subjectConfigs={subjectConfigs} />
       </main>

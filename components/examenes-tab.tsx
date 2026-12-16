@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import {
   Plus, Trash2, Users, User, FileText, Presentation, Handshake, Puzzle, ListChecks, PackageCheck, Tag, StickyNote, ChevronDown,
   ChevronLeft, ChevronRight, Eye, Pencil, Check, CircleAlert,
-  ClipboardList, SlidersHorizontal, X, CalendarPlus, CalendarDays, Clock, BookOpen, Type, Percent,
+  ClipboardList, SlidersHorizontal, X, CalendarPlus, CalendarDays, Clock, BookOpen, Type, Percent, Repeat,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -19,14 +19,22 @@ import { Fab } from "@/components/fab"
 import { autoFocusText, cn, fmtDate, revealFromUrl } from "@/lib/utils"
 import { useToast } from "@/components/toast"
 import { CountUp } from "@/components/ui/count-up"
-import { getSubject, subjectVars, resolveDone, minutesToLabel, minutesToTime, timeToMinutes, allKinds, findKind, KIND_COLORS, type KindColor, type EventKind, type Subject, type Exam } from "@/lib/horario-data"
+import { getSubject, subjectVars, resolveDone, minutesToLabel, minutesToTime, timeToMinutes, allKinds, findKind, KIND_COLORS, type KindColor, PLAN_KIND, type EventKind, type Subject, type Exam as SavedExam } from "@/lib/horario-data"
 import { useSettings } from "@/lib/settings"
 import { downloadIcs, googleCalendarUrl, type IcsEvent } from "@/lib/ics"
+import { PlanTag } from "@/components/amigos-parts"
+import { addDays, occurrences, type Plan } from "@/lib/social"
+import type { PlanView } from "@/lib/use-social"
+
+/** Un evento de la agenda. Con `plan`, es un plan con amigos: se ve igual pero no se guarda aquí (se abre su ventana). */
+type Exam = SavedExam & { plan?: PlanView }
 
 type Props = {
   subjects: Subject[]
-  exams: Exam[]
-  setExams: React.Dispatch<React.SetStateAction<Exam[]>>
+  exams: SavedExam[]
+  setExams: React.Dispatch<React.SetStateAction<SavedExam[]>>
+  plans: PlanView[]
+  onOpenPlan: (p: Plan) => void
   kinds: EventKind[]
   setKinds: (u: EventKind[] | ((prev: EventKind[]) => EventKind[])) => void
   hiddenSubjects: string[]
@@ -37,7 +45,7 @@ const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Jul
 const DAY_NAMES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
 
 const KIND_ICON: Record<string, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {
-  examen: FileText, presentacion: Presentation, tarea: ListChecks, entrega: PackageCheck, reunion: Handshake, actividad: Puzzle,
+  examen: FileText, presentacion: Presentation, tarea: ListChecks, entrega: PackageCheck, reunion: Handshake, actividad: Puzzle, [PLAN_KIND.id]: Users,
 }
 const tint = (c: KindColor, pct = 14) => `color-mix(in oklab, ${KIND_COLORS[c]} ${pct}%, transparent)`
 const ink = (c: KindColor) => `color-mix(in oklab, ${KIND_COLORS[c]} 75%, var(--foreground))`
@@ -66,6 +74,15 @@ const dateOf = (s: string) => new Date(s + "T00:00:00")
 const startOfToday = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() }
 const daysUntil = (s: string) => Math.round((dateOf(s).getTime() - startOfToday()) / 86_400_000)
 const byDateTime = (a: Exam, b: Exam) => (a.date + (a.time ?? "99:99")).localeCompare(b.date + (b.time ?? "99:99"))
+
+/** Los planes con amigos entre dos fechas, como eventos. Los que ya pasaron cuentan como hechos. */
+function planEvents(plans: PlanView[], from: string, to: string): Exam[] {
+  const now = new Date(), today = ymd(now), min = now.getHours() * 60 + now.getMinutes()
+  return occurrences(plans, from, to).map(({ plan, date }) => ({
+    id: `${plan.id}:${date}`, subjectId: "", date, time: minutesToTime(plan.start), title: plan.title, kind: PLAN_KIND.id, group: "grupal", weight: 0,
+    done: date < today || (date === today && plan.end <= min), plan: plan as PlanView,
+  }))
+}
 
 const WD_LONG = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
 const MON_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
@@ -364,13 +381,13 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
   const Icon = KIND_ICON[kind.id] ?? Tag
   const title = exam.title || subject?.name || kind.name
   const time = exam.time ? minutesToLabel(timeToMinutes(exam.time), settings.timeFormat) : ""
-  const what = [kind.name, exam.title && subject ? subject.name : ""].filter(Boolean).join(" · ")
+  const what = exam.plan ? exam.plan.who : [kind.name, exam.title && subject ? subject.name : ""].filter(Boolean).join(" · ")
   // en el celular la tarjeta es corta: el grupo y el valor se ven al abrir el evento
-  const extras = [exam.group === "grupal" ? "En grupo" : "", exam.weight > 0 ? `vale ${exam.weight} %` : ""].filter(Boolean)
+  const extras = exam.plan ? [] : [exam.group === "grupal" ? "En grupo" : "", exam.weight > 0 ? `vale ${exam.weight} %` : ""].filter(Boolean)
 
   return (
     <div className={cn("flex bg-card transition-opacity sm:overflow-hidden sm:rounded-xl sm:border sm:shadow-[var(--card-shadow)]", exam.done && "opacity-75")}>
-      <button type="button" onClick={onEdit} data-ver={exam.id} aria-label={`Editar: ${title}${overdue ? " (atrasado)" : ""}`}
+      <button type="button" onClick={onEdit} data-ver={exam.id} aria-label={`${exam.plan ? "Ver plan" : "Editar"}: ${title}${overdue ? " (atrasado)" : ""}`}
         className="lift relative flex min-w-0 flex-1 items-stretch gap-3 py-3 pl-3 pr-1 text-left lg:gap-4 lg:pl-4">
         <span className="flex w-12 shrink-0 justify-center pt-0.5 max-sm:hidden lg:w-14">
           {time
@@ -389,14 +406,17 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
             {extras.length > 0 && <span className="max-sm:hidden"> · {extras.join(" · ")}</span>}
             {exam.notes?.trim() && <StickyNote className="ml-1.5 inline size-3.5 -translate-y-px" aria-label="Tiene notas" />}
           </span>
+          {exam.plan && <PlanTag plan={exam.plan} className="mt-0.5 text-sm font-medium text-brand" />}
         </span>
       </button>
+      {exam.plan ? <span aria-hidden className="grid w-14 shrink-0 place-items-center text-muted-foreground lg:w-16"><ChevronRight className="size-4" /></span> : (
       <button type="button" onClick={onToggleDone} aria-pressed={Boolean(exam.done)} aria-label={exam.done ? `Marcar «${title}» como pendiente` : `Marcar «${title}» como hecho`}
         className="grid w-14 shrink-0 place-items-center transition-colors hover:bg-muted/60 lg:w-16">
         <span className={cn("grid size-7 place-items-center rounded-full border-2 transition-colors", exam.done ? "border-success bg-success text-background" : "border-input")}>
           {exam.done && <Check className="size-4 animate-pop" strokeWidth={3} />}
         </span>
       </button>
+      )}
     </div>
   )
 }
@@ -426,8 +446,10 @@ function WeekStrip({ days, active, onPick }: { days: StripDay[]; active: string 
 
 /* ───────────── Calendario ───────────── */
 
-function CalendarView({ exams, subjects, kinds, renderExam, onAdd }: {
+function CalendarView({ exams: listed, plans, subjects, kinds, renderExam, onAdd }: {
   exams: Exam[]
+  /** Aparte, porque un plan semanal se repite en el mes que se esté mirando */
+  plans: PlanView[]
   subjects: Subject[]
   kinds: EventKind[]
   renderExam: (e: Exam) => React.ReactNode
@@ -455,6 +477,8 @@ function CalendarView({ exams, subjects, kinds, renderExam, onAdd }: {
   const cells: (number | null)[] = [...Array(firstDay).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
   while (cells.length % 7 !== 0) cells.push(null)
 
+  const monthStart = ymd(new Date(year, month, 1)), monthEnd = ymd(new Date(year, month, daysInMonth))
+  const exams = [...listed, ...planEvents(plans, selected < monthStart ? selected : monthStart, selected > monthEnd ? selected : monthEnd)]
   const byDate: Record<string, Exam[]> = {}
   for (const e of exams) (byDate[e.date] ??= []).push(e)
   const dayList = (byDate[selected] ?? []).slice().sort(byDateTime)
@@ -524,7 +548,7 @@ function CalendarView({ exams, subjects, kinds, renderExam, onAdd }: {
                     return (
                       <span key={e.id} title={label} className={cn("subject-fill truncate rounded-sm border px-1 py-px text-xs font-semibold leading-tight lg:line-clamp-2 lg:whitespace-normal", i === 2 && "hidden lg:block", e.done && "line-through opacity-60")}
                         style={subjectVars(eventTone(s, k))}>
-                        {label}
+                        {e.plan?.weekly && <Repeat aria-hidden className="mr-0.5 inline size-3 -translate-y-px" />}{label}
                       </span>
                     )
                   })}
@@ -640,11 +664,11 @@ function FilterSheet({ open, onClose, subjects, kinds, hasNone, subjectCount, ki
 
 /* ───────────── Pestaña ───────────── */
 
-export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setKinds, hiddenSubjects, onToggleHidden }: Props) {
+export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOpenPlan, kinds, setKinds, hiddenSubjects, onToggleHidden }: Props) {
   // con el modo automático, lo que ya pasó cuenta como hecho (sin cambiar lo guardado)
   const { settings } = useSettings()
   const toast = useToast()
-  const exams = resolveDone(savedExams, settings.eventDone, new Date())
+  const exams: Exam[] = resolveDone(savedExams, settings.eventDone, new Date())
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list")
   const [selSubjects, setSelSubjects] = useState<string[]>([])
   const [selKinds, setSelKinds] = useState<string[]>([])
@@ -691,13 +715,16 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
   }
 
   // Solo eventos de materias existentes y no ocultas en esta vista (los sin materia siempre se ven)
-  const visible = exams.filter((e) => (e.subjectId === "" || getSubject(subjects, e.subjectId)) && !hiddenSubjects.includes(e.subjectId)).sort(byDateTime)
+  // y los planes con amigos: los de un día, todos; los que se repiten, solo las próximas dos semanas (el calendario los muestra siempre)
+  const now0 = ymd(new Date())
+  const planList = [...planEvents(plans.filter((p) => !p.weekly), now0, "9999"), ...planEvents(plans.filter((p) => p.weekly), now0, addDays(now0, 13))]
+  const visible = [...exams, ...planList].filter((e) => (e.subjectId === "" || getSubject(subjects, e.subjectId)) && !hiddenSubjects.includes(e.subjectId)).sort(byDateTime)
   // filtros: opciones con eventos y su cantidad; lo seleccionado que ya no existe (materia oculta, tipo borrado) se ignora
   const subjectCount: Record<string, number> = {}
   const kindCount: Record<string, number> = {}
   for (const e of visible) { const sk = e.subjectId || NONE; subjectCount[sk] = (subjectCount[sk] ?? 0) + 1; kindCount[e.kind] = (kindCount[e.kind] ?? 0) + 1 }
   const filterSubjects = subjects.filter((x) => subjectCount[x.id])
-  const filterKinds = allKinds(kinds).filter((k) => kindCount[k.id])
+  const filterKinds = [...allKinds(kinds), PLAN_KIND].filter((k) => kindCount[k.id])
   const activeSubjects = selSubjects.filter((id) => subjectCount[id])
   const activeKinds = selKinds.filter((id) => kindCount[id])
   const filterCount = activeSubjects.length + activeKinds.length
@@ -723,10 +750,12 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
   ]
   const laterOpen = showLater || periods[0].groups.length + periods[1].groups.length === 0
 
-  const pending = visible.filter((e) => e.date >= todayStr && !e.done)
-  const next = pending[0]
-  const weekCount = pending.filter((e) => daysUntil(e.date) < 7).length
-  const doneCount = visible.filter((e) => e.done).length
+  const coming = visible.filter((e) => e.date >= todayStr && !e.done)
+  const pending = coming.filter((e) => !e.plan) // un plan no es algo por entregar
+  const next = coming[0]
+  const weekCount = coming.filter((e) => daysUntil(e.date) < 7).length
+  const own = visible.filter((e) => !e.plan)
+  const doneCount = own.filter((e) => e.done).length
 
   // franja de la semana: hoy + 6 días
   const stripDays: StripDay[] = Array.from({ length: 7 }, (_, i) => {
@@ -791,13 +820,13 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
   }
   const card = (e: Exam, opts?: { showDate?: boolean; overdue?: boolean }) => (
     <ExamCard key={e.id} exam={e} subject={getSubject(subjects, e.subjectId)} kind={findKind(kinds, e.kind)} showDate={opts?.showDate} overdue={opts?.overdue}
-      onToggleDone={() => toggleDone(e.id)} onEdit={() => setDialog({ open: true, editing: e })} />
+      onToggleDone={() => toggleDone(e.id)} onEdit={() => (e.plan ? onOpenPlan(e.plan) : setDialog({ open: true, editing: e }))} />
   )
   const plural = (n: number) => `${n} ${n === 1 ? "evento" : "eventos"}`
 
   const subtitle = pending.length === 0
-    ? "Nada pendiente en tu agenda."
-    : `${pending.length} ${pending.length === 1 ? "pendiente" : "pendientes"}${next ? ` · el próximo, ${dueLabel(daysUntil(next.date)).toLowerCase()}` : ""}`
+    ? `Nada pendiente${upcoming.some((e) => e.plan) ? ", solo planes con amigos" : " en tu agenda"}.`
+    : `${pending.length} ${pending.length === 1 ? "pendiente" : "pendientes"} · el próximo, ${dueLabel(daysUntil(pending[0].date)).toLowerCase()}`
 
   const daySection = (g: { date: string; list: Exam[] }) => {
     const t = dayTitle(g.date)
@@ -846,7 +875,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
 
       {/* Panel lateral en PC (próximos 7 días); en móvil y tablet la franja queda fija arriba */}
       <div className="contents lg:sticky lg:top-10 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:flex lg:flex-col lg:gap-4">
-        {viewMode === "list" && visible.length > 0 && (
+        {viewMode === "list" && own.length > 0 && (
           <div className="surface hidden rounded-xl border bg-card p-4 lg:block">
             <div className="grid grid-cols-3 gap-3">
               <div className="min-w-0">
@@ -859,11 +888,11 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
               </div>
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">Hechos</p>
-                <p className="text-lg font-semibold leading-tight"><CountUp value={doneCount} /><span className="text-sm font-normal text-muted-foreground"> de {visible.length}</span></p>
+                <p className="text-lg font-semibold leading-tight"><CountUp value={doneCount} /><span className="text-sm font-normal text-muted-foreground"> de {own.length}</span></p>
               </div>
             </div>
-            <div role="progressbar" aria-label="Eventos hechos" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={visible.length} className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="bar-fill h-full rounded-full bg-success" style={{ width: `${(doneCount / visible.length) * 100}%` }} />
+            <div role="progressbar" aria-label="Eventos hechos" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={own.length} className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="bar-fill h-full rounded-full bg-success" style={{ width: `${(doneCount / own.length) * 100}%` }} />
             </div>
           </div>
         )}
@@ -901,7 +930,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, kinds, setK
 
       <div className="min-w-0 lg:col-start-1">
         {viewMode === "calendar" ? (
-          <CalendarView exams={shown} subjects={subjects} kinds={kinds} renderExam={(e) => card(e, { overdue: e.date < todayStr && !e.done })} onAdd={openNew} />
+          <CalendarView exams={shown.filter((e) => !e.plan)} plans={(activeKinds.length && !activeKinds.includes(PLAN_KIND.id)) || (activeSubjects.length && !activeSubjects.includes(NONE)) ? [] : plans} subjects={subjects} kinds={kinds} renderExam={(e) => card(e, { overdue: e.date < todayStr && !e.done })} onAdd={openNew} />
         ) : visible.length === 0 ? (
           <div className="rounded-xl border border-dashed p-8 text-center">
             <ClipboardList aria-hidden className="mx-auto size-8 text-muted-foreground" />
