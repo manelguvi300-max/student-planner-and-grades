@@ -41,64 +41,75 @@ const isFree = (rows: Row[], day: number, plans: Plan[]) => (rows.length < 2 ? [
  * PC: los horarios de varias personas sobre la misma semana, con los bloques de siempre (todo el ancho del día). Solo lo
  * que se cruza va lado a lado; al tocarlo se abre completo. Donde nadie tiene nada, un espacio que se toca para agendar.
  */
-export function CompararHorarios({ rows, days, monday, plans, now, px, onFree, onPlan, onDay }: Common & {
+export function CompararHorarios({ rows, days, only, monday, plans, now, px, onFree, onPlan, onDay }: Common & {
   days: number[]
+  /** Un solo día, a todo el ancho; los demás quedan arriba para pasar de uno a otro */
+  only: number | null
   /** Alto de una hora */
   px: number
-  /** Tocar el nombre de un día lo abre solo, más ancho */
+  /** Tocar el nombre de un día lo muestra solo */
   onDay: (day: number) => void
 }) {
   const { settings } = useSettings()
   const label = (m: number) => minutesToLabel(m, settings.timeFormat)
   const [picked, setPicked] = useState<string | null>(null)
-  const single = days.length === 1
+  const single = only !== null
+  const shown = single ? [only] : days
   const all = rows.map((r) => r.blocks)
 
-  const { from, to, hours } = axis([...all.flat().filter((b) => days.includes(b.day)), ...plans.filter((o) => days.includes(weekdayOf(o.date))).map((o) => o.plan)])
+  const { from, to, hours } = axis([...all.flat().filter((b) => shown.includes(b.day)), ...plans.filter((o) => shown.includes(weekdayOf(o.date))).map((o) => o.plan)])
   const top = (m: number) => ((m - from) / 60) * px + PAD
 
-  return (
-    <div className="surface rounded-xl border bg-card">
-      {!single && (
-        <div className="flex border-b py-1.5">
-          <div className="w-16 shrink-0" />
-          {days.map((d) => {
-            const today = now?.date === addDays(monday, d)
-            return (
-              <button key={d} type="button" onClick={() => onDay(d)} title={`Ver solo el ${DAYS[d].toLowerCase()}`}
-                className="mx-0.5 flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg transition-colors hover:bg-muted">
-                <span className={cn("font-semibold", !today && "text-muted-foreground")}>{DAY_SHORT[d]}{today && <span className="sr-only"> (hoy)</span>}</span>
-                <span className={cn("num grid size-7 place-items-center rounded-full font-semibold", today && "bg-brand text-brand-foreground")}>{dateOf(addDays(monday, d)).getDate()}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
+  const nowMin = now && now.min >= from && now.min <= to && shown.some((d) => addDays(monday, d) === now.date) ? now.min : null
 
-      <div className="flex overflow-hidden" style={{ height: top(to) + PAD }}>
-        <div className="relative w-16 shrink-0">
-          {hours.map((h) => <span key={h} className="num absolute right-2 text-xs text-muted-foreground" style={{ top: top(h * 60) - 9 }}>{hourLabel(h, settings.timeFormat)}</span>)}
-        </div>
+  return (
+    <div>
+      <div className="flex border-y py-1.5">
+        <div className="w-16 shrink-0" />
         {days.map((d) => {
+          const today = now?.date === addDays(monday, d)
+          return (
+            <button key={d} type="button" onClick={() => onDay(d)} title={`Ver solo el ${DAYS[d].toLowerCase()}`} aria-pressed={single ? d === only : undefined}
+              className={cn("mx-0.5 flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg transition-colors hover:bg-muted pointer-coarse:min-h-11", d === only && "bg-muted")}>
+              <span className={cn("font-semibold", !today && d !== only && "text-muted-foreground")}>{DAY_SHORT[d]}{today && <span className="sr-only"> (hoy)</span>}</span>
+              <span className={cn("num grid size-7 place-items-center rounded-full font-semibold", today && "bg-brand text-brand-foreground")}>{dateOf(addDays(monday, d)).getDate()}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div key={only ?? "semana"} className="flex animate-fade-in overflow-hidden rounded-b-xl" style={{ height: top(to) + PAD }}>
+        <div className="relative w-16 shrink-0">
+          {/* la hora que queda debajo de la etiqueta de ahora no se escribe */}
+          {hours.map((h) => (nowMin === null || Math.abs(top(h * 60) - top(nowMin)) > 18) && <span key={h} className="num absolute right-2 text-xs text-muted-foreground" style={{ top: top(h * 60) - 9 }}>{hourLabel(h, settings.timeFormat)}</span>)}
+          {nowMin !== null && (
+            <span className="num absolute right-1 -translate-y-1/2 rounded-md bg-now px-1 py-0.5 text-xs font-semibold text-background" style={{ top: top(nowMin) }}><span className="sr-only">Ahora: </span>{bare(label(nowMin))}</span>
+          )}
+        </div>
+        {shown.map((d) => {
           const date = addDays(monday, d)
           const dayPlans = plans.filter((o) => weekdayOf(o.date) === d).map((o) => o.plan)
           const isToday = now?.date === date
           return (
-            <div key={d} className="relative min-w-0 flex-1 border-l border-border/70">
+            <div key={d} className="@container relative min-w-0 flex-1 border-l border-border/70">
               {isToday && !single && <div aria-hidden className="pointer-events-none absolute inset-0 bg-foreground/[0.04]" />}
               {hours.map((h) => <div key={h} aria-hidden className="absolute inset-x-0 border-t border-dashed border-border/60" style={{ top: top(h * 60) }} />)}
 
               {isFree(rows, d, dayPlans).map((s) => (
                 <button key={s.start} type="button" onClick={() => onFree(date, s.start, s.end)}
                   aria-label={`${DAYS[d]}, libres de ${label(s.start)} a ${label(s.end)}. Agendar algo`} title={`Libres de ${label(s.start)} a ${label(s.end)}: agendar algo`}
-                  className="absolute inset-x-1 grid place-items-center overflow-hidden rounded-md border border-dashed border-brand/45 bg-brand/[0.04] text-xs font-medium text-brand transition-colors hover:bg-brand/[0.12] active:bg-brand/[0.16]"
+                  className="group/free absolute inset-x-1 grid place-items-center overflow-hidden rounded-md bg-brand/[0.06] text-xs font-medium text-brand transition-colors hover:bg-brand/[0.14] focus-visible:bg-brand/[0.14] active:bg-brand/[0.18]"
                   style={{ top: top(s.start) + 1, height: ((s.end - s.start) / 60) * px - 3 }}>
-                  <span className="flex items-center gap-1 whitespace-nowrap px-0.5">
-                    <Plus aria-hidden className={cn("size-3.5 shrink-0", !single && "max-[85rem]:hidden")} />
-                    {single ? `Libres ${label(s.start)} – ${label(s.end)}` : `Libres ${durText(s.end - s.start)}`}
-                  </span>
+                  {/* en reposo dice cuánto hay; al acercarse, qué pasa si lo tocas */}
+                  <span className="whitespace-nowrap px-0.5 group-hover/free:hidden group-focus-visible/free:hidden">{single ? `${durText(s.end - s.start)} libres, ${range(label(s.start), label(s.end), " – ")}` : `${durText(s.end - s.start)} libres`}</span>
+                  <span className="hidden items-center gap-1 whitespace-nowrap px-0.5 group-hover/free:flex group-focus-visible/free:flex"><Plus aria-hidden className="size-3.5 shrink-0" />Agendar</span>
                 </button>
               ))}
+
+              {/* la hora de ahora pasa por detrás de las clases: nunca tacha un nombre */}
+              {isToday && nowMin !== null && (
+                <div aria-hidden className="pointer-events-none absolute inset-x-0 h-0.5 bg-now" style={{ top: top(nowMin) }} />
+              )}
 
               {placeDay(all, d, dayPlans).map((p) => {
                 const { block: b, plan } = p
@@ -110,7 +121,7 @@ export function CompararHorarios({ rows, days, monday, plans, now, px, onFree, o
                 const who = names(p.who.map((i) => rows[i].label))
                 const name = plan?.title ?? b?.name ?? "Ocupado"
                 const time = single ? range(label(p.start), label(p.end)) : `${bare(label(p.start))}–${bare(label(p.end))}` // en la semana, AM o PM ya lo dice el eje
-                const lines = Math.floor((h - 8) / 16)
+                const lines = Math.floor((h - 10) / 16.25)
                 const sliver = narrow && p.cols > 2 && p.span < 2 // tan angosto que el nombre se lee de lado
                 return (
                   <button key={key} type="button" aria-expanded={plan ? undefined : open}
@@ -119,18 +130,26 @@ export function CompararHorarios({ rows, days, monday, plans, now, px, onFree, o
                     onClick={() => (plan ? onPlan(plan) : setPicked(open ? null : key))}
                     onBlur={() => setPicked((x) => (x === key ? null : x))}
                     className={cn("absolute overflow-hidden rounded-md border text-left text-xs leading-tight transition-[filter] hyphens-auto [overflow-wrap:anywhere] hover:brightness-95 dark:hover:brightness-110",
-                      sliver ? "grid place-items-center" : narrow ? "px-1.5 py-1" : "px-2 py-1.5", open ? "float z-20" : "hover:z-10", fill(p))}
+                      sliver ? "grid place-items-center" : narrow ? "px-1.5 py-1" : h < 30 ? "px-2" : "px-2 py-1.5", open ? "float z-20" : "hover:z-10", fill(p))}
                     style={{
                       ...fillVars(p, rows), top: top(p.start) + 1, ...(open ? { minHeight: h } : { height: h }),
                       left: open ? 4 : `calc(${p.col} * (100% - 8px) / ${p.cols} + 4px)`, width: open ? "calc(100% - 8px)" : `calc(${p.span} * (100% - 8px) / ${p.cols} - ${p.col + p.span < p.cols ? 2 : 0}px)`,
                     }}>
                     {sliver ? <span className="max-h-full truncate py-1 font-semibold [writing-mode:vertical-rl]">{name}</span> : <>
-                    <span className="font-semibold" style={open ? { display: "block" } : clamp(narrow ? lines - (lines > 2 ? 1 : 0) : h < 70 ? 1 : 2)}>
+                    <span className="font-semibold" style={open ? { display: "block" } : clamp(narrow ? lines - (lines > 2 ? 1 : 0) : h < (plan ? 88 : 70) ? 1 : 2)}>
                       {together && <Users aria-hidden className="mr-1 inline size-3 -translate-y-px" />}{name}
                     </span>
                     {narrow ? lines > 2 && !plan && <span className="block truncate opacity-80">{who}</span>
-                      : (open || h >= 44) && <span className="mt-0.5 block truncate tabular-nums opacity-80">{time}</span>}
-                    {who && !narrow && (open || h >= (single ? 52 : 82)) && <span className="block truncate opacity-80">{who}</span>}
+                      : (open || h >= 44) && (
+                        <span className="mt-0.5 flex items-center gap-1.5 tabular-nums">
+                          {/* de quién es, sin depender solo del color; el nombre completo sale donde cabe */}
+                          {!plan && (open || h >= 56) && <span className="flex shrink-0 -space-x-1.5">{p.who.slice(0, 3).map((i) => <PersonAvatar key={i} person={rows[i].person} color={rows[i].color} className="size-5 border bg-card! text-[0.5rem] text-foreground!" />)}</span>}
+                          {/* columna angosta: «10–12» entero antes que «10:00–1…» cortado */}
+                          <span className={cn("min-w-0 truncate opacity-80", !single && "hidden", !together && "@[8.25rem]:inline")}>{time}</span>
+                          {!single && <span className={cn("min-w-0 truncate opacity-80", !together && "@[8.25rem]:hidden")}>{time.replace(/:00/g, "")}</span>}
+                        </span>
+                      )}
+                    {who && !narrow && (open || h >= (single ? 60 : 88)) && <span className="block truncate opacity-80">{who}</span>}
                     {plan && !narrow && h >= 60 && <PlanTag plan={plan} short={!single} className="mt-0.5 [&_svg]:size-3" />}
                     {b?.room && !narrow && (open || h >= 90) && <span className={cn("block opacity-80", !open && "truncate")}>{b.room}</span>}
                     </>}
@@ -138,9 +157,6 @@ export function CompararHorarios({ rows, days, monday, plans, now, px, onFree, o
                 )
               })}
 
-              {isToday && now && now.min >= from && now.min <= to && (
-                <div aria-hidden className="pointer-events-none absolute inset-x-0 z-30 h-0.5 bg-now" style={{ top: top(now.min) }} />
-              )}
             </div>
           )
         })}

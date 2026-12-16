@@ -34,7 +34,8 @@ const names = (list: string[]) => list.join(", ").replace(/, ([^,]*)$/, " y $1")
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 const card = "surface overflow-hidden rounded-xl border bg-card"
 /** Resumen en pantallas anchas: cada amigo o grupo en su tarjeta, las que quepan por fila, en vez de filas larguísimas */
-const tiles = "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 [&>li]:overflow-hidden [&>li]:rounded-xl [&>li]:border [&>li]:bg-card"
+const tileGrid = "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3"
+const tiles = tileGrid + " [&>li]:overflow-hidden [&>li]:rounded-xl [&>li]:border [&>li]:bg-card"
 
 /** Con quién te comparas: va en la dirección (?con=), así «Atrás» del teléfono vuelve a la lista. */
 const conFromUrl = () => new URLSearchParams(window.location.search).get("con")
@@ -156,12 +157,13 @@ export function AmigosTab({ api, subjects, semesters, classes, onCode, onPlan, o
 
   const pick = (id: string) => (current === id ? back() : open(id)) // en PC, tocar a quien ya está abierto lo cierra
   const rowCls = (id: string) => cn("lift flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left", current === id && pc && "bg-brand/10 hover:bg-brand/10")
+  const beside = !!current && pc === true // la lista acompaña a la comparación
   const list = (
     <div className="min-w-0 space-y-6">
       {!(overview && aside) && inbox()}
-      <section aria-labelledby="h-grupos">
-        <ListHeading id="h-grupos" title="Grupos" action={s.friends.length ? "Nuevo grupo" : undefined} onAction={() => setGroup({ open: true })} />
-        {s.groups.length ? (
+      {s.groups.length > 0 && (
+        <section aria-labelledby="h-grupos">
+          <ListHeading id="h-grupos" title="Grupos" action={s.friends.length ? "Nuevo" : undefined} actionLabel="Nuevo grupo" onAction={() => setGroup({ open: true })} />
           <ul className={overview ? tiles : cn(card, "divide-y")}>
             {s.groups.map((g) => {
               const others = g.memberIds.filter((id) => id !== s.me)
@@ -179,14 +181,11 @@ export function AmigosTab({ api, subjects, semesters, classes, onCode, onPlan, o
               )
             })}
           </ul>
-        ) : (
-          <button type="button" onClick={() => setGroup({ open: true })} className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-dashed px-4 text-left text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground">
-            <Users aria-hidden className="size-5 shrink-0" /><span>Arma un grupo y mira cuándo coinciden todos.</span>
-          </button>
-        )}
-      </section>
+        </section>
+      )}
       <section aria-labelledby="h-amigos">
-        <ListHeading id="h-amigos" title="Amigos" />
+        {/* sin grupos ni pendientes encima, el título de la página ya lo dice */}
+        {s.groups.length > 0 || (waiting && !(overview && aside)) ? <ListHeading id="h-amigos" title="Amigos" /> : <h3 id="h-amigos" className="sr-only">Tus amigos</h3>}
         {s.friends.length ? (
           <ul className={overview ? tiles : cn(card, "divide-y")}>
             {s.friends.map((id) => {
@@ -208,9 +207,21 @@ export function AmigosTab({ api, subjects, semesters, classes, onCode, onPlan, o
         ) : <p className="rounded-xl border border-dashed px-4 py-5 text-muted-foreground">Agrega a un amigo para comparar los dos horarios.</p>}
       </section>
       {!(overview && aside) && <Outgoing social={s} busy={busy} act={act} />}
-      <button type="button" onClick={() => onCode({ kind: "compartir" })} className="flex min-h-13 w-full items-center gap-3 rounded-xl border bg-card px-4 text-left font-medium transition-colors active:bg-muted md:hidden">
-        <Share2 aria-hidden className="size-4 text-muted-foreground" /><span className="flex-1">Compartir mi horario</span><ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-      </button>
+      {/* lo que se hace de vez en cuando va al final, junto */}
+      <div className={cn(overview && tileGrid, s.groups.length > 0 && !beside && "md:hidden")}>
+        <div className={cn(card, "divide-y")}>
+          {!s.groups.length && (
+            <button type="button" onClick={() => setGroup({ open: true })} className="lift flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left">
+              <Users aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1"><span className="block font-medium">Crear un grupo</span><span className="block text-xs text-muted-foreground">Mira cuándo coinciden</span></span>
+              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            </button>
+          )}
+          <button type="button" onClick={() => onCode({ kind: "compartir" })} className={cn("lift flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left font-medium", !beside && "md:hidden")}>
+            <Share2 aria-hidden className="size-4 shrink-0 text-muted-foreground" /><span className="flex-1">Compartir mi horario</span><ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        </div>
+      </div>
     </div>
   )
 
@@ -218,14 +229,24 @@ export function AmigosTab({ api, subjects, semesters, classes, onCode, onPlan, o
     // clip: al entrar, el detalle llega desde la derecha sin ensanchar la página
     <div className="pb-16 max-xl:-mx-4 max-xl:overflow-x-clip max-xl:px-4 md:pb-0">
       {groupDialog}
-      {(pc || !current) && (
+      {!current && (
         <Header>
           <Button variant="outline" size="sm" onClick={() => onCode({ kind: "compartir" })}><Share2 className="size-4" />Compartir mi horario</Button>
           <Button size="sm" onClick={() => onCode({ kind: "agregar" })}><UserPlus className="size-4" />Agregar amigo</Button>
         </Header>
       )}
       <div className={cn(current ? "xl:grid xl:grid-cols-[18rem_minmax(0,1fr)] xl:items-start xl:gap-8" : aside && waiting && "grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-8 xl:grid-cols-[minmax(0,1fr)_23rem]")}>
-        {(pc || !current) && <div key={current && pc ? "lado" : "resumen"} className="min-w-0 animate-fade-in">{list}</div>}
+        {(pc || !current) && (
+          <div key={beside ? "lado" : "resumen"} className="min-w-0 animate-fade-in">
+            {beside && (
+              <header className="mb-4 flex min-h-11 items-center justify-between gap-3">
+                <h2 className="text-2xl font-semibold tracking-tight">Amigos</h2>
+                <Button variant="outline" size="sm" aria-label="Agregar amigo" onClick={() => onCode({ kind: "agregar" })}><UserPlus className="size-4" />Agregar</Button>
+              </header>
+            )}
+            {list}
+          </div>
+        )}
         {overview && aside && waiting && <div className="min-w-0 space-y-6">{inbox(true)}<Outgoing social={s} busy={busy} act={act} /></div>}
         {current && (
           <Detail key={current} id={current} api={api} mine={mine} now={now} busy={busy} act={act}
@@ -246,11 +267,11 @@ function Header({ children }: { children?: React.ReactNode }) {
   )
 }
 
-function ListHeading({ id, title, action, onAction }: { id: string; title: string; action?: string; onAction?: () => void }) {
+function ListHeading({ id, title, action, actionLabel, onAction }: { id: string; title: string; action?: string; actionLabel?: string; onAction?: () => void }) {
   return (
     <div className="mb-1 flex min-h-11 items-center justify-between gap-3 px-1">
       <h3 id={id} className="font-semibold">{title}</h3>
-      {action && <button type="button" onClick={onAction} className="flex h-11 items-center gap-1 rounded-md px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"><Plus aria-hidden className="size-4" />{action}</button>}
+      {action && <button type="button" onClick={onAction} aria-label={actionLabel} className="flex h-11 items-center gap-1 rounded-md px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"><Plus aria-hidden className="size-4" />{action}</button>}
     </div>
   )
 }
@@ -438,73 +459,79 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
 
   return (
     <section aria-labelledby="h-detalle" className="min-w-0 space-y-4 max-xl:animate-push xl:animate-fade-in">
-      <header className="flex items-center gap-2 lg:gap-3">
-        <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="Volver a tus amigos" className="-ml-2 xl:hidden"><ArrowLeft className="size-5" /></Button>
-        {!group && <PersonAvatar person={s.people[id]} color={colors[id]} className="max-lg:size-9" />}
-        <div className="min-w-0 flex-1">
-          <h2 id="h-detalle" className="truncate text-lg font-semibold leading-tight tracking-tight">{name}</h2>
-          <p className="min-h-4.5 text-xs text-muted-foreground lg:text-sm">
-            {schedules && rows.length > 1 && <>{common > 0 && `${plural(common, "clase", "clases")} en común · `}{hours(freeTotal)}&nbsp;h libres<span className="max-sm:hidden"> a la vez</span></>}
-          </p>
-        </div>
-        <Button type="button" size="sm" className="hidden md:inline-flex" onClick={() => onPlan(target)}><CalendarPlus className="size-4" />Nuevo plan</Button>
-        <Button type="button" variant="outline" size="icon" onClick={() => setMenu(true)} aria-label={group ? "Personas y opciones del grupo" : `Opciones de ${name}`}><Ellipsis className="size-5" /></Button>
-        <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="Cerrar la comparación" title="Cerrar (Esc)" className="hidden xl:inline-flex"><X className="size-5" /></Button>
-      </header>
-
-      {/* Grupo: quiénes entran en la comparación. Es también la leyenda de colores */}
-      {(group || wide) && (
-        <div role="group" aria-label="A quién comparar" className="no-scrollbar flex gap-1.5 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 sm:flex-wrap">
-          {people.map((x) => {
-            const me = x === s.me, on = !off.includes(x)
-            const inner = <><span aria-hidden className={cn("subject-fill size-3.5 shrink-0 rounded-full border-2 transition-opacity", !on && "opacity-30")} style={{ "--sbg": colors[x].bg, "--sb": colors[x].border } as React.CSSProperties} />{me ? "Tú" : firstName(s.people[x].name)}</>
-            const chip = "inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-medium pointer-coarse:h-11"
-            return me || !group ? <span key={x} className={cn(chip, "bg-card")}>{inner}</span> : (
-              <button key={x} type="button" aria-pressed={on} onClick={() => setOff((p) => (on ? [...p, x] : p.filter((y) => y !== x)))} title={on ? "Quitar de la comparación" : "Incluir en la comparación"}
-                className={cn(chip, "transition-colors", on ? "bg-card hover:bg-muted" : "border-dashed text-muted-foreground line-through hover:text-foreground")}>{inner}</button>
-            )
-          })}
-        </div>
-      )}
-
-      {noSchedule.length > 0 && noSchedule.length < people.length && (
-        <p className="rounded-xl bg-muted px-4 py-3 text-sm">
-          {noSchedule.includes(s.me) ? "Todavía no tienes clases en tu horario, así que sales libre todo el día." : `${names(noSchedule.map((x) => firstName(s.people[x].name)))} todavía no ${noSchedule.length === 1 ? "tiene" : "tienen"} clases en su horario: ${noSchedule.length === 1 ? "sale" : "salen"} libre todo el día.`}
-        </p>
-      )}
-
-      {!schedules ? <div className="skeleton h-[32rem] rounded-xl" role="status" aria-label="Cargando los horarios" />
-        : rows.length < 2 ? <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">Elige al menos a una persona para comparar.</p>
-        : wide ? (
-          <div className="space-y-3">
-            {chosen !== null && (
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setChosen(null)}><ArrowLeft className="size-4" />Toda la semana</Button>
-                <p className="font-semibold">{DAYS[day]} {fmtDate(dateOf(addDays(monday, day))).replace(/^\S+ /, "")}</p>
-              </div>
-            )}
-            <div key={chosen ?? "semana"} className="animate-fade-in"><CompararHorarios {...compare} days={chosen !== null ? [day] : days} plans={week} px={ROW_PX[settings.rowHeight]} onDay={setChosen} /></div>
+      {/* desde tablet, una sola tarjeta: con quién, cómo leerlo y la semana */}
+      <div className={wide ? "surface rounded-xl border bg-card" : "space-y-4"}>
+        <header className="flex items-center gap-2 sm:px-4 sm:py-3 lg:gap-3">
+          <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="Volver a tus amigos" className="-ml-2 shrink-0 xl:hidden"><ArrowLeft className="size-5" /></Button>
+          {!group && <PersonAvatar person={s.people[id]} color={colors[id]} className="max-lg:size-9" />}
+          <div className="min-w-0 flex-1">
+            <h2 id="h-detalle" className="truncate text-lg font-semibold leading-tight tracking-tight">{name}</h2>
+            <p className="min-h-4.5 text-xs text-muted-foreground lg:text-sm">
+              {schedules && rows.length > 1 && <>{common > 0 && `${plural(common, "clase", "clases")} en común · `}{hours(freeTotal)}&nbsp;h libres<span className="max-sm:hidden"> a la vez</span></>}
+            </p>
           </div>
-        ) : (
-          <div className="space-y-3">
-            <div role="group" aria-label="Día" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
-              {days.map((d) => {
-                const isToday = addDays(monday, d) === today, free = freeOf(d)
-                return (
-                  <button key={d} type="button" aria-pressed={d === day} onClick={() => setChosen(d)} aria-label={`${DAYS[d]}${isToday ? " (hoy)" : ""}: ${hours(free)} horas libres a la vez`}
-                    className={cn("flex min-h-[4.25rem] select-none flex-col items-center justify-center gap-0.5 rounded-lg border py-1 transition-colors", d === day ? "border-border bg-muted text-foreground" : "border-transparent text-muted-foreground")}>
-                    <span className="text-xs font-medium">{DAY_SHORT[d]}</span>
-                    <span className={cn("num grid size-7 place-items-center rounded-full font-semibold tight:size-auto tight:min-w-7 tight:px-1", isToday && "bg-brand text-brand-foreground")}>{dateOf(addDays(monday, d)).getDate()}</span>
-                    <span aria-hidden className={cn("text-xs tabular-nums", free > 0 && "font-medium text-brand")}>{free ? `${hours(free)} h` : "—"}</span>
-                  </button>
+          <Button type="button" size="sm" className="hidden md:inline-flex" onClick={() => onPlan(target)}><CalendarPlus className="size-4" />Nuevo plan</Button>
+          <Button type="button" variant={wide ? "ghost" : "outline"} size="icon" onClick={() => setMenu(true)} aria-label={group ? "Personas y opciones del grupo" : `Opciones de ${name}`} title="Más opciones"><Ellipsis className="size-5" /></Button>
+          <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="Cerrar la comparación" title="Cerrar (Esc)" className="-ml-2 hidden xl:inline-flex"><X className="size-5" /></Button>
+        </header>
+
+        {/* De quién es cada color. En un grupo, además, se elige quiénes entran: por eso solo ahí parecen botones */}
+        {(group || wide) && (
+          <div className="sm:flex sm:items-center sm:justify-between sm:gap-4 sm:border-t sm:px-4 sm:py-2.5">
+            <div role="group" aria-label={group ? "A quién comparar" : "De quién es cada color"} className={cn("no-scrollbar flex items-center max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 sm:flex-wrap", group ? "gap-1.5" : "gap-x-5 gap-y-1")}>
+              {people.map((x) => {
+                const me = x === s.me, on = !off.includes(x)
+                const inner = <><span aria-hidden className={cn("subject-fill size-3.5 shrink-0 rounded-full border-2 transition-opacity", !on && "opacity-30")} style={{ "--sbg": colors[x].bg, "--sb": colors[x].border } as React.CSSProperties} />{me ? "Tú" : firstName(s.people[x].name)}</>
+                const chip = "inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-medium pointer-coarse:h-11"
+                return me || !group ? <span key={x} className={cn("inline-flex shrink-0 items-center gap-2 text-sm font-medium", group && "pr-2 max-sm:pl-1")}>{inner}</span> : (
+                  <button key={x} type="button" aria-pressed={on} onClick={() => setOff((p) => (on ? [...p, x] : p.filter((y) => y !== x)))} title={on ? "Quitar de la comparación" : "Incluir en la comparación"}
+                    className={cn(chip, "transition-colors", on ? "bg-card hover:bg-muted" : "border-dashed text-muted-foreground line-through hover:text-foreground")}>{inner}</button>
                 )
               })}
+              {wide && !group && <span className="inline-flex items-center gap-2 text-sm text-muted-foreground max-lg:hidden"><span aria-hidden className="size-3.5 shrink-0 rounded-[4px] bg-brand/25" />Libres: toca para agendar</span>}
             </div>
-            <div key={day} className="animate-push touch-pan-y" style={{ "--push": push } as React.CSSProperties} onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }} onTouchEnd={onTouchEnd}>
-              <CompararDia {...compare} day={day} plans={week} />
-            </div>
+            {wide && (
+              <div className="flex shrink-0 gap-0.5 self-start rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver los horarios">
+                {([["Día", day], ["Semana", null]] as const).map(([text, to]) => {
+                  const on = (chosen === null) === (to === null)
+                  return <button key={text} type="button" aria-pressed={on} onClick={() => setChosen(to)} className={cn("h-8 rounded-md px-3 text-sm font-medium transition-colors pointer-coarse:h-9", on ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>{text}</button>
+                })}
+              </div>
+            )}
           </div>
         )}
+
+        {noSchedule.length > 0 && noSchedule.length < people.length && (
+          <p className={cn("bg-muted px-4 py-3 text-sm", wide ? "border-t" : "rounded-xl")}>
+            {noSchedule.includes(s.me) ? "Todavía no tienes clases en tu horario, así que sales libre todo el día." : `${names(noSchedule.map((x) => firstName(s.people[x].name)))} todavía no ${noSchedule.length === 1 ? "tiene" : "tienen"} clases en su horario: ${noSchedule.length === 1 ? "sale" : "salen"} libre todo el día.`}
+          </p>
+        )}
+
+        {!schedules ? <div className="skeleton h-[32rem] rounded-xl sm:rounded-t-none" role="status" aria-label="Cargando los horarios" />
+          : rows.length < 2 ? <p className="border-dashed p-8 text-center text-muted-foreground max-sm:rounded-xl max-sm:border sm:border-t">Elige al menos a una persona para comparar.</p>
+          : wide ? (
+            <CompararHorarios {...compare} days={days} only={chosen !== null ? day : null} plans={week} px={ROW_PX[settings.rowHeight]} onDay={setChosen} />
+          ) : (
+            <div className="space-y-3">
+              <div role="group" aria-label="Día" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
+                {days.map((d) => {
+                  const isToday = addDays(monday, d) === today, free = freeOf(d)
+                  return (
+                    <button key={d} type="button" aria-pressed={d === day} onClick={() => setChosen(d)} aria-label={`${DAYS[d]}${isToday ? " (hoy)" : ""}: ${hours(free)} horas libres a la vez`}
+                      className={cn("flex min-h-[4.25rem] select-none flex-col items-center justify-center gap-0.5 rounded-lg border py-1 transition-colors", d === day ? "border-border bg-muted text-foreground" : "border-transparent text-muted-foreground")}>
+                      <span className="text-xs font-medium">{DAY_SHORT[d]}</span>
+                      <span className={cn("num grid size-7 place-items-center rounded-full font-semibold tight:size-auto tight:min-w-7 tight:px-1", isToday && "bg-brand text-brand-foreground")}>{dateOf(addDays(monday, d)).getDate()}</span>
+                      <span aria-hidden className={cn("text-xs tabular-nums", free > 0 && "font-medium text-brand")}>{free ? `${hours(free)} h` : "—"}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div key={day} className="animate-push touch-pan-y" style={{ "--push": push } as React.CSSProperties} onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }} onTouchEnd={onTouchEnd}>
+                <CompararDia {...compare} day={day} plans={week} />
+              </div>
+            </div>
+          )}
+      </div>
 
       {upcoming.length > 0 && (
         <section aria-labelledby="h-planes">
