@@ -272,12 +272,17 @@ export function usePlanner(initial: PlannerState, owner: string) {
     loadSemester(id, semesters.list, semesters.archive[id] ?? EMPTY_SEMESTER, semesters.archive)
   }
 
-  /** Crea un semestre vacío ("desde 0") y lo activa. */
-  const createSemester = (name: string) => {
+  /** Crea un semestre vacío ("desde 0") o con un horario ya puesto, y lo activa. Devuelve cómo deshacerlo. */
+  const createSemester = (name: string, start?: { subjects: Subject[]; classes: ClassSession[]; teachers: Teacher[] }) => {
     const clean = name.trim()
     if (!clean) return
     const id = `s-${Date.now().toString(36)}`
-    loadSemester(id, [...semesters.list, { id, name: clean }], EMPTY_SEMESTER, semesters.archive)
+    const target = start ? { ...EMPTY_SEMESTER, subjects: start.subjects, classes: start.classes, subjectConfigs: withDirectory({}, start.teachers) } : EMPTY_SEMESTER
+    loadSemester(id, [...semesters.list, { id, name: clean }], target, semesters.archive)
+    return () => {
+      setSubjects(subjects); setClasses(classes); setGrades(grades); setExams(exams)
+      setAbsences(absences); setHidden(hidden); setSubjectConfigs(subjectConfigs)
+    }
   }
 
   const updateMeta = (list: typeof semesters.list, archive = semesters.archive) =>

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Fab } from "@/components/fab"
 import { useToast } from "@/components/toast"
-import { DAYS, DAY_SHORT, minutesToLabel, visibleDays, type ClassSession, type Subject } from "@/lib/horario-data"
+import { DAYS, DAY_SHORT, minutesToLabel, visibleDays, type ClassSession, type SemestersMeta, type Subject } from "@/lib/horario-data"
 import { addDays, dateOf, freeSpans, mondayOf, occurrences, planPeople, planWith, statusNow, togetherCount, unanswered, weekdayOf, ymd, type Block, type Group, type Plan, type Social } from "@/lib/social"
 import type { SocialApi } from "@/lib/use-social"
 import { ROW_PX, useSettings } from "@/lib/settings"
@@ -27,6 +27,7 @@ type Props = {
   onCode: (w: CodeWindow) => void
   onPlan: (w: PlanWindow) => void
   onImport: ImportSchedule
+  semesters: SemestersMeta
 }
 
 const names = (list: string[]) => list.join(", ").replace(/, ([^,]*)$/, " y $1")
@@ -55,7 +56,7 @@ function useCon() {
   return [con, select, back] as const
 }
 
-export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: Props) {
+export function AmigosTab({ api, subjects, semesters, classes, onCode, onPlan, onImport }: Props) {
   const { social: s, schedules, failed, run, refresh, watch } = api
   const toast = useToast()
   const now = useNow()
@@ -121,7 +122,7 @@ export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: 
           </ul>
         </div>
         <section className={cn(card, "p-4 sm:p-5")}>
-          <AddFriend api={api} subjects={subjects} hasClasses={classes.length > 0} onImport={onImport} onDone={() => void refresh()} />
+          <AddFriend api={api} subjects={subjects} semesters={semesters} hasClasses={classes.length > 0} onImport={onImport} onDone={() => void refresh()} />
         </section>
       </div>
       <Outgoing social={s} busy={busy} act={act} />

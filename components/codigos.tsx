@@ -9,7 +9,7 @@ import { PersonAvatar, colorsOf, firstName } from "@/components/amigos-parts"
 import { friendSchedule, lookupCode, myCode, requestFriend, sendSchedule, shareSchedule, type Found } from "@/app/actions/social"
 import { CODE_RE, cleanCode, dateOf, matchSubjects, showCode, ymd, type Links, type SchedulePack } from "@/lib/social"
 import type { SocialApi } from "@/lib/use-social"
-import { DAYS, DAY_SHORT, clashColumns, hourLabel, minutesToLabel, subjectVars, visibleDays, type Subject } from "@/lib/horario-data"
+import { DAYS, DAY_SHORT, clashColumns, hourLabel, minutesToLabel, nextSemesterName, subjectVars, visibleDays, type SemestersMeta, type Subject } from "@/lib/horario-data"
 import { useSettings } from "@/lib/settings"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { cn, fmtDate } from "@/lib/utils"
@@ -43,7 +43,7 @@ function CodeBox({ code, message }: { code: string | null; message: string }) {
   )
 }
 
-export type ImportSchedule = (pack: SchedulePack, mode: "add" | "replace", from: string, links: Links) => void
+export type ImportSchedule = (pack: SchedulePack, mode: "add" | "replace", from: string, links: Links, /** Crea este semestre y lo pone ahí, sin tocar el actual */ semester?: string) => void
 
 const PX = 30 // alto de una hora: una semana corriente cabe sin desplazarse
 /** La semana del horario recibido, con sus horas a escala. Tocar una clase muestra sus datos completos debajo. */
@@ -151,24 +151,41 @@ function Equivalences({ pack, subjects, links, setLinks }: { pack: SchedulePack;
 }
 
 /** Lo que trae un horario compartido y cómo sumarlo al tuyo. */
-function CopySchedule({ found, subjects, hasClasses, onImport }: { found: Extract<Found, { kind: "horario" }>; subjects: Subject[]; hasClasses: boolean; onImport: ImportSchedule }) {
-  const [mode, setMode] = useState<"add" | "replace">("add")
+function CopySchedule({ found, subjects, semesters, hasClasses, onImport }: { found: Extract<Found, { kind: "horario" }>; subjects: Subject[]; semesters: SemestersMeta; hasClasses: boolean; onImport: ImportSchedule }) {
+  const [mode, setMode] = useState<"add" | "replace" | "new">("add")
+  const [semester, setSemester] = useState(() => {
+    const names = semesters.list.map((s) => s.name)
+    let next = nextSemesterName(names[names.length - 1] ?? "")
+    while (names.includes(next)) next = nextSemesterName(next)
+    return next
+  })
   const { pack, from } = found
   const [links, setLinks] = useState(() => matchSubjects(subjects, pack.subjects))
   const name = firstName(from.name)
   if (!pack.classes.length) return <p className="rounded-xl bg-muted p-4 text-muted-foreground">{name} todavía no tiene clases en su horario.</p>
   const loose = pack.subjects.filter((s) => !pack.classes.some((c) => c.subjectId === s.id))
+  const current = semesters.list.find((s) => s.id === semesters.activeId)?.name ?? "tu semestre"
+  const modes = [
+    ["add", `Sumarlo a ${current}`, "Las materias que ya tienes toman estas horas y las nuevas se agregan. Lo demás no cambia."],
+    ...(hasClasses ? [["replace", `Reemplazar mis clases de ${current}`, "Tus materias, notas y faltas no se borran."] as const] : []),
+    ["new", "Agregarlo como semestre nuevo", `${current} queda guardado como está y puedes volver cuando quieras.`],
+  ] as const
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (mode === "new") onImport(pack, "replace", name, links, semester.trim())
+    else onImport(pack, mode, name, links)
+  }
   return (
-    <div className="animate-fade-in space-y-4">
+    <form onSubmit={submit} className="animate-fade-in space-y-4">
       <div>
         <p className="font-semibold">Horario de {from.name}</p>
         <p className="text-muted-foreground">{packText(pack)}. Sin sus notas, faltas ni agenda.</p>
       </div>
       <WeekPreview pack={pack} name={name} />
       {loose.length > 0 && <p className="text-xs text-muted-foreground">También trae, sin clases en la semana: {loose.map((s) => s.name).join(", ")}.</p>}
-      {hasClasses && (
+      {subjects.length > 0 && (
         <div role="radiogroup" aria-label="Cómo copiarlo" className="divide-y overflow-hidden rounded-xl border">
-          {([["add", "Sumarlo al mío", "Las materias que ya tienes toman estas horas y las nuevas se agregan. Lo demás no cambia."], ["replace", "Reemplazar mis clases", "Tus materias, notas y faltas no se borran."]] as const).map(([v, title, sub]) => (
+          {modes.map(([v, title, sub]) => (
             <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)} className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/60">
               <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", mode === v ? "border-brand" : "border-input")}>{mode === v && <span className="size-2.5 animate-pop rounded-full bg-brand" />}</span>
               <span className="min-w-0"><span className="block font-medium">{title}</span><span className="block text-xs text-muted-foreground">{sub}</span></span>
@@ -176,9 +193,16 @@ function CopySchedule({ found, subjects, hasClasses, onImport }: { found: Extrac
           ))}
         </div>
       )}
-      {subjects.length > 0 && <Equivalences pack={pack} subjects={subjects} links={links} setLinks={setLinks} />}
-      <div className="sheet-actions"><Button type="button" className="h-11 w-full" disabled={Object.values(links).every((v) => v === "skip")} onClick={() => onImport(pack, hasClasses ? mode : "replace", name, links)}>Copiar a mi horario</Button></div>
-    </div>
+      {mode === "new"
+        ? <div className="animate-rise space-y-1.5">
+            <label htmlFor="copy-semester" className="font-medium">Nombre del semestre</label>
+            <Input id="copy-semester" value={semester} onChange={(e) => setSemester(e.target.value)} placeholder="Ej. 2027-1" maxLength={24} autoComplete="off" enterKeyHint="done" />
+          </div>
+        : subjects.length > 0 && <Equivalences pack={pack} subjects={subjects} links={links} setLinks={setLinks} />}
+      <div className="sheet-actions">
+        <Button type="submit" className="h-11 w-full" disabled={mode === "new" ? !semester.trim() : Object.values(links).every((v) => v === "skip")}>{mode === "new" ? "Crear semestre" : "Copiar a mi horario"}</Button>
+      </div>
+    </form>
   )
 }
 
@@ -186,11 +210,12 @@ function CopySchedule({ found, subjects, hasClasses, onImport }: { found: Extrac
  * «Tengo un código»: un solo campo para los dos tipos. La app reconoce si es de una persona o de un horario, así nadie
  * tiene que saber cuál le pasaron.
  */
-function Redeem({ initialCode, initialFound, api, subjects, hasClasses, onImport, onDone, label }: {
+function Redeem({ initialCode, initialFound, api, subjects, semesters, hasClasses, onImport, onDone, label }: {
   initialCode?: string
   initialFound?: () => Promise<Found | { error: string }>
   api: SocialApi
   subjects: Subject[]
+  semesters: SemestersMeta
   hasClasses: boolean
   onImport: ImportSchedule
   onDone: () => void
@@ -234,7 +259,7 @@ function Redeem({ initialCode, initialFound, api, subjects, hasClasses, onImport
     else setSent(true)
   }
 
-  if (found?.kind === "horario") return <CopySchedule found={found} subjects={subjects} hasClasses={hasClasses} onImport={onImport} />
+  if (found?.kind === "horario") return <CopySchedule found={found} subjects={subjects} semesters={semesters} hasClasses={hasClasses} onImport={onImport} />
   if (found) {
     const { person, relation } = found
     const friends = relation === "amigo" || (sent && relation === "recibida")
@@ -331,7 +356,7 @@ function MyCode() {
 }
 
 /** Tu código y el campo para el de tu amigo. Es la ventana «Agregar amigo» y también la pantalla de Amigos cuando aún no tienes. */
-export function AddFriend(props: { api: SocialApi; subjects: Subject[]; hasClasses: boolean; onImport: ImportSchedule; onDone: () => void }) {
+export function AddFriend(props: { api: SocialApi; subjects: Subject[]; semesters: SemestersMeta; hasClasses: boolean; onImport: ImportSchedule; onDone: () => void }) {
   return (
     <div className="space-y-5">
       <section className="space-y-2">
@@ -359,6 +384,7 @@ export function CodeDialogs({ open, window: w, onClose, onImport, ...rest }: {
   onClose: () => void
   api: SocialApi
   subjects: Subject[]
+  semesters: SemestersMeta
   hasClasses: boolean
   onImport: ImportSchedule
 }) {

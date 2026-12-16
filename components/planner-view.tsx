@@ -227,15 +227,15 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   const openCode = (w: CodeWindow) => setCodeWin({ open: true, w })
   const openPlan = (w: PlanWindow) => setPlanWin({ open: true, w })
   const closeCode = () => setCodeWin((c) => c && { ...c, open: false })
-  const importSchedule: ImportSchedule = (pack, mode, from, links) => {
+  const importSchedule: ImportSchedule = (pack, mode, from, links, semester) => {
     const before = { subjects, classes, teachers }
     const put = (p: typeof before) => { setSubjects(p.subjects); setClasses(p.classes); setTeachers(p.teachers) }
-    const next = mergeSchedule(before, pack, mode, COLORS_PALETTE, links)
     closeCode()
     setPlanning(false)
-    put(next)
+    const undo = semester ? createSemester(semester, mergeSchedule({ subjects: [], classes: [], teachers: [] }, pack, "replace", COLORS_PALETTE)) : () => put(before)
+    if (!semester) put(mergeSchedule(before, pack, mode, COLORS_PALETTE, links))
     setTimeout(() => go("horario"), 250) // la ventana retira su entrada del historial al cerrarse: se navega después
-    toast(`Copiaste el horario de ${from}.`, () => put(before))
+    toast(semester ? `Creaste ${semester} con el horario de ${from}.` : `Copiaste el horario de ${from}.`, undo)
   }
 
   // Precarga el resto de pestañas cuando el navegador está libre (salvo con ahorro de datos): al cambiar de pestaña ya están listas.
@@ -631,7 +631,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
             />
           </TabsContent>
           <TabsContent value="amigos" className="animate-rise">
-            <AmigosTab api={api} subjects={subjects} classes={classes} onCode={openCode} onPlan={openPlan} onImport={importSchedule} />
+            <AmigosTab api={api} subjects={subjects} semesters={semesters} classes={classes} onCode={openCode} onPlan={openPlan} onImport={importSchedule} />
           </TabsContent>
           <TabsContent value="ajustes">
             <SettingsTab
@@ -659,7 +659,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
           <p>Por Manuel Gutiérrez. Todos los derechos reservados.</p>
         </footer>
 
-        {codeWin && <CodeDialogs open={codeWin.open} window={codeWin.w} onClose={closeCode} api={api} subjects={subjects} hasClasses={classes.length > 0} onImport={importSchedule} />}
+        {codeWin && <CodeDialogs open={codeWin.open} window={codeWin.w} onClose={closeCode} api={api} subjects={subjects} semesters={semesters} hasClasses={classes.length > 0} onImport={importSchedule} />}
         {planWin && <PlanDialog open={planWin.open} window={planWin.w} api={api} mine={myBlocks(subjects, classes)} onClose={() => setPlanWin((p) => p && { ...p, open: false })} onToast={toast} />}
 
         <FocusOverlay focus={focus} subjects={subjects} subjectConfigs={subjectConfigs} />
