@@ -3,12 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { X } from "lucide-react"
 
-type Toast = { id: number; text: string; undo?: () => void }
-type Show = (text: string, undo?: () => void) => void
+type Toast = { id: number; text: string; undo?: () => void; label?: string }
+type Show = (text: string, undo?: () => void, label?: string) => void
 
 const ToastContext = createContext<Show>(() => {})
 
-/** Aviso corto al pie de la pantalla, con "Deshacer" opcional: toast("Falta borrada", () => restaurar()). */
+/** Aviso corto al pie de la pantalla, con "Deshacer" opcional: toast("Falta borrada", () => restaurar()).
+ *  Con `label`, el botón lleva a otra cosa («Ver»); ese aviso llega solo, así que nunca tapa un «Deshacer» pendiente. */
 export const useToast = () => useContext(ToastContext)
 
 const DURATION = 8000
@@ -23,8 +24,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     timer.current = window.setTimeout(() => setToast(null), DURATION)
   }, [])
 
-  const show = useCallback<Show>((text, undo) => {
-    setToast({ id: Date.now(), text, undo })
+  const pendingUndo = useRef(false)
+  useEffect(() => { pendingUndo.current = !!toast?.undo && !toast.label }, [toast])
+  const show = useCallback<Show>((text, undo, label) => {
+    if (label && pendingUndo.current) return
+    setToast({ id: Date.now(), text, undo, label })
     start()
   }, [start])
 
@@ -52,7 +56,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 onClick={() => { toast.undo?.(); setToast(null) }}
                 className="h-10 rounded-lg px-3 font-semibold text-background underline-offset-4 hover:underline pointer-coarse:h-11"
               >
-                Deshacer
+                {toast.label ?? "Deshacer"}
               </button>
             )}
             <button

@@ -1,7 +1,7 @@
 // Prueba rápida de los cálculos de Amigos: node --experimental-strip-types lib/social.check.ts
 import assert from "node:assert/strict"
 // @ts-expect-error -- Node ejecuta el .ts directamente (sin compilar)
-import { freeSpans, sameClass, placeDay, togetherCount, occurrences, statusNow, mergeSchedule, personColors, cleanCode, CODE_RE, mondayOf, pendingCount, upcoming } from "./social.ts"
+import { freeSpans, sameClass, placeDay, togetherCount, occurrences, statusNow, mergeSchedule, personColors, cleanCode, CODE_RE, mondayOf, pendingCount, upcoming, news } from "./social.ts"
 
 const h = (n: number) => n * 60
 const b = (day: number, s: number, e: number, name?: string, group?: string) => ({ day, start: h(s), end: h(e), name, group })
@@ -17,13 +17,24 @@ assert.ok(sameClass(b(1, 8, 10, "Cálculo II"), b(1, 8, 10, "calculo ii", "3")))
 assert.ok(!sameClass(b(1, 8, 10, "Física", "1"), b(1, 8, 10, "Física", "2")))
 assert.ok(!sameClass(b(1, 8, 10), b(1, 8, 10)), "lo privado nunca cuenta como clase en común")
 
-// Carriles: la clase compartida es un solo bloque; si alguien de en medio tiene otra cosa a esa hora, se marca en cada uno
-const two = placeDay([[b(0, 8, 10, "Física")], [b(0, 8, 10, "Fisica"), b(0, 14, 16, "Arte")]], 0)
-assert.deepEqual(two.map((p: { lane: number; span: number; together: boolean }) => [p.lane, p.span, p.together]), [[0, 2, true], [1, 1, false]])
-const over = placeDay([[b(0, 8, 10, "Física")], [b(0, 12, 14, "Arte")], [b(0, 8, 10, "Física")]], 0)
-assert.deepEqual(over.map((p: { lane: number; span: number; who: number[] }) => [p.lane, p.span, p.who]), [[0, 3, [0, 2]], [1, 1, [1]]])
-const three = placeDay([[b(0, 8, 10, "Física")], [b(0, 9, 11, "Arte")], [b(0, 8, 10, "Física")]], 0)
-assert.deepEqual(three.map((p: { lane: number; span: number; together: boolean }) => [p.lane, p.span, p.together]), [[0, 1, true], [1, 1, false], [2, 1, true]])
+// Lugar de cada cosa: sola ocupa todo; la compartida es un bloque; las que se cruzan se reparten y cada quien conserva su lado
+type P = { col: number; cols: number; span: number; who: number[]; start: number; end: number }
+const at = (list: P[]) => list.map((p) => [p.who, p.col, p.cols, p.span])
+assert.deepEqual(at(placeDay([[b(0, 8, 10, "Física")], [b(0, 8, 10, "Fisica"), b(0, 14, 16, "Arte")]], 0)), [[[0, 1], 0, 1, 1], [[1], 0, 1, 1]])
+assert.deepEqual(at(placeDay([[b(0, 8, 10, "A")], [b(0, 10, 12, "B")]], 0)), [[[0], 0, 1, 1], [[1], 0, 1, 1]]) // seguidas no se cruzan
+assert.deepEqual(at(placeDay([[b(0, 9, 11, "A"), b(0, 12, 14, "C")], [b(0, 8, 10, "B")]], 0)), [[[1], 1, 2, 1], [[0], 0, 2, 1], [[0], 0, 1, 1]])
+assert.deepEqual(at(placeDay([[b(0, 8, 10, "Física")], [b(0, 9, 11, "Arte")], [b(0, 8, 10, "Física")]], 0)), [[[0, 2], 0, 2, 1], [[1], 1, 2, 1]])
+// tres que se cruzan en cadena: la última solo choca con una y ocupa lo que sobra
+assert.deepEqual(at(placeDay([[b(0, 8, 12, "A")], [b(0, 8, 10, "B")], [b(0, 8, 10, "C"), b(0, 11, 13, "D")]], 0)).at(-1), [[2], 1, 3, 2])
+// nada se tapa con nada, pase lo que pase
+for (let seed = 1; seed < 400; seed++) {
+  let r = seed
+  const rnd = (n: number) => (r = (r * 48271) % 2147483647) % n
+  const ppl = Array.from({ length: 2 + rnd(4) }, (_, i) => Array.from({ length: rnd(5) }, (_, j) => { const s = 7 + rnd(11); return b(0, s, s + 1 + rnd(3), `${i}${j}`) }))
+  const out: P[] = placeDay(ppl, 0)
+  assert.equal(out.length, ppl.flat().length)
+  for (const p of out) for (const q of out) if (p !== q && p.start < q.end && q.start < p.end) assert.ok(p.cols === q.cols && (p.col + p.span <= q.col || q.col + q.span <= p.col))
+}
 assert.equal(togetherCount([[b(0, 8, 10, "Física"), b(2, 8, 10, "Física")], [b(0, 8, 10, "Física")], [b(0, 8, 10, "Física")]]), 1)
 
 // Planes: el de un solo día sale una vez; el semanal, cada semana desde que empieza
@@ -68,5 +79,13 @@ assert.equal(new Set(Object.values(colors)).size, 6)
 assert.equal(cleanCode(" k7mq-4xp2 "), "K7MQ4XP2")
 assert.equal(cleanCode("https://misemestre.vercel.app/?tab=amigos&codigo=K7MQ4XP2"), "K7MQ4XP2")
 assert.ok(CODE_RE.test("K7MQ4XP2") && !CODE_RE.test("K7MQ4XP0"))
+
+// Novedades: avisa de lo que te llega, no de lo que haces tú
+const soc = (over: object) => ({ me: "a", people: { a: { id: "a", name: "Ana" }, b: { id: "b", name: "Beto Ruiz" } }, friends: [], incoming: [], outgoing: [], groups: [], plans: [], received: [], ...over })
+assert.equal(news(soc({}), soc({}), "2026-12-16"), null)
+assert.equal(news(soc({}), soc({ incoming: ["b"] }), "2026-12-16"), "Beto te envió una solicitud de amistad.")
+assert.equal(news(soc({ outgoing: ["b"] }), soc({ friends: ["b"] }), "2026-12-16"), "Beto aceptó tu solicitud.")
+assert.equal(news(soc({ incoming: ["b"] }), soc({ friends: ["b"] }), "2026-12-16"), null)
+assert.equal(news(soc({ friends: ["b"] }), soc({ friends: ["b"], plans: [plan({ by: "b", withId: "a" })] }), "2026-12-16"), "Beto agendó «x».")
 
 console.log("social: todo bien")

@@ -41,7 +41,8 @@ export function useSheetBack(open: boolean, onClose: () => void) {
         if (sheets.size === 0 && pushed) {
           pushed = false
           window.removeEventListener("popstate", onPop)
-          window.history.back()
+          // si desde la hoja se fue a otra sección, esa navegación ya ocupó la entrada: retirarla la desharía
+          if (window.history.state?.sheet) window.history.back()
         }
       }, 0)
     }

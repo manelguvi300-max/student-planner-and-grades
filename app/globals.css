@@ -206,7 +206,7 @@
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
-@keyframes push { from { opacity: 0; transform: translateX(28px); } }
+@keyframes push { from { opacity: 0; transform: translateX(var(--push, 28px)); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes settle { from { opacity: 0; transform: scale(0.96); } }
 @keyframes pop { 0% { opacity: 0; transform: scale(0.6); } 100% { opacity: 1; transform: scale(1); } }

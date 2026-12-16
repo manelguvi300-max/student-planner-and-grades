@@ -70,6 +70,20 @@ export const unanswered = (s: Social, today: string) =>
 /** Cosas de Amigos por atender: es el número que sale en el menú. */
 export const pendingCount = (s: Social, today: string) => s.incoming.length + s.received.length + unanswered(s, today).length
 
+/** Lo que llegó desde la última vez que se miró, en una frase para el aviso. null si nada te toca a ti. */
+export function news(prev: Social, next: Social, today: string): string | null {
+  const first = (id: string) => next.people[id]?.name.trim().split(/\s+/)[0] || "Un amigo"
+  const had = new Set(unanswered(prev, today).map((p) => p.id)), codes = new Set(prev.received.map((r) => r.code)), groups = new Set(prev.groups.map((g) => g.id))
+  const list = [
+    ...next.incoming.filter((id) => !prev.incoming.includes(id)).map((id) => `${first(id)} te envió una solicitud de amistad.`),
+    ...next.friends.filter((id) => prev.outgoing.includes(id)).map((id) => `${first(id)} aceptó tu solicitud.`),
+    ...next.groups.filter((g) => !groups.has(g.id) && g.ownerId !== next.me).map((g) => `${first(g.ownerId)} te agregó a «${g.name}».`),
+    ...unanswered(next, today).filter((p) => !had.has(p.id) && groups.has(p.groupId ?? "") === !!p.groupId).map((p) => `${first(p.by)} agendó «${p.title}».`),
+    ...next.received.filter((r) => !codes.has(r.code)).map((r) => `${first(r.from)} te envió su horario.`),
+  ]
+  return list.length > 1 ? `Tienes ${list.length} novedades en Amigos.` : list[0] ?? null
+}
+
 export type Occurrence = { plan: Plan; date: string }
 /** Cada vez que ocurre un plan entre dos fechas (incluidas), en orden. */
 export function occurrences(plans: Plan[], from: string, to: string): Occurrence[] {
@@ -112,33 +126,62 @@ export function sameClass(a: Block, b: Block) {
   return !a.group || !b.group || norm(a.group) === norm(b.group)
 }
 
-export type Placed = { block: Block; lane: number; span: number; /** Carriles de quienes están en esa clase */ who: number[]; together: boolean }
+export type Placed = Span & {
+  /** Una clase… */ block?: Block
+  /** …o un plan */ plan?: Plan
+  /** Posición (en la lista de personas) de quienes están en esa clase */ who: number[]
+  /** Columna, cuántas tiene su grupo de cruces y cuántas ocupa esta. Sin cruces: 0, 1 y 1 (todo el ancho) */
+  col: number; cols: number; span: number
+  /** Lo que se cruza entre sí comparte grupo */ cluster: number
+}
 /**
- * Pone lado a lado lo de cada persona en un día (un carril por persona). Una clase que comparten varias se vuelve un solo
- * bloque que va del carril de la primera al de la última, si nadie de los carriles de en medio tiene otra cosa a esa hora.
+ * Acomoda lo de todos en un día. Cada cosa ocupa todo el ancho, como en tu horario; solo lo que se cruza se reparte el
+ * espacio, y ahí cada persona conserva su lado. Una clase que comparten varios es un solo bloque.
  */
-export function placeDay(people: Block[][], day: number): Placed[] {
+export function placeDay(people: Block[][], day: number, plans: Plan[] = []): Placed[] {
   const lanes = people.map((list) => list.filter((b) => b.day === day))
   const used = new Set<Block>()
-  const out: Placed[] = []
-  lanes.forEach((list, lane) => {
-    for (const block of list) {
-      if (used.has(block)) continue
-      const who = [lane]
-      let start = block.start, end = block.end
-      for (let next = lane + 1; next < lanes.length; next++) {
-        const match = lanes[next].find((b) => !used.has(b) && sameClass(block, b))
-        if (!match) continue
-        const s = Math.min(start, match.start), e = Math.max(end, match.end)
-        if (lanes.slice(lane + 1, next).some((l, i) => !who.includes(lane + 1 + i) && l.some((b) => b.start < e && s < b.end))) break
-        used.add(match); who.push(next); start = s; end = e
-      }
-      // juntos también si la comparte alguien a quien no se alcanzó a unir
-      const together = who.length > 1 || lanes.some((other, i) => i !== lane && other.some((b) => b !== block && sameClass(block, b)))
-      out.push({ block: { ...block, start, end }, lane, span: who[who.length - 1] - lane + 1, who, together })
+  const items: Placed[] = plans.map((plan) => ({ plan, start: plan.start, end: plan.end, who: [], col: 0, cols: 1, span: 1, cluster: 0 }))
+  lanes.forEach((list, lane) => list.forEach((block) => {
+    if (used.has(block)) return
+    const it: Placed = { block, start: block.start, end: block.end, who: [lane], col: 0, cols: 1, span: 1, cluster: 0 }
+    for (let next = lane + 1; next < lanes.length; next++) {
+      const match = lanes[next].find((b) => !used.has(b) && sameClass(block, b))
+      if (!match) continue
+      used.add(match); it.who.push(next); it.start = Math.min(it.start, match.start); it.end = Math.max(it.end, match.end)
     }
-  })
-  return out
+    items.push(it)
+  }))
+  const owner = (p: Placed) => p.who[0] ?? people.length // los planes, al final
+  const cross = (a: Span, b: Span) => a.start < b.end && b.start < a.end
+  items.sort((a, b) => a.start - b.start || owner(a) - owner(b))
+
+  let group: Placed[] = [], ends: number[] = [], groupEnd = -1, cluster = 0
+  const close = () => {
+    if (group.length > 1) {
+      const owners = [...new Set(group.map(owner))].sort((a, b) => a - b)
+      const sided = owners.length === ends.length && !group.some((a) => group.some((b) => a !== b && owner(a) === owner(b) && cross(a, b)))
+      for (const p of group) { p.cols = ends.length; if (sided) p.col = owners.indexOf(owner(p)) }
+      // con tres o más, quien tenga hueco al lado lo aprovecha
+      for (const p of group) {
+        const open = (c: number) => c >= 0 && c < p.cols && !group.some((q) => q !== p && cross(p, q) && c >= q.col && c < q.col + q.span)
+        while (open(p.col + p.span)) p.span++
+        while (open(p.col - 1)) { p.col--; p.span++ }
+      }
+    }
+    group = []; ends = []; cluster++
+  }
+  for (const p of items) {
+    if (group.length && p.start >= groupEnd) close()
+    const at = ends.findIndex((e) => e <= p.start)
+    p.col = at < 0 ? ends.length : at
+    ends[p.col] = p.end
+    p.cluster = cluster
+    group.push(p)
+    groupEnd = Math.max(group.length > 1 ? groupEnd : -1, p.end)
+  }
+  close()
+  return items
 }
 
 /** Cuántas clases de la semana comparten todos (dos o más personas en la misma clase cuentan una vez). */

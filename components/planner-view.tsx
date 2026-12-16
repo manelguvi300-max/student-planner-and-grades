@@ -169,7 +169,8 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
     url.searchParams.delete("con")
     if (ver) url.searchParams.set("ver", ver)
     else url.searchParams.delete("ver")
-    window.history[replace ? "replaceState" : "pushState"](null, "", url)
+    // con una hoja abierta (crear un semestre), la sección nueva toma la entrada de la hoja: al cerrarse no se deshace el cambio
+    window.history[replace || window.history.state?.sheet ? "replaceState" : "pushState"](null, "", url)
   }, [])
   const {
     status, retry, conflict, resolveConflict,
@@ -212,7 +213,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
     setSubjectConfigs((prev) => withStudy(prev, addStudy(studyFromConfigs(prev), day, subjectId, minutes)))
   }, [setSubjectConfigs])
   const focus = useFocus(logStudy)
-  // «Armar horario» (desde el PDF de la universidad) vive dentro de Horario; se abre desde ahí, desde Hoy o al crear un semestre
+  // «Armar horario» (desde el PDF de la universidad) vive dentro de Horario; se abre desde ahí o desde Hoy
   const [planning, setPlanning] = useState(false)
   const plan = planFromConfigs(subjectConfigs)
   const startPlanning = () => { setPlanning(true); go("horario") }
@@ -220,7 +221,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   // Amigos: sus planes también salen en Hoy, Horario y Agenda. Las dos ventanas (códigos y planes) se abren desde cualquier
   // sección; `open` va aparte del contenido para que no se vacíen mientras se cierran.
   const toast = useToast()
-  const api = useSocial(initialSocial)
+  const api = useSocial(initialSocial, (text) => (tab === "amigos" ? toast(text) : toast(text, () => go("amigos"), "Ver")))
   const [codeWin, setCodeWin] = useState<{ open: boolean; w: CodeWindow } | null>(null)
   const [planWin, setPlanWin] = useState<{ open: boolean; w: PlanWindow } | null>(null)
   const openCode = (w: CodeWindow) => setCodeWin({ open: true, w })
@@ -393,7 +394,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   const semesterSwitcher = (
     <SemesterSwitcher className="max-w-28 sm:max-w-44 lg:max-w-full" semesters={semesters} activeSubjectCount={subjects.length}
       onSwitch={(id) => { setPlanning(false); switchSemester(id) }}
-      onCreate={(name) => { createSemester(name); startPlanning() }} // semestre nuevo = horario vacío: se arranca armándolo
+      onCreate={(name) => { createSemester(name); setPlanning(false); go("horario") }} // semestre nuevo = horario vacío: Horario muestra las formas de llenarlo
       onRename={renameSemester} onDelete={deleteSemester} />
   )
 

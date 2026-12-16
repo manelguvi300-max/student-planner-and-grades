@@ -1,10 +1,10 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, CalendarPlus, Check, ChevronRight, Copy, Ellipsis, LogOut, Pencil, Plus, RefreshCw, Send, Share2, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react"
+import { ArrowLeft, CalendarPlus, Check, ChevronRight, Eye, Copy, Ellipsis, LogOut, Pencil, Plus, RefreshCw, Send, Share2, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react"
 import { acceptFriend, answerPlan, dismissShare, leaveGroup, removeFriend, requestFriend, saveGroup, sendSchedule, type Result } from "@/app/actions/social"
 import { AddFriend, type CodeWindow, type ImportSchedule } from "@/components/codigos"
-import { CompararHorarios, type Row } from "@/components/comparar-horarios"
+import { CompararDia, CompararHorarios, type Row } from "@/components/comparar-horarios"
 import { ActionList, AvatarStack, PersonAvatar, PlanTag, colorsOf, firstName, myBlocks, useNow, type Action } from "@/components/amigos-parts"
 import type { PlanWindow } from "@/components/plan-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
@@ -32,6 +32,8 @@ type Props = {
 const names = (list: string[]) => list.join(", ").replace(/, ([^,]*)$/, " y $1")
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 const card = "surface overflow-hidden rounded-xl border bg-card"
+/** Resumen en pantallas anchas: cada amigo o grupo en su tarjeta, las que quepan por fila, en vez de filas larguísimas */
+const tiles = "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 [&>li]:overflow-hidden [&>li]:rounded-xl [&>li]:border [&>li]:bg-card"
 
 /** Con quién te comparas: va en la dirección (?con=), así «Atrás» del teléfono vuelve a la lista. */
 const conFromUrl = () => new URLSearchParams(window.location.search).get("con")
@@ -45,7 +47,7 @@ function useCon() {
   const select = (id: string | null, replace = false) => {
     const url = new URL(window.location.href)
     if (id) url.searchParams.set("con", id); else url.searchParams.delete("con")
-    window.history[replace ? "replaceState" : "pushState"](replace ? null : { con: true }, "", url)
+    window.history[replace ? "replaceState" : "pushState"](replace ? window.history.state : { con: true }, "", url)
     setCon(id)
   }
   // si se llegó desde la lista, «volver» es el mismo «Atrás» del teléfono; si se abrió con un enlace, se cambia la dirección
@@ -61,6 +63,8 @@ export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: 
   const label = (m: number) => minutesToLabel(m, settings.timeFormat)
   const [con, select, back] = useCon()
   const pc = useWide(1280) // lista y comparación lado a lado solo si la semana cabe bien; antes, una a la vez
+  const aside = useWide(1024) // sin nadie elegido, lo pendiente va en su propia columna
+  const roomy = useWide()
   const [group, setGroup] = useState<{ open: boolean; editing?: Group }>({ open: false })
   const [busy, setBusy] = useState(false)
   useEffect(() => watch(), [watch])
@@ -86,8 +90,8 @@ export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: 
 
   const colors = colorsOf(s.friends)
   const today = now?.date ?? ymd(new Date())
-  const open = (id: string) => select(id, pc === true) // en PC la lista sigue al lado: no llena el historial
-  const inbox = <Inbox api={api} today={today} busy={busy} act={act} label={label} onSchedule={(code) => onCode({ kind: "codigo", code })} onPlan={(plan) => onPlan({ plan })} />
+  const open = (id: string) => select(id, pc === true && exists(con)) // en PC la lista sigue al lado: pasar de uno a otro no llena el historial
+  const inbox = (all = false) => <Inbox api={api} all={all} today={today} busy={busy} act={act} label={label} onSchedule={(code) => onCode({ kind: "codigo", code })} onPlan={(plan) => onPlan({ plan })} />
   const groupDialog = (
     <GroupDialog state={group} social={s} onClose={() => setGroup((g) => ({ ...g, open: false }))}
       onSave={async (g) => {
@@ -105,7 +109,7 @@ export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: 
   if (!s.friends.length && !s.groups.length) return (
     <div className="space-y-6 pb-16 md:pb-0">
       <Header />
-      {inbox}
+      <div className="empty:hidden lg:max-w-sm">{inbox()}</div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10">
         <div className="lg:pt-4">
           <h3 className="text-2xl font-semibold tracking-tight text-balance">Encuentra cuándo coincides con tus amigos</h3>
@@ -127,7 +131,9 @@ export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: 
 
   const groupOf = (id: string | null) => s.groups.find((g) => g.id === id)
   const exists = (id: string | null) => !!id && (!!groupOf(id) || s.friends.includes(id))
-  const current = exists(con) ? con! : pc ? s.groups[0]?.id ?? s.friends[0] : null
+  const current = exists(con) ? con! : null
+  const overview = !current && roomy // sin nadie elegido y con espacio: amigos en tarjetas
+  const waiting = s.incoming.length + s.received.length + s.outgoing.length + unanswered(s, today).length > 0
 
   /** Estado de una persona ahora mismo, en una línea. */
   function status(id: string) {
@@ -147,25 +153,26 @@ export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: 
     return !busyToday.length ? "Hoy nadie tiene clases" : span ? `Libres hoy ${label(span.start)} – ${label(span.end)}` : "Hoy ya no coinciden libres"
   }
 
+  const pick = (id: string) => (current === id ? back() : open(id)) // en PC, tocar a quien ya está abierto lo cierra
   const rowCls = (id: string) => cn("lift flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left", current === id && pc && "bg-brand/10 hover:bg-brand/10")
   const list = (
     <div className="min-w-0 space-y-6">
-      {inbox}
+      {!(overview && aside) && inbox()}
       <section aria-labelledby="h-grupos">
         <ListHeading id="h-grupos" title="Grupos" action={s.friends.length ? "Nuevo grupo" : undefined} onAction={() => setGroup({ open: true })} />
         {s.groups.length ? (
-          <ul className={cn(card, "divide-y")}>
+          <ul className={overview ? tiles : cn(card, "divide-y")}>
             {s.groups.map((g) => {
               const others = g.memberIds.filter((id) => id !== s.me)
               return (
                 <li key={g.id}>
-                  <button type="button" onClick={() => open(g.id)} aria-current={current === g.id ? "true" : undefined} className={rowCls(g.id)}>
+                  <button type="button" onClick={() => pick(g.id)} aria-current={current === g.id ? "true" : undefined} className={rowCls(g.id)}>
                     <AvatarStack people={others.map((id) => s.people[id])} colors={colorsOf(g.memberIds)} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{g.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">{nextTogether(g) || plural(g.memberIds.length, "persona", "personas")}</span>
                     </span>
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground xl:hidden" />
+                    <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground", current && "xl:hidden")} />
                   </button>
                 </li>
               )
@@ -180,18 +187,18 @@ export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: 
       <section aria-labelledby="h-amigos">
         <ListHeading id="h-amigos" title="Amigos" />
         {s.friends.length ? (
-          <ul className={cn(card, "divide-y")}>
+          <ul className={overview ? tiles : cn(card, "divide-y")}>
             {s.friends.map((id) => {
               const st = status(id)
               return (
                 <li key={id}>
-                  <button type="button" onClick={() => open(id)} aria-current={current === id ? "true" : undefined} className={rowCls(id)}>
+                  <button type="button" onClick={() => pick(id)} aria-current={current === id ? "true" : undefined} className={rowCls(id)}>
                     <PersonAvatar person={s.people[id]} color={colors[id]} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{s.people[id].name}</span>
                       <span className={cn("block min-h-4.5 truncate text-xs", st?.free ? "font-medium text-success" : "text-muted-foreground")}>{st?.text}</span>
                     </span>
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground xl:hidden" />
+                    <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground", current && "xl:hidden")} />
                   </button>
                 </li>
               )
@@ -199,7 +206,7 @@ export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: 
           </ul>
         ) : <p className="rounded-xl border border-dashed px-4 py-5 text-muted-foreground">Agrega a un amigo para comparar los dos horarios.</p>}
       </section>
-      <Outgoing social={s} busy={busy} act={act} />
+      {!(overview && aside) && <Outgoing social={s} busy={busy} act={act} />}
       <button type="button" onClick={() => onCode({ kind: "compartir" })} className="flex min-h-13 w-full items-center gap-3 rounded-xl border bg-card px-4 text-left font-medium transition-colors active:bg-muted md:hidden">
         <Share2 aria-hidden className="size-4 text-muted-foreground" /><span className="flex-1">Compartir mi horario</span><ChevronRight aria-hidden className="size-4 text-muted-foreground" />
       </button>
@@ -216,8 +223,9 @@ export function AmigosTab({ api, subjects, classes, onCode, onPlan, onImport }: 
           <Button size="sm" onClick={() => onCode({ kind: "agregar" })}><UserPlus className="size-4" />Agregar amigo</Button>
         </Header>
       )}
-      <div className="xl:grid xl:grid-cols-[18rem_minmax(0,1fr)] xl:items-start xl:gap-8">
-        {(pc || !current) && <div className={cn(!pc && "animate-fade-in")}>{list}</div>}
+      <div className={cn(current ? "xl:grid xl:grid-cols-[18rem_minmax(0,1fr)] xl:items-start xl:gap-8" : aside && waiting && "grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-8 xl:grid-cols-[minmax(0,1fr)_23rem]")}>
+        {(pc || !current) && <div key={current && pc ? "lado" : "resumen"} className="min-w-0 animate-fade-in">{list}</div>}
+        {overview && aside && waiting && <div className="min-w-0 space-y-6">{inbox(true)}<Outgoing social={s} busy={busy} act={act} /></div>}
         {current && (
           <Detail key={current} id={current} api={api} mine={mine} now={now} busy={busy} act={act}
             onBack={back} onCode={onCode} onPlan={onPlan} onEditGroup={(g) => setGroup({ open: true, editing: g })} />
@@ -248,57 +256,73 @@ function ListHeading({ id, title, action, onAction }: { id: string; title: strin
 
 type Act = (action: () => Promise<Result>, ok?: string) => Promise<boolean>
 
-/** Lo que espera una respuesta tuya: solicitudes, planes a los que te invitaron y horarios que te enviaron. Vacío, no ocupa nada. */
-function Inbox({ api, today, busy, act, label, onSchedule, onPlan }: { api: SocialApi; today: string; busy: boolean; act: Act; label: (m: number) => string; onSchedule: (code: string) => void; onPlan: (p: Plan) => void }) {
+/**
+ * Lo que espera una respuesta tuya: solicitudes, planes a los que te invitaron y horarios que te enviaron. Vacío, no ocupa
+ * nada. Con más de dos se recoge en una sola fila que abre la lista, para que tus amigos sigan arriba; `all` las muestra
+ * todas (PC, en su propia columna).
+ */
+function Inbox({ api, all, today, busy, act, label, onSchedule, onPlan }: { api: SocialApi; all: boolean; today: string; busy: boolean; act: Act; label: (m: number) => string; onSchedule: (code: string) => void; onPlan: (p: Plan) => void }) {
   const s = api.social!
+  const [open, setOpen] = useState(false)
+  useSheetBack(open, () => setOpen(false))
   const plans = unanswered(s, today)
-  if (!s.incoming.length && !s.received.length && !plans.length) return null
-  const item = "animate-rise space-y-3 p-3"
-  const two = "grid grid-cols-2 gap-2"
-  return (
-    <section aria-labelledby="h-responder">
-      <ListHeading id="h-responder" title="Por responder" />
-      <ul className={cn(card, "divide-y")}>
-        {s.incoming.map((id) => (
-          <li key={id} className={item}>
-            <div className="flex items-center gap-3">
-              <PersonAvatar person={s.people[id]} color={colorsOf([id])[id]} />
-              <p className="min-w-0"><span className="font-medium">{s.people[id].name}</span> <span className="text-muted-foreground">quiere ser tu amigo</span></p>
-            </div>
-            <div className={two}>
-              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => act(() => removeFriend(id))}>Rechazar</Button>
-              <Button type="button" size="sm" disabled={busy} onClick={() => act(() => acceptFriend(id), `Ahora tú y ${firstName(s.people[id].name)} son amigos.`)}>Aceptar</Button>
-            </div>
-          </li>
-        ))}
-        {plans.map((p) => (
-          <li key={p.id} className={item}>
-            <button type="button" onClick={() => onPlan(p)} className="block w-full rounded-md text-left">
-              <span className="block"><span className="font-medium">{firstName(s.people[p.by]?.name ?? "")}</span> <span className="text-muted-foreground">agendó</span> <span className="font-medium">{p.title}</span></span>
-              <span className="mt-0.5 block text-sm text-muted-foreground"><span className="inline-block first-letter:uppercase">{p.weekly ? DAYS[weekdayOf(p.date)] : fmtDate(dateOf(p.date))}</span>, {label(p.start)}{p.groupId && ` · ${planWith(p, s)}`}</span>
-              <PlanTag plan={p} className="mt-1 text-xs font-medium text-brand" />
-            </button>
-            <div className={two}>
-              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => act(() => answerPlan(p.id, "no"))}>No puedo</Button>
-              <Button type="button" size="sm" disabled={busy} onClick={() => act(() => answerPlan(p.id, "si"))}>Voy</Button>
-            </div>
-          </li>
-        ))}
-        {s.received.map((r) => (
-          <li key={r.code} className={item}>
-            <div className="flex items-center gap-3">
-              <PersonAvatar person={s.people[r.from]} color={colorsOf([r.from])[r.from]} />
-              <p className="min-w-0"><span className="font-medium">{firstName(s.people[r.from].name)}</span> <span className="text-muted-foreground">te envió su horario: {plural(r.subjects, "materia", "materias")}</span></p>
-            </div>
-            <div className={two}>
-              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => act(() => dismissShare(r.code))}>Descartar</Button>
-              <Button type="button" size="sm" onClick={() => onSchedule(r.code)}>Ver y copiar</Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
+  const total = s.incoming.length + plans.length + s.received.length
+  // al responder lo último, la hoja se cierra sola
+  useEffect(() => { if (!total) setOpen(false) }, [total])
+  const leave = (run: () => void) => () => { if (open) { setOpen(false); setTimeout(run, 250) } else run() } // deja cerrar la hoja antes de abrir otra cosa
+
+  const row = (id: string, key: string, name: string, what: React.ReactNode, no: [string, () => void], yes: [string, () => void, typeof Check?], onOpen?: () => void) => {
+    const Yes = yes[2] ?? Check
+    const text = <><span className="block truncate font-medium">{name}</span><span className="block text-xs leading-snug text-muted-foreground">{what}</span></>
+    return (
+      <li key={key} className="flex items-center gap-2.5 py-2 pl-3 pr-1.5">
+        <PersonAvatar person={s.people[id]} color={colorsOf([id])[id]} className="size-9" />
+        {onOpen ? <button type="button" onClick={onOpen} className="min-w-0 flex-1 rounded-md text-left">{text}</button> : <div className="min-w-0 flex-1">{text}</div>}
+        <span className="flex shrink-0">
+          <Button type="button" size="icon-sm" variant="ghost" disabled={busy} onClick={no[1]} aria-label={`${no[0]}: ${name}`} title={no[0]} className="text-muted-foreground"><X className="size-4" /></Button>
+          <Button type="button" size="icon-sm" variant="ghost" disabled={busy} onClick={yes[1]} aria-label={`${yes[0]}: ${name}`} title={yes[0]} className="text-brand hover:text-brand"><Yes className="size-4.5" strokeWidth={2.5} /></Button>
+        </span>
+      </li>
+    )
+  }
+  const rows = [
+    ...s.incoming.map((id) => row(id, id, s.people[id].name, "Quiere agregarte", ["Rechazar", () => act(() => removeFriend(id))], ["Aceptar", () => act(() => acceptFriend(id), open ? undefined : `Ahora tú y ${firstName(s.people[id].name)} son amigos.`)])) /* en la hoja, el aviso taparía las filas de abajo */,
+    ...plans.map((p) => row(p.by, p.id, p.title, <>
+      {p.weekly ? `Cada ${DAYS[weekdayOf(p.date)].toLowerCase()}` : fmtDate(dateOf(p.date))}, {label(p.start)} · {p.groupId ? planWith(p, s) : firstName(s.people[p.by]?.name ?? "")}
+    </>, ["No puedo", () => act(() => answerPlan(p.id, "no"))], ["Voy", () => act(() => answerPlan(p.id, "si"))], leave(() => onPlan(p)))),
+    ...s.received.map((r) => row(r.from, r.code, s.people[r.from].name, `Su horario: ${plural(r.subjects, "materia", "materias")}`, ["Descartar", () => act(() => dismissShare(r.code))], ["Ver y copiar", leave(() => onSchedule(r.code)), Eye])),
+  ]
+  const kinds = [
+    s.incoming.length && plural(s.incoming.length, "solicitud", "solicitudes"), plans.length && plural(plans.length, "plan", "planes"), s.received.length && plural(s.received.length, "horario", "horarios"),
+  ].filter(Boolean) as string[]
+  const from = [...new Set([...s.incoming, ...plans.map((p) => p.by), ...s.received.map((r) => r.from)])]
+
+  return <>
+    {total > 0 && (all || total <= 2 ? (
+      <section aria-labelledby="h-responder">
+        <ListHeading id="h-responder" title="Por responder" />
+        <ul className={cn(card, "divide-y")}>{rows}</ul>
+      </section>
+    ) : (
+      <button type="button" onClick={() => setOpen(true)} className={cn(card, "lift flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left")}>
+        <AvatarStack people={from.map((id) => s.people[id])} colors={colorsOf(from)} />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{total} por responder</span>
+          <span className="block text-xs leading-snug text-muted-foreground">{names(kinds)}</span>
+        </span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+    ))}
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Por responder</DialogTitle>
+          <DialogDescription>{total ? names(kinds) : "Todo respondido"}</DialogDescription>
+        </DialogHeader>
+        <ul className="divide-y rounded-xl border">{rows}</ul>
+      </DialogContent>
+    </Dialog>
+  </>
 }
 
 function Outgoing({ social: s, busy, act }: { social: Social; busy: boolean; act: Act }) {
@@ -358,8 +382,10 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
   const week = occurrences(going, monday, addDays(monday, 6))
   const days = visibleDays([...usedDays, ...week.map((o) => weekdayOf(o.date))])
 
-  const [chosen, setChosen] = useState<number | null>(null) // celular: día elegido · PC: un solo día en grande
+  const [chosen, pickDay] = useState<number | null>(null) // celular: día elegido · PC: un solo día en grande
+  const [push, setPush] = useState("0px") // el día nuevo entra por el lado hacia el que se fue
   const day = chosen !== null && days.includes(chosen) ? chosen : addDays(monday, wd) === today && days.includes(wd) ? wd : 0
+  const setChosen = (d: number | null) => { setPush(d === null || d === day ? "0px" : d > day ? "28px" : "-28px"); pickDay(d) }
 
   const rows: Row[] = people.filter((x) => x === s.me || !off.includes(x)).map((x) => ({
     person: s.people[x], label: x === s.me ? "Tú" : firstName(s.people[x].name), color: colors[x], blocks: blocksOf(x),
@@ -386,10 +412,18 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) setChosen(days[Math.max(0, Math.min(days.length - 1, days.indexOf(day) + (dx > 0 ? 1 : -1)))])
   }
 
-  const board = (list: number[], px: number, onDay?: (d: number) => void) => (
-    <CompararHorarios rows={rows} days={list} monday={monday} plans={week.filter((o) => list.includes(weekdayOf(o.date)))} now={now} px={px} onDay={onDay}
-      onFree={(date, start, end) => onPlan({ ...target, date, start, end })} onPlan={(plan) => onPlan({ plan })} />
-  )
+  // PC: Escape cierra la comparación, si no hay una ventana abierta ni se está escribiendo
+  const closeRef = useRef(onBack)
+  useEffect(() => { closeRef.current = onBack })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && matchMedia("(min-width: 1280px)").matches && !document.querySelector("[role=dialog],[role=menu],[role=listbox]") && !(e.target as Element).closest?.("input,textarea,select")) closeRef.current()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
+
+  const compare = { rows, monday, now, onFree: (date: string, start: number, end: number) => onPlan({ ...target, date, start, end }), onPlan: (plan: Plan) => onPlan({ plan }) }
   const later = (run: () => void) => () => { setMenu(false); setTimeout(run, 250) } // deja cerrar la hoja antes de abrir otra cosa
   const actions: Action[] = group ? [
     ...(group.ownerId === s.me ? [{ Icon: Pencil, title: "Editar grupo", sub: "Cambia el nombre o las personas.", run: later(() => onEditGroup(group)) }] : []),
@@ -414,6 +448,7 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
         </div>
         <Button type="button" size="sm" className="hidden md:inline-flex" onClick={() => onPlan(target)}><CalendarPlus className="size-4" />Nuevo plan</Button>
         <Button type="button" variant="outline" size="icon" onClick={() => setMenu(true)} aria-label={group ? "Personas y opciones del grupo" : `Opciones de ${name}`}><Ellipsis className="size-5" /></Button>
+        <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="Cerrar la comparación" title="Cerrar (Esc)" className="hidden xl:inline-flex"><X className="size-5" /></Button>
       </header>
 
       {/* Grupo: quiénes entran en la comparación. Es también la leyenda de colores */}
@@ -447,7 +482,7 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
                 <p className="font-semibold">{DAYS[day]} {fmtDate(dateOf(addDays(monday, day))).replace(/^\S+ /, "")}</p>
               </div>
             )}
-            <div key={chosen ?? "semana"} className="animate-fade-in">{board(chosen !== null ? [day] : days, ROW_PX[settings.rowHeight], setChosen)}</div>
+            <div key={chosen ?? "semana"} className="animate-fade-in"><CompararHorarios {...compare} days={chosen !== null ? [day] : days} plans={week} px={ROW_PX[settings.rowHeight]} onDay={setChosen} /></div>
           </div>
         ) : (
           <div className="space-y-3">
@@ -464,8 +499,8 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
                 )
               })}
             </div>
-            <div key={day} className="animate-fade-in touch-pan-y" onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }} onTouchEnd={onTouchEnd}>
-              {board([day], Math.max(44, ROW_PX[settings.rowHeight]))}
+            <div key={day} className="animate-push touch-pan-y" style={{ "--push": push } as React.CSSProperties} onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }} onTouchEnd={onTouchEnd}>
+              <CompararDia {...compare} day={day} plans={week} />
             </div>
           </div>
         )}
