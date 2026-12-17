@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { ArrowRight, BookOpen, CalendarDays, Check, ClipboardList, FileUp, LayoutGrid, Timer, type LucideIcon } from "lucide-react"
 import { LogoMark } from "@/app/components/logo-mark"
 import { COLORS_PALETTE, subjectVars } from "@/lib/horario-data"
@@ -138,12 +138,24 @@ function Widgets() {
   )
 }
 
+/** El dibujo ocupa justo el espacio que deja el texto, con cualquier pantalla y tamaño de letra. */
+function Encaja({ children }: { children: ReactNode }) {
+  const caja = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const c = caja.current!, d = c.firstElementChild as HTMLElement
+    const ro = new ResizeObserver(() => { if (c.clientHeight) d.style.scale = String(Math.min(1.4, c.clientHeight / d.offsetHeight, c.clientWidth / d.offsetWidth)) })
+    ro.observe(c); ro.observe(d)
+    return () => ro.disconnect()
+  }, [])
+  return <div ref={caja} aria-hidden className="relative my-3 min-h-24 flex-1 short:my-2"><div className="intro-dibujo absolute left-1/2 top-1/2 w-80 -translate-x-1/2 -translate-y-1/2">{children}</div></div>
+}
+
 const PANTALLAS: { dia: string; color: number; title: string; text: string; Icon: LucideIcon; how: ReactNode; Dibujo: () => ReactNode }[] = [
-  { dia: "L", color: 0, title: "Arma tu horario sin cruces", text: "Sube el PDF o unas fotos de la oferta de tu universidad y elige la combinación que más te guste.", Icon: CalendarDays, how: <>En <b>Horario</b>, abre «Armar horario». O agrega tus clases a mano.</>, Dibujo: Horario },
-  { dia: "M", color: 1, title: "Sabe qué nota necesitas", text: "Tu acumulado y tu promedio al día, y cuánto te falta para pasar cada materia.", Icon: BookOpen, how: <>En <b>Materias</b>, entra a Notas y agrega cada una con su porcentaje.</>, Dibujo: Notas },
-  { dia: "X", color: 2, title: "Que nada se te pase", text: "Parciales, entregas y faltas en un solo lugar, con lo más cercano primero.", Icon: ClipboardList, how: <>En <b>Agenda</b>, toca el botón + para anotar un examen o una entrega.</>, Dibujo: Agenda },
-  { dia: "J", color: 5, title: "Estudia, solo o con amigos", text: "Un temporizador con descansos y racha, y las horas libres que tienes en común con tus amigos.", Icon: Timer, how: <>En <b>Enfoque</b>, elige la materia y empieza. A tus amigos los agregas con su código.</>, Dibujo: Estudio },
-  { dia: "V", color: 6, title: "Todo en tu pantalla de inicio", text: "Widgets con tu próxima clase, tu día, tu semana y tus notas, sin abrir la app.", Icon: LayoutGrid, how: <>Al entrar, toca <b>Activar widgets</b> y escoge los que quieras.</>, Dibujo: Widgets },
+  { dia: "L", color: 0, title: "Arma tu horario sin cruces", text: "Sube el PDF o fotos de la oferta y elige la combinación que más te guste.", Icon: CalendarDays, how: <>Está en <b>Horario</b>, en «Armar horario».</>, Dibujo: Horario },
+  { dia: "M", color: 1, title: "Sabe qué nota necesitas", text: "Tu promedio al día y cuánto te falta para pasar cada materia.", Icon: BookOpen, how: <>Está en <b>Materias</b>, en Notas.</>, Dibujo: Notas },
+  { dia: "X", color: 2, title: "Que nada se te pase", text: "Parciales, entregas y faltas, con lo más cercano primero.", Icon: ClipboardList, how: <>En <b>Agenda</b>, toca + para anotar algo.</>, Dibujo: Agenda },
+  { dia: "J", color: 5, title: "Estudia, solo o con amigos", text: "Un temporizador con racha, y las horas libres que compartes con tus amigos.", Icon: Timer, how: <>Está en <b>Enfoque</b> y en <b>Amigos</b>.</>, Dibujo: Estudio },
+  { dia: "V", color: 6, title: "Todo en tu pantalla de inicio", text: "Widgets con tu próxima clase, tu día, tu semana y tus notas, sin abrir la app.", Icon: LayoutGrid, how: <>Al entrar, toca <b>Activar widgets</b>.</>, Dibujo: Widgets },
 ]
 
 /** Las mismas pantallas como tarjetas que se deslizan, en la portada para celular (app/components/landing.tsx). */
@@ -187,29 +199,29 @@ export function Bienvenida({ onDone }: { /** «up»: crear cuenta; «in»: ya ti
           <article key={dia} aria-hidden={n !== i} className="subject-fill intro-pantalla h-full w-full shrink-0 snap-center snap-always pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-[calc(4rem+env(safe-area-inset-top))]" style={tint(color)}>
             {/* si la letra del teléfono es muy grande, se desplaza aquí dentro, sin pasar por detrás de los botones */}
             <div className="no-scrollbar h-full overflow-y-auto overflow-x-clip"><div className="mx-auto flex min-h-full max-w-md flex-col px-6">
-              <div aria-hidden className="grid flex-1 place-items-center py-3"><div className="intro-dibujo w-full max-w-80"><Dibujo /></div></div>
-              <h2 className="mt-5 text-balance text-3xl short:mt-2 tiny:text-2xl font-semibold leading-[1.12] tracking-tight">{title}</h2>
+              <Encaja><Dibujo /></Encaja>
+              <h2 className="text-balance text-3xl tiny:text-2xl font-semibold leading-[1.12] tracking-tight">{title}</h2>
               <p className="mt-2.5 text-pretty short:mt-1.5 opacity-80">{text}</p>
-              <p className="mt-4 flex items-start gap-3 border-t border-current/20 pt-4 short:mt-3 short:pt-3 text-sm leading-snug"><Icon aria-hidden className="mt-0.5 size-5 shrink-0" /><span>{how}</span></p>
+              <p className="mt-4 flex items-start gap-3 border-t border-current/20 pt-4 short:mt-2.5 short:pt-2.5 text-sm leading-snug"><Icon aria-hidden className="mt-0.5 size-5 shrink-0" /><span>{how}</span></p>
             </div></div>
           </article>
         ))}
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto flex max-w-md items-center justify-between px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] text-(--subject-ink) *:pointer-events-auto">
-        <span className="flex items-center gap-2.5 font-semibold"><LogoMark className="size-9" />Mi semestre</span>
+        <span className="flex items-center gap-2.5 font-semibold"><LogoMark className="size-9" /><span className={cn(last && "max-[20rem]:hidden")}>Mi semestre</span></span>
         <button type="button" onClick={() => done("in")} className="-mr-2 h-11 rounded-lg px-2 font-medium">{last ? "Ya tengo cuenta" : "Saltar"}</button>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-md items-center justify-between gap-3 px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-(--subject-ink)">
         <div role="group" aria-label="Pantallas" className="-ml-1.5 flex">
           {PANTALLAS.map((p, n) => (
-            <button key={p.dia} type="button" onClick={() => go(n)} aria-label={`Pantalla ${n + 1} de ${PANTALLAS.length}: ${p.title}`} aria-current={n === i ? "step" : undefined} className="grid h-12 w-[clamp(28px,9vw,36px)] place-items-center">
+            <button key={p.dia} type="button" onClick={() => go(n)} aria-label={`Pantalla ${n + 1} de ${PANTALLAS.length}: ${p.title}`} aria-current={n === i ? "step" : undefined} className="grid h-12 w-[clamp(28px,9vw,36px)] place-items-center max-[20rem]:w-7">
               <span className={cn("grid size-[32px] place-items-center rounded-full text-[14px] font-semibold transition-[background-color,color] duration-200", n === i ? "bg-primary text-primary-foreground" : "opacity-60")}>{p.dia}</span>
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => (last ? done("up") : go(i + 1))} className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 tight:px-3 font-semibold min-[400px]:px-5 text-primary-foreground">{last ? "Empezar" : "Siguiente"}<ArrowRight aria-hidden className="size-4 tight:hidden" /></button>
+        <button type="button" onClick={() => (last ? done("up") : go(i + 1))} className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 tight:px-3 font-semibold min-[23rem]:px-5 text-primary-foreground">{last ? "Empezar" : "Siguiente"}<ArrowRight aria-hidden className="size-4 max-[20rem]:hidden" /></button>
       </div>
     </section>
   )

@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
-import { AlertCircle, Loader2 } from "lucide-react"
+import { AlertCircle, ArrowLeft, Loader2, Mail } from "lucide-react"
 import { LogoMark } from "@/app/components/logo-mark"
 import { TarjetaApp } from "@/components/app-android"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 import { useThemeColor } from "@/lib/use-theme-color"
+import { useSheetBack } from "@/lib/use-sheet-back"
 import { useWide } from "@/lib/use-wide"
 import { COLORS_PALETTE, subjectVars } from "@/lib/horario-data"
 
@@ -138,7 +139,7 @@ const MINI: [number, number, number, string, number][] = [
 const NOCHE = "#131318" // el fondo del logo
 
 /** Portada del acceso en celular y tablet: tu semana en los colores del logo, con la hora de verdad. */
-function Semana({ baja }: { /** Al crear la cuenta hay más campos: se asoma solo la parte de abajo */ baja: boolean }) {
+function Semana({ baja }: { /** Con el formulario abierto: se asoma solo la parte de abajo */ baja: boolean }) {
   const [hora, setHora] = useState("")
   useEffect(() => {
     const tick = () => setHora(new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: false }))
@@ -147,11 +148,11 @@ function Semana({ baja }: { /** Al crear la cuenta hay más campos: se asoma sol
     return () => clearInterval(id)
   }, [])
   return (
-    <div aria-hidden className={cn("relative overflow-hidden transition-[height] duration-300 ease-out-soft lg:hidden", baja ? "h-[clamp(6rem,16svh,11rem)]" : "h-[clamp(9rem,28svh,20rem)]")} style={{ background: NOCHE }}>
-      <div className="absolute inset-x-0 bottom-0 h-[clamp(9rem,28svh,20rem)]">
+    <div aria-hidden className={cn("relative min-h-10 shrink overflow-hidden transition-[flex-basis] duration-300 ease-out-soft lg:hidden", baja ? "basis-28" : "basis-72")} style={{ background: NOCHE }}>
+      <div className="absolute inset-x-0 bottom-0 h-[max(100%,10rem)]">
       <div className="mx-auto grid h-full max-w-2xl grid-cols-5 grid-rows-6 gap-1.5 px-2.5 pb-4 pt-[max(0.625rem,env(safe-area-inset-top))]">
         {MINI.map(([d, f, h, name, c], i) => (
-          <span key={i} className="animate-scale-in truncate rounded-lg px-2 pt-1 text-[13px] font-semibold text-[oklch(0.19_0_0)]"
+          <span key={i} className="animate-scale-in truncate rounded-lg px-2 pt-1 text-[13px] max-[22rem]:px-1.5 font-semibold text-[oklch(0.19_0_0)]"
             style={{ background: COLORS_PALETTE[c].bg, gridColumn: d + 1, gridRow: `${f} / span ${h}`, animationDelay: `${80 + i * 45}ms` }}>{name}</span>
         ))}
       </div>
@@ -192,6 +193,8 @@ function GoogleIcon() {
 const field =
   "h-12 w-full rounded-lg border border-input bg-card px-3.5 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-brand"
 
+const opcion = "flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-input bg-card font-semibold transition-colors hover:bg-muted disabled:opacity-60"
+
 export function SignInCard({ initialMode = "in", code, intro }: { initialMode?: "in" | "up"; code?: string; /** Puede tocarle la bienvenida (solo en la app de Android) */ intro?: boolean }) {
   const home = code ? `/?tab=amigos&codigo=${code}` : "/"
   const [mode, setMode] = useState<"in" | "up">(initialMode)
@@ -201,6 +204,9 @@ export function SignInCard({ initialMode = "in", code, intro }: { initialMode?: 
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState<"" | "email" | "google">("")
   const [error, setError] = useState<{ text: string; exists?: boolean } | null>(null)
+  // En celular, primero se elige cómo entrar y el correo abre su propio paso: así cada uno cabe sin desplazar. En PC se ve todo junto.
+  const [correo, setCorreo] = useState(false)
+  useSheetBack(correo, () => setCorreo(false))
   const up = mode === "up"
   const [welcome, setWelcome] = useState(intro)
   useEffect(() => { if (document.documentElement.dataset.intro === undefined) setWelcome(false) }, [])
@@ -237,10 +243,24 @@ export function SignInCard({ initialMode = "in", code, intro }: { initialMode?: 
     setBusy("")
   }
 
+  const alerta = error && (
+    <div role="alert" className="flex gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm">
+      <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+      <div>
+        <p>{error.text}</p>
+        {error.exists && (
+          <button type="button" onClick={() => switchMode("in")} className="mt-1 font-semibold text-brand underline underline-offset-4">
+            Entrar con ese correo
+          </button>
+        )}
+      </div>
+    </div>
+  )
+
   return (
     <>
     {welcome && <Bienvenida onDone={(m) => { setWelcome(false); switchMode(m) }} />}
-    <div className="grid min-h-dvh max-lg:grid-rows-[auto_1fr] [[data-intro]_&]:hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="flex h-dvh flex-col [[data-intro]_&]:hidden lg:grid lg:h-auto lg:min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* Vitrina (PC): un horario de ejemplo */}
       <section className="hidden flex-col justify-between gap-10 border-r bg-sidebar p-10 lg:flex xl:p-14">
         <Link href="/" className="w-fit rounded-lg" aria-label="Mi semestre: ir a la portada"><Brand /></Link>
@@ -254,34 +274,39 @@ export function SignInCard({ initialMode = "in", code, intro }: { initialMode?: 
         <p className="text-xs text-muted-foreground">Horario · Agenda · Notas · Faltas · Enfoque</p>
       </section>
 
-      <Semana baja={up} />
+      <Semana baja={correo} />
 
       {/* Acceso */}
-      <section className="flex justify-center px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-lg:relative max-lg:-mt-4 max-lg:rounded-t-3xl max-lg:bg-background sm:px-8 lg:items-center lg:py-10">
-        <div className="w-full max-w-sm">
-          <Link href="/" className="-ml-1 -mt-9 mb-2 block w-fit rounded-[22.5%] border-4 border-background bg-background lg:hidden" aria-label="Mi semestre: ir a la portada"><LogoMark className="block size-16" /></Link>
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight">{up ? "Crea tu cuenta" : <><span className="lg:hidden">Entra a Mi semestre</span><span className="max-lg:hidden">Entra a tu cuenta</span></>}</h1>
-          <p className="mt-2 text-muted-foreground">
-            {code ? "Un amigo te compartió un código. Entra y lo abrimos por ti." : up ? "Gratis. Tu horario, notas y faltas quedan guardados en todos tus dispositivos." : "Para ver cómo va tu semana."}
+      <section className="flex justify-center px-5 pb-[max(1rem,env(safe-area-inset-bottom))] max-lg:relative max-lg:-mt-4 max-lg:shrink-0 max-lg:grow max-lg:rounded-t-3xl max-lg:bg-background sm:px-8 lg:items-center lg:py-10">
+        <div className="w-full max-w-sm max-lg:flex max-lg:flex-col">
+          <Link href="/" className={cn("-ml-1 -mt-9 mb-2 block w-fit rounded-[22.5%] border-4 border-background bg-background lg:hidden", correo && "hidden")} aria-label="Mi semestre: ir a la portada"><LogoMark className="block size-16" /></Link>
+          <button type="button" onClick={() => setCorreo(false)} className={cn("-ml-2 mt-2 flex h-11 w-fit items-center gap-1.5 rounded-lg px-2 font-medium text-muted-foreground lg:hidden", !correo && "hidden")}><ArrowLeft aria-hidden className="size-5" />Volver</button>
+          <h1 className={cn("text-3xl font-semibold leading-tight tracking-tight tiny:max-lg:text-2xl", correo && "max-lg:text-2xl")}>{up ? "Crea tu cuenta" : <><span className="lg:hidden">Entra a Mi semestre</span><span className="max-lg:hidden">Entra a tu cuenta</span></>}</h1>
+          <p className={cn("mt-2 text-muted-foreground tiny:max-lg:hidden", correo && "max-lg:hidden")}>
+            {code ? "Un amigo te compartió un código. Entra y lo abrimos por ti." : up ? "Gratis, y con tus datos en todos tus dispositivos." : "Para ver cómo va tu semana."}
           </p>
 
-          <TarjetaApp className="mt-5 lg:hidden" />
+          <TarjetaApp className={cn("mt-5 short:mt-3 lg:hidden", correo && "hidden")} />
 
           <button
             type="button"
             onClick={google}
             disabled={!!busy}
-            className="mt-5 flex h-12 lg:mt-7 w-full items-center justify-center gap-3 rounded-lg border border-input bg-card font-semibold transition-colors hover:bg-muted disabled:opacity-60"
+            className={cn(opcion, "mt-5 short:max-lg:mt-3 lg:mt-7", correo && "max-lg:hidden")}
           >
             {busy === "google" ? <Loader2 className="size-5 animate-spin" /> : <GoogleIcon />}
             Continuar con Google
           </button>
+          <button type="button" onClick={() => { setError(null); setCorreo(true) }} disabled={!!busy} className={cn(opcion, "mt-3 lg:hidden", correo && "hidden")}>
+            <Mail aria-hidden className="size-5" />Continuar con tu correo
+          </button>
+          {!correo && <div className="mt-3 empty:hidden lg:hidden">{alerta}</div>}
 
-          <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="my-6 flex max-lg:hidden items-center gap-3 text-xs text-muted-foreground">
             <span className="h-px flex-1 bg-border" />o con tu correo<span className="h-px flex-1 bg-border" />
           </div>
 
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} className={cn("space-y-4 max-lg:mt-4 short:max-lg:space-y-3", !correo && "max-lg:hidden")}>
             {up && (
               <div>
                 <label htmlFor="acc-name" className="mb-1.5 block text-sm font-medium">Nombre <span className="font-normal text-muted-foreground">(opcional)</span></label>
@@ -320,19 +345,7 @@ export function SignInCard({ initialMode = "in", code, intro }: { initialMode?: 
               {up && <p id="acc-pass-hint" className="mt-1.5 text-xs text-muted-foreground">Mínimo 8 caracteres.</p>}
             </div>
 
-            {error && (
-              <div role="alert" className="flex gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm">
-                <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
-                <div>
-                  <p>{error.text}</p>
-                  {error.exists && (
-                    <button type="button" onClick={() => switchMode("in")} className="mt-1 font-semibold text-brand underline underline-offset-4">
-                      Entrar con ese correo
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
+            {alerta}
 
             <button
               disabled={!!busy}
@@ -343,14 +356,14 @@ export function SignInCard({ initialMode = "in", code, intro }: { initialMode?: 
             </button>
           </form>
 
-          <p className="mt-6 text-center text-muted-foreground">
+          <p className="mt-6 text-center text-muted-foreground max-lg:mt-3 short:max-lg:mt-1">
             {up ? "¿Ya tienes cuenta?" : "¿Todavía no tienes cuenta?"}{" "}
             <button type="button" onClick={() => switchMode(up ? "in" : "up")} className="inline-flex h-11 items-center font-semibold text-brand underline-offset-4 hover:underline">
               {up ? "Entrar" : "Crear una gratis"}
             </button>
           </p>
           {/* en los dos modos: quien entra por primera vez con Google también crea su cuenta aquí */}
-          <p className="mt-2 text-center text-xs text-muted-foreground">
+          <p className={cn("text-center text-xs text-muted-foreground max-lg:mt-auto max-lg:pt-2 lg:mt-2", correo && "max-lg:hidden")}>
             Al continuar aceptas los <a href="/terminos.html" className="underline underline-offset-2 hover:text-foreground">Términos</a> y
             la <a href="/privacidad.html" className="underline underline-offset-2 hover:text-foreground">Política de privacidad</a>.
           </p>

@@ -381,12 +381,9 @@
   .portada { background: #131318; color: var(--foreground); --foreground: oklch(0.97 0 0); --background: #131318; --muted-foreground: oklch(0.78 0.01 270); --border: oklch(0.42 0.02 270); --accent: oklch(0.28 0.02 270); }
 }
 
-/* Dibujos de la bienvenida: se encogen en celulares bajitos y crecen en tablet */
-@media (height < 46rem) { .intro-dibujo { zoom: 0.8; } }
-@media (height < 40rem) { .intro-dibujo { zoom: 0.62; } }
-@media (width >= 48rem) and (height >= 56rem) { .intro-dibujo { zoom: 1.4; } }
-/* letra del teléfono muy grande: el dibujo no crece con ella, para que el texto se vea */
-@media (width < 18rem) { .intro-dibujo { zoom: 0.6; } .intro-dibujo > * { width: 100%; } }
+/* Dibujos de la bienvenida: tamaño aproximado hasta que la app lo mide (Encaja, en components/bienvenida.tsx) */
+@media (height < 46rem) { .intro-dibujo { scale: 0.75; } }
+@media (height < 40rem) { .intro-dibujo { scale: 0.5; } }
 /* en oscuro, un poco más de color que un bloque de materia: aquí es el fondo entero */
 [data-theme="dark"] .intro-pantalla { background: color-mix(in oklab, var(--sbg) 36%, var(--card)); }
 /* Bienvenida de la app de Android: al deslizar, cada pieza del dibujo avanza a su ritmo (--d) y queda en su sitio con la
