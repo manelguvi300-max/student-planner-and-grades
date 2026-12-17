@@ -232,12 +232,12 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
       {/* Profesor */}
       {teachers.length > 0 && section("Profesor", <UserRound className="size-3.5" />, (
         <div className="flex flex-wrap gap-2">
-          {[{ id: undefined as string | undefined, name: "Sin asignar", role: undefined as string | undefined }, ...teachers].map((t) => {
+          {[{ id: undefined as string | undefined, name: "Sin asignar" }, ...teachers].map((t) => {
             const on = teacherId === t.id
             return (
               <button key={t.id ?? "none"} type="button" onClick={() => setTeacherId(t.id)} aria-pressed={on}
                 className={cn("min-h-10 rounded-full border px-4 text-sm font-medium transition-colors pointer-coarse:min-h-11", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
-                {t.name || "Profesor"}{t.role ? ` · ${t.role}` : ""}
+                {t.name || "Profesor"}
               </button>
             )
           })}

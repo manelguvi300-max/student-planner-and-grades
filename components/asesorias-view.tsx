@@ -5,7 +5,7 @@ import { CalendarDays, ChevronRight, List, MapPin } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { DAYS, DAY_SHORT, visibleDays, initials, subjectsOf, type Subject, type Teacher } from "@/lib/horario-data"
 
-type Entry = { color: { bg: string; border: string }; subjectNames: string; teacherId: string; name: string; role?: string; office?: string; day: number; start: number; end: number; id: string }
+type Entry = { color: { bg: string; border: string }; subjectNames: string; teacherId: string; name: string; office?: string; day: number; start: number; end: number; id: string }
 
 type Props = {
   teachers: Teacher[]
@@ -124,7 +124,7 @@ export function AsesoriasView({ teachers, subjects, nowMin, todayIdx, timeLabel,
       const color = own[0] ? { bg: own[0].bg, border: own[0].border } : { bg: "#e5e7eb", border: "#9ca3af" }
       const subjectNames = own.map((x) => x.name).join(", ") || "Sin materia"
       for (const sl of t.slots ?? [])
-        out.push({ color, subjectNames, teacherId: t.id, name: t.name || "Profesor", role: t.role, office: t.office, day: sl.day, start: sl.start, end: sl.end, id: sl.id })
+        out.push({ color, subjectNames, teacherId: t.id, name: t.name || "Profesor", office: t.office, day: sl.day, start: sl.start, end: sl.end, id: sl.id })
     }
     return out.sort((a, b) => a.day - b.day || a.start - b.start)
   }, [teachers, subjects])
@@ -200,7 +200,7 @@ export function AsesoriasView({ teachers, subjects, nowMin, todayIdx, timeLabel,
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{e.name}</span>
                         <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                          {e.subjectNames}{e.role ? ` · ${e.role}` : ""}
+                          {e.subjectNames}
                           {e.office && <><MapPin className="ml-1 size-3 shrink-0" />{e.office}</>}
                         </span>
                       </span>

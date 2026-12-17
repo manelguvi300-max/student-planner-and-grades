@@ -168,7 +168,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
     if (url.searchParams.get("tab") === next && !ver) return
     url.searchParams.set("tab", next)
     url.searchParams.delete("vista") // la sub-vista pertenece a la pestaña anterior
-    url.searchParams.delete("con")
+    url.searchParams.delete("con"); url.searchParams.delete("ajuste")
     if (ver) url.searchParams.set("ver", ver)
     else url.searchParams.delete("ver")
     // con una hoja abierta (crear un semestre), la sección nueva toma la entrada de la hoja: al cerrarse no se deshace el cambio
@@ -544,7 +544,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               {viewInSettings ? "Ajustes" : firstName ? `Hola, ${firstName}` : "Mi semestre"}
             </h1>
             <p className="mt-0.5 min-h-5 text-sm text-muted-foreground first-letter:uppercase">
-              {viewInSettings ? "Preferencias de la app y tu sesión" : today}
+              {viewInSettings ? "Se guardan en tu cuenta: los ves igual en el teléfono y en el computador" : today}
             </p>
           </header>
         )}
@@ -595,6 +595,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               setExams={setExams}
               setAbsences={setAbsences}
               setSubjectConfigs={setSubjectConfigs}
+              semesters={semesters}
               teachers={teachers}
               setTeachers={setTeachers}
               plan={plan}

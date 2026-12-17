@@ -73,9 +73,9 @@ export function InvitameCafe() {
   )
 
   return (
-    <div className="mt-4 border-t pt-4 text-left">
-      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm transition hover:bg-foreground/[0.05]">
-        <Coffee aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="lift flex min-h-15 w-full items-center gap-3 px-4 py-2.5 text-left">
+        <Coffee aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
           <span className="block font-medium">Invítame un café</span>
           <span className="block text-xs text-muted-foreground">Si la app te sirve y quieres apoyarla</span>
@@ -128,6 +128,6 @@ export function InvitameCafe() {
           </Tabs>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

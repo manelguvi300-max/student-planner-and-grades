@@ -12,7 +12,6 @@ export type OfficeSlot = { id: string; day: number; start: number; end: number }
 export type Teacher = {
   id: string
   name: string
-  role?: string    // "Teoría", "Laboratorio", "Monitor"…
   email?: string
   phone?: string
   office?: string  // oficina / salón
@@ -34,9 +33,6 @@ export type Subject = {
   teacherPhone?: string
   officeHours?: string
 }
-
-/** Roles sugeridos al agregar un profesor. */
-export const TEACHER_ROLES = ["Teoría", "Laboratorio", "Monitor"]
 
 /** El directorio de profesores se guarda dentro de subjectConfigs (misma columna), bajo esta clave reservada. */
 export const TEACHERS_KEY = "__teachers"

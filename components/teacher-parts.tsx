@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useRef, useEffect } from "react"
-import { Plus, Mail, Phone, MapPin, Copy, Check, X, UserRound } from "lucide-react"
+import { Plus, Mail, Phone, MapPin, Copy, Check, ChevronRight, History, X, UserRound } from "lucide-react"
 import { MultiPicker } from "./multi-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,7 +10,7 @@ import { ClockField } from "@/components/ui/clock-field"
 import { autoFocusText, cn } from "@/lib/utils"
 import { useDirty } from "@/components/ui/dialog"
 import {
-  DAYS, DAY_SHORT, TEACHER_ROLES, initials, subjectsOf,
+  DAYS, DAY_SHORT, initials, subjectsOf,
   type ClassSession, type OfficeSlot, type Subject, type Teacher,
 } from "@/lib/horario-data"
 
@@ -180,7 +180,7 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
 
 const H = ({ children }: { children: React.ReactNode }) => <h3 className="text-sm font-semibold text-muted-foreground">{children}</h3>
 
-export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, focus, onSave, onCancel }: {
+export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, focus, onSave, onImport, onCancel }: {
   teacher?: Teacher
   subjects: Subject[]
   presetSubjectIds?: string[]
@@ -188,10 +188,11 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
   focus?: "slots" | "contact"
   timeLabel: (m: number) => string
   onSave: (t: Omit<Teacher, "id">, subjectIds: string[]) => void
+  /** Hay profesores de otros semestres para traer */
+  onImport?: () => void
   onCancel: () => void
 }) {
   const [name, setName] = useState(teacher?.name ?? "")
-  const [role, setRole] = useState(teacher?.role ?? "")
   const [email, setEmail] = useState(teacher?.email ?? "")
   const [phone, setPhone] = useState(teacher?.phone ?? "")
   const [office, setOffice] = useState(teacher?.office ?? "")
@@ -200,9 +201,8 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
   const pendingRef = useRef<(() => OfficeSlot[]) | null>(null)
   const [subjectIds, setSubjectIds] = useState<string[]>(() => (teacher ? subjectsOf(teacher.id, subjects).map((s) => s.id) : presetSubjectIds ?? []))
   const [tried, setTried] = useState(false)
-  const [customRole, setCustomRole] = useState(() => !!teacher?.role && !TEACHER_ROLES.includes(teacher.role))
 
-  const snap = JSON.stringify([name.trim(), role.trim(), email.trim(), phone.trim(), office.trim(), hours.trim(), slots, subjectIds])
+  const snap = JSON.stringify([name.trim(), email.trim(), phone.trim(), office.trim(), hours.trim(), slots, subjectIds])
   const [initialSnap] = useState(snap)
   useDirty(snap !== initialSnap)
 
@@ -215,32 +215,27 @@ export function TeacherForm({ teacher, subjects, presetSubjectIds, timeLabel, fo
     if (!nameOk || !emailOk) return
     const clean = (v: string) => v.trim() || undefined
     const all = [...slots, ...(pendingRef.current?.() ?? [])].sort(slotSort)
-    onSave({ name: name.trim(), role: clean(role), email: clean(email), phone: clean(phone), office: clean(office), hours: clean(hours), slots: all.length ? all : undefined }, subjectIds)
+    onSave({ name: name.trim(), email: clean(email), phone: clean(phone), office: clean(office), hours: clean(hours), slots: all.length ? all : undefined }, subjectIds)
   }
-
-  const chip = (on: boolean) => cn("inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium transition-colors pointer-coarse:h-10", on ? "border-foreground bg-foreground text-background" : "border-input text-muted-foreground hover:text-foreground")
 
   // Misma estructura que la ficha del profesor: cabecera → contacto → asesorías → materias
   return (
     <form onSubmit={submit} className="animate-fade-in space-y-5">
-      <div className="flex items-start gap-3">
+      {/* deja de ofrecerse al empezar a escribir, para no perder lo escrito */}
+      {onImport && snap === initialSnap && (
+        <button type="button" onClick={onImport} className="lift flex min-h-16 w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left">
+          <History aria-hidden className="size-5 shrink-0 text-brand" />
+          <span className="min-w-0 flex-1"><span className="block text-base font-medium">Traer de otros semestres</span><span className="block text-muted-foreground">Elige entre los que ya guardaste</span></span>
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+      )}
+      <div className="flex items-center gap-3">
         {name.trim()
           ? <Avatar name={name} color={subjects.find((s) => s.id === subjectIds[0]) ?? { bg: "#e5e7eb", border: "#9ca3af" }} size="size-12" />
           : <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><UserRound className="size-5" /></span>}
         <div className="min-w-0 flex-1 space-y-2.5 pr-6">
           <Input id="t-name" aria-label="Nombre" autoFocus={!focus && autoFocusText()} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del profesor" aria-invalid={tried && !nameOk} aria-describedby={tried && !nameOk ? "t-name-error" : undefined} className="h-12 text-lg font-semibold placeholder:font-normal" />
           {tried && !nameOk && <p id="t-name-error" className="-mt-1 text-sm text-destructive">Escribe el nombre del profesor.</p>}
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rol">
-            {TEACHER_ROLES.map((r) => (
-              <button key={r} type="button" onClick={() => { setRole(role === r ? "" : r); setCustomRole(false) }} aria-pressed={role === r && !customRole} className={chip(role === r && !customRole)}>
-                {r}
-              </button>
-            ))}
-            <button type="button" onClick={() => { setCustomRole((v) => !v); if (!customRole && TEACHER_ROLES.includes(role)) setRole("") }} aria-pressed={customRole} className={chip(customRole)}>
-              Otro…
-            </button>
-          </div>
-          {customRole && <Input autoFocus={autoFocusText()} value={role} onChange={(e) => setRole(e.target.value)} placeholder="Ej.: Asistente, Invitado…" maxLength={30} aria-label="Rol" />}
         </div>
       </div>
 

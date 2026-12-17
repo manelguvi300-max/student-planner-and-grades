@@ -28,6 +28,7 @@ import {
   type ClassSession,
   type Exam,
   type Grade,
+  type SemestersMeta,
   type Subject,
   type SubjectConfig,
   type Teacher,
@@ -59,6 +60,7 @@ type Props = {
   setExams: React.Dispatch<React.SetStateAction<Exam[]>>
   setAbsences: React.Dispatch<React.SetStateAction<Absence[]>>
   setSubjectConfigs: React.Dispatch<React.SetStateAction<Record<string, SubjectConfig>>>
+  semesters: SemestersMeta
   teachers: Teacher[]
   setTeachers: (u: Teacher[] | ((prev: Teacher[]) => Teacher[])) => void
   /** Horario armado desde el PDF de la universidad (si se usó en este semestre) */
@@ -90,7 +92,7 @@ function useNowMinutes() {
   return now
 }
 
-export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, onCompare }: Props) {
+export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, semesters, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, onCompare }: Props) {
   const { settings } = useSettings()
   const toast = useToast()
   const PX_PER_HOUR = ROW_PX[settings.rowHeight]
@@ -493,6 +495,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
 
       {view === "profesores" ? (
         <ProfesoresTab
+          semesters={semesters}
           teachers={teachers}
           setTeachers={setTeachers}
           subjects={subjects}

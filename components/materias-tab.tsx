@@ -151,7 +151,6 @@ function SubjectForm({ subject, subjects, teachers, onCreateTeacher, onSave, onC
         <MultiPicker variant="rows" noun="profesor" value={ids} onChange={setIds} onCreate={addTeacher}
           items={teachers.map((t) => ({
             id: t.id, label: t.name || "Profesor", color: teacherColor(t, subjects),
-            sub: t.role || undefined,
             lead: <Avatar name={t.name || "?"} color={teacherColor(t, subjects)} size="size-8 text-[11px]" />,
           }))} />
       </section>
@@ -348,7 +347,6 @@ export function MateriasTab({
             onOpen={(id) => { close(); onOpenTeacher(id) }}
             items={teachers.map((t) => ({
               id: t.id, label: t.name || "Profesor", color: teacherColor(t, subjects),
-              sub: t.role || undefined,
               lead: <Avatar name={t.name || "?"} color={teacherColor(t, subjects)} size="size-8 text-[11px]" />,
             }))} />
         </section>

@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { Check, LogOut, Monitor, Moon, Loader2, Sun } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { ArrowLeft, Bell, CalendarDays, Check, ChevronRight, LogOut, ListChecks, Monitor, Moon, Loader2, Palette, ShieldCheck, Sun, type LucideIcon } from "lucide-react"
 import { ACCENTS, DEFAULT_SETTINGS, useSettings, type Settings } from "@/lib/settings"
 import { minutesToLabel } from "@/lib/horario-data"
 import { cn } from "@/lib/utils"
@@ -11,6 +11,7 @@ import { clearOfflineCache } from "@/components/sw-register"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { SwitchRow } from "@/components/ui/switch"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { authClient } from "@/lib/auth-client"
 import { getPlannerData } from "@/app/actions/planner"
@@ -18,29 +19,21 @@ import { refreshSocial } from "@/app/actions/social"
 import { forgetLocalCopy } from "@/lib/use-planner"
 import type { Avisos } from "@/lib/use-avisos"
 import { useToast } from "@/components/toast"
+import { useParam } from "@/lib/use-param"
+import { useWide } from "@/lib/use-wide"
 
 type Opt<T extends string> = { value: T; label: string; icon?: typeof Sun }
 
-/** Selector segmentado compacto: la opción activa se rellena. */
+/** Selector segmentado: en el celular ocupa todo el ancho, con opciones iguales y fáciles de acertar. */
 function Seg<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: Opt<T>[]; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg bg-muted p-0.5">
+    <div role="radiogroup" aria-label={label} className="grid shrink-0 auto-cols-fr grid-flow-col gap-0.5 rounded-lg bg-muted p-1 tight:grid-flow-row">
       {options.map((o) => {
         const on = o.value === value
         return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            aria-label={o.label}
-            onClick={() => onChange(o.value)}
-            className={cn(
-              "flex h-9 items-center justify-center gap-1.5 rounded-[0.65rem] px-3 text-sm font-medium transition duration-200 active:scale-95 pointer-coarse:h-11",
-              on ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {o.icon && <o.icon className="size-3.5" />}
+          <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
+            className={cn("flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors pointer-coarse:h-11", on ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
+            {o.icon && <o.icon aria-hidden className="size-4" />}
             {o.label}
           </button>
         )
@@ -49,15 +42,28 @@ function Seg<T extends string>({ value, onChange, options, label }: { value: T; 
   )
 }
 
-function Row({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+const rowPad = "px-4 py-4 sm:px-5"
+
+/** Una opción: qué es a la izquierda y su control a la derecha. Si la tarjeta es angosta el control baja; `inline` lo deja al lado (botones cortos). */
+function Row({ title, note, inline, children }: { title: string; note?: React.ReactNode; inline?: boolean; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5">
-      <div className="min-w-0">
+    <div className={cn(rowPad, inline ? "flex items-center justify-between gap-4 tight:flex-wrap" : "grid gap-3 @xl:flex @xl:items-center @xl:justify-between @xl:gap-6")}>
+      <div className="min-w-0 flex-1">
         <p className="font-medium">{title}</p>
         {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
       </div>
       {children}
     </div>
+  )
+}
+
+/** Las filas de una sección van en una sola tarjeta, con título si la sección trata de dos cosas. */
+function Group({ title, children }: { title?: string; children: React.ReactNode }) {
+  return (
+    <section>
+      {title && <h3 className="mb-2 px-1 font-semibold">{title}</h3>}
+      <div className="surface @container divide-y overflow-hidden rounded-xl border bg-card">{children}</div>
+    </section>
   )
 }
 
@@ -73,13 +79,11 @@ async function allActivity() {
   return all
 }
 
-const rowBtn = "h-9 rounded-lg border px-3 text-sm font-medium transition hover:bg-accent active:scale-95 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11"
-
 /**
  * Tus datos (Ley 1581: acceso y supresión): descargar todo lo guardado en la cuenta y eliminarla para siempre.
  * Para eliminar: con contraseña se pide; con Google, Better Auth exige haber entrado hace menos de un día.
  */
-function DataGroup({ userName, userEmail, onRelogin }: { userName: string; userEmail: string; onRelogin: () => void }) {
+function DataGroup({ userName, userEmail, onRelogin, onReset }: { userName: string; userEmail: string; onRelogin: () => void; /** Sin ella: ya están los de fábrica */ onReset?: () => void }) {
   const { settings, set } = useSettings()
   const [dl, setDl] = useState<"idle" | "busy" | "error">("idle")
   const [open, setOpen] = useState(false)
@@ -119,19 +123,25 @@ function DataGroup({ userName, userEmail, onRelogin }: { userName: string; userE
   }
 
   return (
-    <Group title="Tus datos" delay={195}>
-      <Row title="Registro de actividad" note="Anota cuándo completas eventos, agregas notas y estudias en Enfoque. Se guarda con un código anónimo, sin títulos, materias ni valores.">
-        <Seg label="Registro de actividad" value={settings.activity} onChange={(v) => set("activity", v)} options={[{ value: "on", label: "Sí" }, { value: "off", label: "No" }]} />
-      </Row>
-      <Row title="Descargar mis datos" note={dl === "error" ? undefined : "Un archivo con todo lo que guardaste en tu cuenta"}>
-        <button type="button" onClick={download} disabled={dl === "busy"} className={cn(rowBtn, "inline-flex items-center gap-1.5")}>
-          {dl === "busy" && <Loader2 aria-hidden className="size-4 animate-spin" />}{dl === "busy" ? "Preparando…" : "Descargar"}
-        </button>
-        {dl === "error" && <p role="alert" className="w-full text-sm text-destructive">No se pudo descargar. Revisa tu conexión e intenta de nuevo.</p>}
-      </Row>
-      <Row title="Eliminar cuenta" note="Borra para siempre tu cuenta y todos tus datos">
-        <button type="button" onClick={openDelete} className={cn(rowBtn, "border-destructive/30 text-destructive hover:bg-destructive/10")}>Eliminar…</button>
-      </Row>
+    <>
+      <Group>
+        <SwitchRow className={rowPad} title="Registro de actividad" note="Anota cuándo completas eventos, agregas notas y estudias en Enfoque. Va con un código anónimo, sin títulos, materias ni valores."
+          checked={settings.activity === "on"} onChange={(on) => set("activity", on ? "on" : "off")} />
+        <Row inline title="Descargar mis datos" note={dl === "error" ? <span role="alert" className="text-destructive">No se pudo descargar. Revisa tu conexión e intenta de nuevo.</span> : "Un archivo con todo lo que guardaste en tu cuenta."}>
+          <Button type="button" variant="outline" size="sm" onClick={download} disabled={dl === "busy"}>
+            {dl === "busy" && <Loader2 aria-hidden className="animate-spin" />}{dl === "busy" ? "Preparando…" : "Descargar"}
+          </Button>
+        </Row>
+        <Row inline title="Volver a los ajustes de fábrica" note={onReset ? "Tus materias, notas y eventos no se tocan." : "No has cambiado ninguno."}>
+          {onReset && <Button type="button" variant="outline" size="sm" onClick={onReset}>Restablecer</Button>}
+        </Row>
+      </Group>
+      {/* lo que no tiene vuelta atrás, aparte de lo demás */}
+      <Group>
+        <Row inline title="Eliminar cuenta" note="Borra para siempre tu cuenta y todos tus datos.">
+          <Button type="button" variant="destructive" size="sm" onClick={openDelete}>Eliminar</Button>
+        </Row>
+      </Group>
 
       <Dialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o) }}>
         <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
@@ -177,16 +187,7 @@ function DataGroup({ userName, userEmail, onRelogin }: { userName: string; userE
           )}
         </DialogContent>
       </Dialog>
-    </Group>
-  )
-}
-
-function Group({ title, delay, children }: { title: string; delay: number; children: React.ReactNode }) {
-  return (
-    <section className="animate-rise" style={{ animationDelay: `${delay}ms` }}>
-      <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{title}</h2>
-      <div className="divide-y overflow-hidden rounded-xl border bg-card shadow-(--card-shadow)">{children}</div>
-    </section>
+    </>
   )
 }
 
@@ -203,6 +204,8 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
   const toast = useToast()
   const [imgFailed, setImgFailed] = useState(false)
   const { settings, set, reset } = useSettings()
+  const [param, select, back] = useParam("ajuste")
+  const pc = useWide(1024)
   const [leaving, setLeaving] = useState(false)
   const initial = (userName || userEmail || "?").trim().charAt(0).toUpperCase()
   const changed = (Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]).some((k) => k !== "customColors" && settings[k] !== DEFAULT_SETTINGS[k])
@@ -219,161 +222,184 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
     }
   }
 
-  const account = (
-    <>
-      <button
-        type="button"
-        onClick={logout}
-        disabled={leaving}
-        className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg border lg:mt-5 font-medium transition hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive active:scale-[0.97] disabled:opacity-60"
-      >
-        {leaving ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />}
-        {leaving ? "Saliendo…" : "Cerrar sesión"}
-      </button>
-      <p className="mt-3 text-center text-xs text-muted-foreground">
-        <a href="/terminos.html" target="_blank" rel="noreferrer" className="underline">Términos</a> · <a href="/privacidad.html" target="_blank" rel="noreferrer" className="underline">Privacidad</a>
-      </p>
-      <OtherApps />
-      <InvitameCafe />
-    </>
-  )
+  // se deshace poniendo cada uno como estaba: así también vuelve a subir a la cuenta
+  function restore() {
+    const prev = settings
+    reset()
+    toast("Ajustes de fábrica restablecidos.", () => { for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) set(k, prev[k]) })
+  }
 
-  return (
-    <div className="mx-auto grid max-w-4xl grid-cols-1 gap-6 lg:grid-cols-[17rem_1fr] lg:items-start">
-      {/* Cuenta */}
-      <section className="rounded-xl border bg-card p-4 lg:sticky lg:top-10 lg:p-5 lg:text-center">
-        <div>
-          <div className="flex items-center gap-3.5 lg:block">
-          {userImage && !imgFailed ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={userImage} alt="" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} className="size-14 shrink-0 rounded-xl object-cover shadow-lg shadow-black/20 lg:mx-auto lg:size-16" />
-          ) : (
-            <span className="brand-fill grid size-14 shrink-0 place-items-center rounded-xl text-xl font-semibold lg:mx-auto lg:size-16 lg:text-2xl">{initial}</span>
-          )}
-          <div className="min-w-0 lg:mt-3">
-            <p className="truncate font-semibold">{userName || "Tu cuenta"}</p>
-            <p className="truncate text-xs text-muted-foreground [overflow-wrap:anywhere]">{userEmail || "Sin correo"}</p>
-          </div>
-          </div>
-          {/* PC: cuenta en la columna lateral; en móvil va al final, como en las apps */}
-          <div className="hidden lg:block">{account}</div>
-        </div>
-      </section>
-
-      <div className="space-y-6">
-        <Group title="Horario" delay={60}>
-          <Row title="Formato de hora" note={`Así se ven: ${t(14 * 60 + 30)}`}>
-            <Seg label="Formato de hora" value={settings.timeFormat} onChange={(v) => set("timeFormat", v)} options={[{ value: "24h", label: "24 h" }, { value: "12h", label: "12 h" }]} />
+  const sections: Section[] = [
+    {
+      id: "apariencia", title: "Apariencia", Icon: Palette,
+      now: `${{ system: "Automático", light: "Claro", dark: "Oscuro" }[settings.theme]} · ${ACCENTS.find((a) => a.value === settings.accent)?.label ?? "Índigo"}`,
+      body: (
+        <Group>
+          <Row title="Tema" note={settings.theme === "system" ? "Sigue el de tu dispositivo." : undefined}>
+            <Seg label="Tema" value={settings.theme} onChange={(v) => set("theme", v)} options={[{ value: "system", label: "Auto", icon: Monitor }, { value: "light", label: "Claro", icon: Sun }, { value: "dark", label: "Oscuro", icon: Moon }]} />
           </Row>
-          <Row title="Altura de las filas">
-            <Seg label="Altura de las filas" value={settings.rowHeight} onChange={(v) => set("rowHeight", v)} options={[{ value: "compact", label: "Compacta" }, { value: "normal", label: "Normal" }, { value: "roomy", label: "Amplia" }]} />
-          </Row>
-          <Row title="La semana empieza en">
-            <Seg label="Inicio de semana" value={settings.weekStart} onChange={(v) => set("weekStart", v)} options={[{ value: "mon", label: "Lunes" }, { value: "sun", label: "Domingo" }]} />
-          </Row>
-        </Group>
-
-        <Group title="Agenda" delay={90}>
-          <Row title="Al pasar su hora, se marcan como hechos" note={{
-            auto: "Todos los eventos. Si algo no lo hiciste, lo desmarcas.",
-            eventos: "Exámenes, reuniones y demás. Las tareas y entregas las marcas tú al entregarlas.",
-            manual: "Ninguno: tú marcas cada evento cuando lo hagas.",
-          }[settings.eventDone]}>
-            <Seg label="Qué eventos se marcan solos" value={settings.eventDone} onChange={(v) => set("eventDone", v)} options={[{ value: "auto", label: "Todos" }, { value: "eventos", label: "Exámenes" }, { value: "manual", label: "Ninguno" }]} />
-          </Row>
-        </Group>
-
-        <Group title="Avisos en este dispositivo" delay={98}>
-          <Row title="Planes nuevos y solicitudes de amistad" note={{
-            no: "Este navegador no puede recibir avisos.",
-            instalar: "En iPhone, primero agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí.",
-            bloqueado: "Están bloqueados. Permite las notificaciones de este sitio en los ajustes del navegador.",
-            off: "Te llegan aunque la app esté cerrada.",
-            on: "Te llegan aunque la app esté cerrada.",
-          }[avisos.state]}>
-            {(avisos.state === "on" || avisos.state === "off") && (
-              <div className={cn(avisos.busy && "pointer-events-none opacity-60")} aria-busy={avisos.busy}>
-                <Seg label="Avisos de planes y solicitudes" value={avisos.state} onChange={(v) => v !== avisos.state && void avisos.toggle(v === "on").then((e) => e && toast(e))} options={[{ value: "on", label: "Sí" }, { value: "off", label: "No" }]} />
-              </div>
-            )}
-          </Row>
-        </Group>
-
-        <Group title="Notas" delay={105}>
-          <Row title="Tu promedio" note={settings.average === "creditos"
-            ? "Ponderado: cada materia pesa según sus créditos. Las que no tienen créditos cuentan como 1."
-            : "Simple: todas las materias pesan igual, tengan los créditos que tengan."}>
-            <Seg label="Cómo se calcula tu promedio" value={settings.average} onChange={(v) => set("average", v)} options={[{ value: "creditos", label: "Por créditos" }, { value: "simple", label: "Simple" }]} />
-          </Row>
-        </Group>
-
-        <Group title="Apariencia" delay={120}>
-          <Row title="Tema">
-            <Seg
-              label="Tema"
-              value={settings.theme}
-              onChange={(v) => set("theme", v)}
-              options={[{ value: "system", label: "Auto", icon: Monitor }, { value: "light", label: "Claro", icon: Sun }, { value: "dark", label: "Oscuro", icon: Moon }]}
-            />
-          </Row>
-          <Row title="Color de énfasis" note={`${ACCENTS.find((a) => a.value === settings.accent)?.label ?? "Índigo"} · botones elegidos, el día de hoy y Enfoque. Las materias no cambian.`}>
-            <div role="radiogroup" aria-label="Color de énfasis" className="flex flex-wrap gap-2">
+          <div className={cn(rowPad, "space-y-3")}>
+            <div>
+              <p className="font-medium">Color de énfasis</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">Lo que está activo, el día de hoy y Enfoque. Los colores de tus materias no cambian.</p>
+            </div>
+            <div role="radiogroup" aria-label="Color de énfasis" className="grid grid-cols-4 gap-y-2 @xl:grid-cols-8">
               {ACCENTS.map((a) => {
                 const on = settings.accent === a.value
                 return (
                   // cada muestra se pinta con su propio color (data-accent cambia --brand dentro de ella)
-                  <button key={a.value} type="button" role="radio" aria-checked={on} aria-label={a.label} title={a.label} data-accent={a.value}
-                    onClick={() => set("accent", a.value)}
-                    className={cn("grid size-11 place-items-center rounded-full bg-brand text-brand-foreground transition duration-200 active:scale-95",
-                      on && "ring-2 ring-foreground ring-offset-2 ring-offset-card")}>
-                    {on && <Check aria-hidden className="size-5 animate-pop" strokeWidth={3} />}
+                  <button key={a.value} type="button" role="radio" aria-checked={on} data-accent={a.value} onClick={() => set("accent", a.value)}
+                    className={cn("group/color flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg text-xs transition-colors", on ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                    <span aria-hidden className={cn("grid size-9 place-items-center rounded-full bg-brand text-brand-foreground", on && "ring-2 ring-foreground ring-offset-2 ring-offset-card")}>{on && <Check className="size-4.5 animate-pop" strokeWidth={3} />}</span>
+                    {a.label}
                   </button>
                 )
               })}
             </div>
-          </Row>
-          <Row title="Animaciones">
-            <Seg label="Animaciones" value={settings.motion} onChange={(v) => set("motion", v)} options={[{ value: "full", label: "Completas" }, { value: "reduced", label: "Reducidas" }]} />
-          </Row>
+          </div>
+          <SwitchRow className={rowPad} title="Animaciones" note="Apágalas si te marean o si tu equipo va lento." checked={settings.motion === "full"} onChange={(on) => set("motion", on ? "full" : "reduced")} />
           <Row title="Al abrir la app">
-            <Seg
-              label="Pantalla de inicio"
-              value={settings.startTab}
-              onChange={(v) => set("startTab", v)}
-              options={[{ value: "hoy", label: "Hoy" }, { value: "horario", label: "Horario" }, { value: "notas", label: "Notas" }]}
-            />
+            <Seg label="Pantalla de inicio" value={settings.startTab} onChange={(v) => set("startTab", v)} options={[{ value: "hoy", label: "Hoy" }, { value: "horario", label: "Horario" }, { value: "notas", label: "Notas" }]} />
           </Row>
         </Group>
-
-        <Group title="Otras opciones" delay={180}>
-          <Row title="Materias ocultas" note={hiddenCount ? `${hiddenCount} en Notas, Agenda o Faltas` : "Ninguna"}>
-            <button
-              type="button"
-              onClick={onShowHidden}
-              disabled={!hiddenCount}
-              className="h-9 rounded-lg border px-3 text-sm font-medium transition hover:bg-accent active:scale-95 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11"
-            >
-              Mostrar todas
-            </button>
+      ),
+    },
+    {
+      id: "horario", title: "Horario", Icon: CalendarDays, now: `${settings.timeFormat === "24h" ? "24 horas" : "12 horas"} · Desde el ${settings.weekStart === "mon" ? "lunes" : "domingo"}`,
+      body: (
+        <Group>
+          <Row title="Formato de hora" note={`Así se ven: ${t(14 * 60 + 30)}`}>
+            <Seg label="Formato de hora" value={settings.timeFormat} onChange={(v) => set("timeFormat", v)} options={[{ value: "24h", label: "24 h" }, { value: "12h", label: "12 h" }]} />
           </Row>
-          <Row title="Volver a los ajustes de fábrica" note="Tus materias, notas y eventos no se tocan">
-            <button
-              type="button"
-              onClick={reset}
-              disabled={!changed}
-              className="h-9 rounded-lg border px-3 text-sm font-medium transition hover:bg-accent active:scale-95 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11"
-            >
-              Restablecer
-            </button>
+          <Row title="La semana empieza en">
+            <Seg label="Inicio de semana" value={settings.weekStart} onChange={(v) => set("weekStart", v)} options={[{ value: "mon", label: "Lunes" }, { value: "sun", label: "Domingo" }]} />
+          </Row>
+          <Row title="Altura de las filas" note="Más altas se leen mejor; más bajas dejan ver más horas.">
+            <Seg label="Altura de las filas" value={settings.rowHeight} onChange={(v) => set("rowHeight", v)} options={[{ value: "compact", label: "Compacta" }, { value: "normal", label: "Normal" }, { value: "roomy", label: "Amplia" }]} />
           </Row>
         </Group>
+      ),
+    },
+    {
+      id: "agenda", title: "Agenda y notas", Icon: ListChecks, now: `Promedio ${settings.average === "creditos" ? "por créditos" : "simple"}`,
+      body: (
+        <Group>
+          <Row title="Marcar eventos como hechos" note={{
+            auto: "Todos, al pasar su hora. Si algo no lo hiciste, lo desmarcas.",
+            eventos: "Al pasar su hora, menos las tareas y entregas: esas las marcas tú.",
+            manual: "Ninguno: tú marcas cada evento cuando lo hagas.",
+          }[settings.eventDone]}>
+            <Seg label="Qué eventos se marcan solos" value={settings.eventDone} onChange={(v) => set("eventDone", v)} options={[{ value: "auto", label: "Todos" }, { value: "eventos", label: "Exámenes" }, { value: "manual", label: "Ninguno" }]} />
+          </Row>
+          <Row title="Tu promedio" note={settings.average === "creditos"
+            ? "Cada materia pesa según sus créditos. Las que no tienen cuentan como 1."
+            : "Todas las materias pesan igual, tengan los créditos que tengan."}>
+            <Seg label="Cómo se calcula tu promedio" value={settings.average} onChange={(v) => set("average", v)} options={[{ value: "creditos", label: "Por créditos" }, { value: "simple", label: "Simple" }]} />
+          </Row>
+          <Row inline title="Materias ocultas" note={hiddenCount ? `${hiddenCount} en Notas, Agenda o Faltas` : "Ninguna. Las que ocultes en Notas, Agenda o Faltas se recuperan aquí."}>
+            {hiddenCount > 0 && <Button type="button" variant="outline" size="sm" onClick={onShowHidden}>Mostrar todas</Button>}
+          </Row>
+        </Group>
+      ),
+    },
+    {
+      id: "avisos", title: "Avisos", Icon: Bell, now: { on: "Activados", off: "Desactivados", bloqueado: "Bloqueados en el navegador", instalar: "Falta agregar la app al inicio", no: "No disponibles aquí" }[avisos.state],
+      body: (
+        <Group>
+          {avisos.state === "on" || avisos.state === "off" ? (
+            <SwitchRow className={rowPad} title="Planes nuevos y solicitudes de amistad" note="Te llegan a este dispositivo aunque la app esté cerrada."
+              checked={avisos.state === "on"} disabled={avisos.busy} onChange={(on) => void avisos.toggle(on).then((e) => e && toast(e))} />
+          ) : (
+            <Row title="Planes nuevos y solicitudes de amistad" note={{
+              no: "Este navegador no puede recibir avisos. Prueba con Chrome, Edge o Safari al día.",
+              instalar: "En iPhone, primero agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí.",
+              bloqueado: "Están bloqueados. Permite las notificaciones de este sitio en los ajustes del navegador y vuelve aquí.",
+            }[avisos.state]} />
+          )}
+        </Group>
+      ),
+    },
+    {
+      id: "datos", title: "Privacidad y datos", Icon: ShieldCheck, now: "Descargar, restablecer o eliminar",
+      body: <DataGroup userName={userName} userEmail={userEmail} onRelogin={logout} onReset={changed ? restore : undefined} />,
+    },
+  ]
 
-        <p className="px-1 text-center text-sm text-muted-foreground lg:text-left">Estos ajustes son de este dispositivo: en otro teléfono o computador puedes elegir otros.</p>
+  // PC: secciones a la izquierda y siempre una abierta. Celular y tablet: primero la lista; al tocar, entra la sección
+  const current = sections.find((s) => s.id === param) ?? (pc ? sections[0] : undefined)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (pc !== false || !param) return
+    window.scrollTo(0, 0)
+    heading.current?.focus({ preventScroll: true }) // lector de pantalla y teclado siguen a la pantalla nueva
+  }, [param, pc])
+  if (pc === null) return null
 
-        <DataGroup userName={userName} userEmail={userEmail} onRelogin={logout} />
+  return (
+    <div className="lg:grid lg:grid-cols-[18rem_minmax(0,42rem)] lg:items-start lg:gap-10">
+      {(pc || !current) && (
+        <div className="space-y-4 max-lg:mx-auto max-lg:max-w-xl max-lg:animate-fade-in">
+          <div className="flex items-center gap-3.5 px-1 py-1">
+            {userImage && !imgFailed ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={userImage} alt="" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} className="size-14 shrink-0 rounded-full object-cover" />
+            ) : (
+              <span aria-hidden className="brand-fill grid size-14 shrink-0 place-items-center rounded-full text-xl font-semibold">{initial}</span>
+            )}
+            <div className="min-w-0">
+              <p className="truncate text-lg font-semibold leading-tight">{userName || "Tu cuenta"}</p>
+              <p className="truncate text-sm text-muted-foreground">{userEmail || "Sin correo"}</p>
+            </div>
+          </div>
 
-        <section className="rounded-xl border bg-card p-4 pt-0 lg:hidden">{account}</section>
-      </div>
+          <nav aria-label="Secciones de Ajustes">
+            <ul className={cardList}>
+              {sections.map(({ id, title, Icon, now }) => {
+                const on = pc && current?.id === id
+                return (
+                  <li key={id}>
+                    <button type="button" onClick={() => select(id, pc === true)} aria-current={on ? "true" : undefined}
+                      className={cn("lift flex min-h-15 w-full items-center gap-3 px-4 py-2.5 text-left", on && "bg-brand/10 hover:bg-brand/10")}>
+                      <Icon aria-hidden className={cn("size-5 shrink-0", on ? "text-brand" : "text-muted-foreground")} />
+                      <span className="min-w-0 flex-1">
+                        <span className={cn("block font-medium", on && "text-brand")}>{title}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{now}</span>
+                      </span>
+                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground lg:hidden" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
+
+          <div className={cardList}>
+            <InvitameCafe />
+            <OtherApps />
+          </div>
+
+          <Button type="button" variant="outline" onClick={logout} disabled={leaving} className="h-11 w-full">
+            {leaving ? <Loader2 aria-hidden className="animate-spin" /> : <LogOut aria-hidden />}{leaving ? "Saliendo…" : "Cerrar sesión"}
+          </Button>
+          <p className="flex justify-center gap-2 text-sm text-muted-foreground">
+            <a href="/terminos.html" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center px-2 underline underline-offset-4">Términos</a>
+            <a href="/privacidad.html" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center px-2 underline underline-offset-4">Privacidad</a>
+          </p>
+        </div>
+      )}
+
+      {current && (
+        <section key={current.id} aria-labelledby="h-ajuste" className="min-w-0 space-y-4 max-lg:mx-auto max-lg:max-w-xl max-lg:animate-push lg:animate-fade-in">
+          <header className="flex min-h-11 items-center gap-1 lg:min-h-16">
+            <Button type="button" variant="ghost" size="icon" onClick={back} aria-label="Volver a Ajustes" className="-ml-2 lg:hidden"><ArrowLeft className="size-5" /></Button>
+            <h2 ref={heading} id="h-ajuste" tabIndex={-1} className="text-lg font-semibold tracking-tight lg:px-1">{current.title}</h2>
+          </header>
+          {current.body}
+        </section>
+      )}
     </div>
   )
 }
+
+type Section = { id: string; title: string; Icon: LucideIcon; /** Cómo está ahora, para saberlo sin entrar */ now: string; body: React.ReactNode }
+const cardList = "surface divide-y overflow-hidden rounded-xl border bg-card"

@@ -1,21 +1,24 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Plus, Pencil, Trash2, Mail, Phone, MapPin, Clock, Search, UserPlus, Users, ChevronRight, ArrowLeft } from "lucide-react"
+import { Plus, Pencil, Trash2, Mail, Phone, MapPin, Clock, Search, UserPlus, Users, ChevronRight, ArrowLeft, History } from "lucide-react"
 import { MultiPicker } from "./multi-picker"
+import { ImportarProfesores } from "./importar-profesores"
+import { norm, pastTeachers } from "@/lib/profesores"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { toTop } from "@/lib/use-keyboard"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/toast"
-import { subjectsOf, type ClassSession, type Subject, type Teacher } from "@/lib/horario-data"
+import { subjectsOf, type ClassSession, type SemestersMeta, type Subject, type Teacher } from "@/lib/horario-data"
 import { Avatar, CopyButton, TeacherForm, deleteTeacher, saveTeacher, slotText, teacherColor, toggleAssign, type TeacherOps } from "./teacher-parts"
 import { AsesoriasView } from "./asesorias-view"
 
 export type ProfesoresRequest = { kind: "new" } | { kind: "open"; teacherId: string }
 
 type Props = {
+  semesters: SemestersMeta
   teachers: Teacher[]
   setTeachers: TeacherOps["setTeachers"]
   subjects: Subject[]
@@ -30,11 +33,9 @@ type Props = {
   onOpenSubject: (subjectId: string) => void
 }
 
-type Dlg = { view: "detail" | "form"; teacherId?: string; fresh?: boolean; focus?: "slots" | "contact" }
+type Dlg = { view: "detail" | "form" | "import"; teacherId?: string; fresh?: boolean; focus?: "slots" | "contact" }
 
-const norm = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
-
-export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, classes, setClasses, timeLabel, nowMin, todayIdx, request, onRequestHandled, onOpenSubject }: Props) {
+export function ProfesoresTab({ semesters, teachers, setTeachers, subjects, setSubjects, classes, setClasses, timeLabel, nowMin, todayIdx, request, onRequestHandled, onOpenSubject }: Props) {
   const ops: TeacherOps = { subjects, setSubjects, setTeachers, setClasses }
   const [mode, setMode] = useState<"directorio" | "asesorias">("directorio")
   const [dlg, setDlg] = useState<Dlg | null>(null)
@@ -52,8 +53,9 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
   }, [request, onRequestHandled])
 
   const sorted = useMemo(() => [...teachers].sort((a, b) => a.name.localeCompare(b.name, "es")), [teachers])
-  const shown = query.trim() ? sorted.filter((t) => norm(`${t.name} ${t.role ?? ""} ${subjectsOf(t.id, subjects).map((s) => s.name).join(" ")}`).includes(norm(query.trim()))) : sorted
+  const shown = query.trim() ? sorted.filter((t) => norm(`${t.name} ${subjectsOf(t.id, subjects).map((s) => s.name).join(" ")}`).includes(norm(query.trim()))) : sorted
   const current = dlg?.teacherId ? teachers.find((t) => t.id === dlg.teacherId) : undefined
+  const past = useMemo(() => pastTeachers(semesters, teachers), [semesters, teachers])
   const close = () => setDlg(null)
   useSheetBack(dlg !== null, close)
   const open = (next: Dlg) => setDlg(next)
@@ -75,6 +77,16 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
     open({ view: "detail", teacherId: id, fresh: !current })
   }
 
+  function importTeachers(list: Teacher[]) {
+    const ids = list.map((t) => t.id)
+    setTeachers((prev) => [...prev, ...list.filter((t) => !prev.some((x) => x.id === t.id))])
+    close()
+    toast(list.length === 1 ? `${list[0].name} ya está en este semestre.` : `${list.length} profesores importados.`, () => {
+      setTeachers((prev) => prev.filter((t) => !ids.includes(t.id)))
+      setSubjects((prev) => prev.map((s) => (s.teacherIds?.some((x) => ids.includes(x)) ? { ...s, teacherIds: s.teacherIds.filter((x) => !ids.includes(x)) } : s)))
+    })
+  }
+
   /* ── tarjeta de la lista ── */
   const card = (t: Teacher) => {
     const own = subjectsOf(t.id, subjects)
@@ -88,7 +100,7 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
             {t.slots && t.slots.length > 0 && <Clock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Tiene asesorías" />}
           </span>
           <span className={cn("block truncate text-sm", own.length ? "text-muted-foreground" : "text-muted-foreground/60")}>
-            {[t.role, own.map((s) => s.name).join(", ") || "Sin materia"].filter(Boolean).join(" · ")}
+            {own.map((s) => s.name).join(", ") || "Sin materia"}
           </span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground/50 transition group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
@@ -98,7 +110,17 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
 
   /* ── contenido del diálogo ── */
   let body: React.ReactNode = null
-  if (dlg?.view === "form") {
+  if (dlg?.view === "import") {
+    body = (
+      <>
+        <DialogHeader className="pr-10">
+          <DialogTitle>Traer de otros semestres</DialogTitle>
+          <DialogDescription>Elige a quiénes quieres en este semestre. Vienen con su correo, teléfono y oficina; después los asignas a tus materias.</DialogDescription>
+        </DialogHeader>
+        <ImportarProfesores past={past} onImport={importTeachers} onCancel={close} />
+      </>
+    )
+  } else if (dlg?.view === "form") {
     body = (
       <>
         {/* Al editar no hay título: la cabecera es la misma de la ficha, para no perder el sitio */}
@@ -106,7 +128,7 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
           <DialogTitle>{current ? "Editar profesor" : "Nuevo profesor"}</DialogTitle>
           <DialogDescription>{current ? "Cambia sus datos o las materias que da." : "Solo el nombre es obligatorio; lo demás lo puedes completar después."}</DialogDescription>
         </DialogHeader>
-        <TeacherForm key={`${current?.id ?? "new"}-${dlg?.focus ?? ""}`} teacher={current} focus={dlg?.focus} subjects={subjects} timeLabel={timeLabel} onSave={onSave}
+        <TeacherForm key={`${current?.id ?? "new"}-${dlg?.focus ?? ""}`} teacher={current} focus={dlg?.focus} subjects={subjects} timeLabel={timeLabel} onSave={onSave} onImport={!current && past.length ? () => open({ view: "import" }) : undefined}
           onCancel={() => (current ? open({ view: "detail", teacherId: current.id }) : close())} />
       </>
     )
@@ -129,7 +151,6 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
             <Avatar name={t.name} color={color} size="size-12" />
             <div className="min-w-0 flex-1">
               <DialogTitle className="line-clamp-2 break-words text-lg leading-snug">{t.name || "Sin nombre"}</DialogTitle>
-              {t.role && <span className="mt-0.5 inline-block rounded-full bg-foreground/10 px-2 py-0.5 text-xs font-medium text-foreground/80">{t.role}</span>}
             </div>
             <button type="button" onClick={() => open({ view: "form", teacherId: t.id })} aria-label="Editar profesor" title="Editar"
               className="tap mr-6 grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.07] hover:text-foreground">
@@ -208,7 +229,10 @@ export function ProfesoresTab({ teachers, setTeachers, subjects, setSubjects, cl
           <div className="mx-auto mb-4 grid size-14 place-items-center rounded-xl bg-foreground/10"><Users className="size-6" /></div>
           <h3 className="text-lg font-semibold">Aún no tienes profesores</h3>
           <p className="mx-auto mt-1 mb-5 max-w-xs text-sm text-muted-foreground">Guarda su correo, teléfono y horario de asesorías para tenerlos a un toque. Después los asignas a sus materias.</p>
-          <Button onClick={() => open({ view: "form" })}><UserPlus className="size-4" />Agregar primer profesor</Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => open({ view: "form" })}><UserPlus className="size-4" />Agregar primer profesor</Button>
+            {past.length > 0 && <Button variant="outline" onClick={() => open({ view: "import" })}><History className="size-4" />Traer de otros semestres</Button>}
+          </div>
         </div>
       ) : (
         <>
