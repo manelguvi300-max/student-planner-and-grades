@@ -12,6 +12,7 @@ import { clearOfflineCache } from "@/components/sw-register"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { CalendarioDialog } from "@/components/calendario-dialog"
 import { IconTile } from "@/components/ui/icon-tile"
 import { Seg } from "@/components/ui/seg"
 import { SwitchRow } from "@/components/ui/switch"
@@ -24,7 +25,7 @@ import type { Avisos } from "@/lib/use-avisos"
 import { useToast } from "@/components/toast"
 import { useParam } from "@/lib/use-param"
 import { useWide } from "@/lib/use-wide"
-import { conectar, desconectar, enAndroid, verWidgets, widgetsConectados } from "@/lib/android"
+import { calendarioNativo, conectar, desconectar, enAndroid, verWidgets, widgetsConectados } from "@/lib/android"
 
 const rowPad = "px-4 py-4 sm:px-5"
 
@@ -185,9 +186,10 @@ type Props = {
   onPromedio: () => void
   /** El mismo selector de semestre del menú */
   semester: React.ReactNode
+  semesterId: string
 }
 
-export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCount, onShowHidden, onPromedio, semester }: Props) {
+export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCount, onShowHidden, onPromedio, semester, semesterId }: Props) {
   const toast = useToast()
   const [imgFailed, setImgFailed] = useState(false)
   const { settings, set, reset } = useSettings()
@@ -195,6 +197,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
   const pc = useWide(1024)
   const [leaving, setLeaving] = useState(false)
   const [conWidgets, setConWidgets] = useState(widgetsConectados)
+  const [calOpen, setCalOpen] = useState(false)
   const initial = (userName || userEmail || "?").trim().charAt(0).toUpperCase()
   const changed = (Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]).some((k) => k !== "customColors" && settings[k] !== DEFAULT_SETTINGS[k])
   const t = (m: number) => minutesToLabel(m, settings.timeFormat)
@@ -327,14 +330,20 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
       ),
     },
     ...(enAndroid() ? [{
-      id: "widgets", title: "Widgets", Icon: LayoutGrid, now: conWidgets ? "Activados" : "Sin activar",
+      id: "widgets", title: calendarioNativo() ? "Widgets y calendario" : "Widgets", Icon: LayoutGrid, now: conWidgets ? "Activados" : "Sin activar",
       body: (
         <Group>
           <Row inline title="Widgets en tu pantalla de inicio" note={conWidgets ? "Elige cuáles agregar. Se actualizan solos." : "Tu próxima clase, entregas, notas y faltas sin abrir la app."}>
             <Button type="button" variant="outline" size="sm" onClick={() => { if (conWidgets) verWidgets(); else conectar().then(() => setConWidgets(true), () => toast("No se pudo conectar. Revisa tu internet e intenta de nuevo.")) }}>{conWidgets ? "Ver widgets" : "Activar"}</Button>
           </Row>
+          {calendarioNativo() && (
+            <Row inline title="Calendario del celular" note="Tus clases y pendientes en tu calendario de siempre. Se actualizan solos.">
+              <Button type="button" variant="outline" size="sm" onClick={() => setCalOpen(true)}>Abrir</Button>
+            </Row>
+          )}
+          {calOpen && <CalendarioDialog semester={semesterId} onClose={() => { setCalOpen(false); setConWidgets(widgetsConectados()) }} />}
           {conWidgets && (
-            <Row inline title="Dejar de mostrar mis datos" note="Los widgets de este celular dejan de actualizarse.">
+            <Row inline title="Dejar de mostrar mis datos" note="Los widgets y el calendario de este celular dejan de actualizarse.">
               <Button type="button" variant="outline" size="sm" onClick={() => desconectar().then(() => setConWidgets(false), () => toast("No se pudo desactivar. Revisa tu internet e intenta de nuevo."))}>Desactivar</Button>
             </Row>
           )}

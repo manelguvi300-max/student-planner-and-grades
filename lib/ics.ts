@@ -1,5 +1,7 @@
 // Exporta eventos a un archivo .ics: se abre con Google Calendar, Apple Calendar, Outlook… sin cuentas ni permisos.
 
+import { addDays, dateOf, weekdayOf } from "./social"
+
 export type IcsEvent = {
   uid: string
   title: string
@@ -70,9 +72,11 @@ export function googleCalendarUrl(e: IcsEvent) {
   return `https://calendar.google.com/calendar/render?${q}`
 }
 
-/** Fecha (YYYY-MM-DD) de la próxima vez que cae el día de la semana `day` (0 = lunes), contando hoy. */
-export function nextWeekday(day: number) {
-  const d = new Date(); d.setHours(0, 0, 0, 0)
-  d.setDate(d.getDate() + ((day + 1 - d.getDay() + 7) % 7)) // getDay: 0 = domingo
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+/** Semanas que cubre un rango de fechas, contando la última aunque no esté completa. */
+export const weeksBetween = (desde: string, hasta: string) => Math.ceil((Math.round((dateOf(hasta).getTime() - dateOf(desde).getTime()) / 864e5) + 1) / 7)
+
+/** Una clase del día `day` (0 = lunes) entre dos fechas: cuándo es la primera y cuántas veces se da. null: no alcanza a darse. */
+export function weeklyIn(day: number, desde: string, hasta: string) {
+  const date = addDays(desde, (day - weekdayOf(desde) + 7) % 7)
+  return date > hasta ? null : { date, weeklyCount: weeksBetween(date, hasta) }
 }

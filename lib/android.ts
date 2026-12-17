@@ -5,7 +5,7 @@ export const ANDROID_ID = "app.vercel.misemestre"
 /** El instalador que se descarga de la web: copia de android/app/build/outputs/apk/release/app-release.apk */
 export const APK = "/mi-semestre.apk"
 /** La versión de ese instalador: la misma de android/app/build.gradle (lo comprueba lib/android.check.ts) */
-export const VERSION = { codigo: 6, nombre: "1.5" }
+export const VERSION = { codigo: 7, nombre: "1.6" }
 /** Con la versión en el nombre, el celular no lo confunde con uno que ya había bajado */
 export const ARCHIVO = `mi-semestre-${VERSION.nombre}.apk`
 /** Clase que esconde la descarga dentro de la app y en iPhone; la marca la pone app/layout.tsx antes de pintar */
@@ -31,9 +31,18 @@ export async function conectar() {
 }
 /** La app pide el permiso de avisos y vuelve a /?avisos=1. La 1.0 no sabe hacerlo: Chrome vuelve a /?avisos=actualizar. */
 export const pedirPermisoAvisos = () => abrir("avisos", { browser_fallback_url: `${window.location.origin}/?tab=amigos&avisos=actualizar` }, "misemestreavisos")
+/** El calendario propio dentro del calendario del celular existe desde la 1.6. */
+export const calendarioNativo = () => { try { return enAndroid() && Number(localStorage.getItem("ms.app")) >= 7 } catch { return false } }
+/** La app lo pone (o lo actualiza) con las clases entre esas fechas, y ahí mismo deja verlo o quitarlo. Usa la misma clave de los widgets; si este celular no tiene, se crea. */
+export async function abrirCalendario(rango: { desde: string; hasta: string }) {
+  if (widgetsConectados()) return abrir("calendario", rango, "misemestrecalendario")
+  const { id, clave } = await conectarWidgets()
+  localStorage.setItem(KEY, id)
+  abrir("calendario", { clave, ...rango }, "misemestrecalendario")
+}
 export const verWidgets = () => abrir("widgets")
 
-/** Al cerrar sesión o desde Ajustes: los widgets de este celular dejan de recibir datos. */
+/** Al cerrar sesión o desde Ajustes: los widgets y el calendario de este celular dejan de recibir datos. */
 export async function desconectar() {
   const id = localStorage.getItem(KEY)
   if (!id) return

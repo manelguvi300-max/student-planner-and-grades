@@ -1,15 +1,17 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
-import { Plus, Download, CalendarPlus, Ellipsis, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, Share2, Users, AlertTriangle, Ticket } from "lucide-react"
+import { Plus, CalendarPlus, ChevronRight, FileText, Ellipsis, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, Share2, AlertTriangle, Ticket } from "lucide-react"
 import { ArmarHorario, type PlanPick } from "./armar-horario"
 import { pickDefaultColor } from "./materias-tab"
 import { withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
 import type { SavedPlan } from "@/lib/schedule-planner"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useSheetBack } from "@/lib/use-sheet-back"
-import { downloadIcs, nextWeekday } from "@/lib/ics"
+import { downloadIcs, weeklyIn } from "@/lib/ics"
 import { Button } from "@/components/ui/button"
+import { IconTile } from "@/components/ui/icon-tile"
+import { CalendarioDialog, type Rango } from "@/components/calendario-dialog"
 import {
   DAYS,
   DAY_SHORT,
@@ -82,7 +84,6 @@ type Props = {
   plans: PlanView[]
   onOpenPlan: (p: Plan) => void
   onCode: (w: CodeWindow) => void
-  onCompare: () => void
   /** Para la ficha de cada materia: dónde se ve y la ventana «Créditos y promedio» */
   hidden: HiddenMap
   onToggleHidden: (view: keyof HiddenMap, subjectId: string) => void
@@ -104,7 +105,7 @@ function useNowMinutes() {
   return now
 }
 
-export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, exams, kinds, onNavigate, setExams, setAbsences, setSubjectConfigs, semesters, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, onCompare, hidden, onToggleHidden, onPromedio }: Props) {
+export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, exams, kinds, onNavigate, setExams, setAbsences, setSubjectConfigs, semesters, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, hidden, onToggleHidden, onPromedio }: Props) {
   const { settings } = useSettings()
   const toast = useToast()
   const PX_PER_HOUR = ROW_PX[settings.rowHeight]
@@ -342,21 +343,24 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     document.title = title
   }
 
-  /** Cada clase como evento semanal (16 semanas, lo típico de un semestre; se puede recortar en el calendario). */
-  function exportIcs() {
-    downloadIcs("horario.ics", classes.map((c) => {
-      const subject = subjects.find((s) => s.id === c.subjectId)
-      return {
-        uid: c.id, title: subject?.name ?? "Clase", date: nextWeekday(c.day), startMin: c.startTime, endMin: c.endTime,
-        location: c.room || undefined, description: c.group ? `Grupo ${c.group}` : undefined, weeklyCount: 16,
-      }
+  /** Cada clase como evento semanal entre las fechas elegidas, en un archivo que abre cualquier calendario. */
+  function exportIcs({ desde, hasta }: Rango) {
+    downloadIcs("horario.ics", classes.flatMap((c) => {
+      const subject = subjects.find((s) => s.id === c.subjectId), when = weeklyIn(c.day, desde, hasta)
+      return when ? [{
+        uid: c.id, title: subject?.name ?? "Clase", ...when, startMin: c.startTime, endMin: c.endTime,
+        location: c.room || undefined, description: c.group ? `Grupo ${c.group}` : undefined,
+      }] : []
     }))
+    toast("Abre el archivo para agregarlo a tu calendario.")
   }
+  const [calOpen, setCalOpen] = useState(false)
 
-  // «menu»: en el celular, el botón ⋯ junta Armar horario y Exportar en una sola hoja
+  // «menu»: en el celular, el botón ⋯ junta Armar horario y Compartir en una sola hoja
   const [exportOpen, setExportOpenState] = useState<false | "export" | "menu">(false)
   const setExportOpen = (o: boolean) => setExportOpenState(o ? "export" : false)
   useSheetBack(!!exportOpen, () => setExportOpen(false))
+  const pick = (run: () => void) => { setExportOpen(false); setTimeout(run, 250) } // la hoja se cierra antes de abrir lo siguiente
   const [resetAsk, setResetAsk] = useState(false) // confirmación de «Empezar de cero» en la tarjeta de armar horario
 
   /** Pasa la propuesta elegida a Mi semestre: reutiliza las materias que ya existen (mismo vínculo o nombre), crea las que faltan
@@ -419,28 +423,39 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{exportOpen === "menu" ? "Tu horario" : "Compartir horario"}</DialogTitle>
-            <DialogDescription>{exportOpen === "menu" ? "Compáralo, compártelo o ármalo de nuevo." : "Pásaselo a un amigo, llévalo a tu calendario o guárdalo en PDF."}</DialogDescription>
+            <DialogDescription>{exportOpen === "menu" ? "Compártelo o llévalo contigo." : "Pásaselo a un amigo o llévalo contigo."}</DialogDescription>
           </DialogHeader>
-          <div className="divide-y overflow-hidden rounded-lg border">
+          {/* Como la hoja de compartir del celular: a dónde va, en una sola fila */}
+          <div className="grid grid-cols-3 gap-2">
             {[
-              ...(exportOpen === "menu" ? [{ Icon: Users, title: "Comparar con amigos", sub: "Clases en común y horas libres a la vez.", run: onCompare }] : []),
-              { Icon: Share2, title: "Compartir con un código", sub: "Quien lo pegue copia tu horario completo.", run: () => onCode({ kind: "compartir" }) },
-              ...(exportOpen === "menu" ? [{ Icon: CalendarCog, title: "Armar horario", sub: "Desde la oferta de tu universidad, sin cruces.", run: () => setPlanning(true) }] : []),
-              { Icon: CalendarPlus, title: "Agregar a mi calendario", sub: "Google, Apple u Outlook. Se repite 16 semanas.", run: exportIcs },
-              { Icon: Download, title: "Guardar como PDF", sub: "Para imprimir o enviar como archivo.", run: exportPdf },
+              { Icon: Share2, title: "Código", sub: "para un amigo", run: () => onCode({ kind: "compartir" }) },
+              { Icon: CalendarPlus, title: "Calendario", sub: "el que ya usas", run: () => setCalOpen(true) },
+              { Icon: FileText, title: "PDF", sub: "para imprimir", run: exportPdf },
             ].map(({ Icon, title, sub, run }) => (
-              <button key={title} type="button" onClick={() => { setExportOpen(false); setTimeout(run, 250) }}
-                className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 active:bg-muted">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand"><Icon className="size-5" /></span>
-                <span className="min-w-0">
-                  <span className="block font-semibold">{title}</span>
-                  <span className="block text-muted-foreground">{sub}</span>
+              <button key={title} type="button" onClick={() => pick(run)}
+                className="lift flex min-w-0 flex-col items-center gap-2 rounded-xl border bg-card px-1 py-4 text-center">
+                <IconTile Icon={Icon} />
+                <span className="min-w-0 max-w-full">
+                  <span className="block font-semibold max-[22rem]:text-[13px]">{title}</span>
+                  <span className="block text-xs text-muted-foreground">{sub}</span>
                 </span>
               </button>
             ))}
           </div>
+          {/* Cambiar el horario es otra cosa: va aparte. En PC tiene su propio botón */}
+          {exportOpen === "menu" && (
+            <button type="button" onClick={() => pick(() => setPlanning(true))} className="lift flex min-h-15 w-full items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left">
+              <IconTile Icon={CalendarCog} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Armar otro horario</span>
+                <span className="block text-xs text-muted-foreground">Con la oferta de tu universidad</span>
+              </span>
+              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            </button>
+          )}
         </DialogContent>
       </Dialog>
+      {calOpen && <CalendarioDialog semester={semesters.activeId} onClose={() => setCalOpen(false)} onFile={exportIcs} />}
       {/* Cabecera */}
       <header className={cn("flex items-end justify-between gap-3 max-sm:gap-0", view !== "semana" && "max-md:sr-only")}>
         <div className="min-w-0">
@@ -473,7 +488,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                 </button>
               ))}
             </div>
-            <Button onClick={() => setExportOpenState("menu")} variant="outline" size="icon" aria-label="Más opciones: comparar, compartir o armar el horario" className="size-11">
+            <Button onClick={() => setExportOpenState("menu")} variant="outline" size="icon" aria-label="Más opciones: compartir o armar el horario" className="size-11">
               <Ellipsis className="size-5" />
             </Button>
           </div>

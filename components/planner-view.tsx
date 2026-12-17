@@ -643,7 +643,6 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               plans={api.plans}
               onOpenPlan={(plan) => openPlan({ plan })}
               onCode={openCode}
-              onCompare={() => go("amigos")}
               hidden={hiddenSubjectsByTab}
               onToggleHidden={toggleHidden}
               onPromedio={openPromedio}
@@ -702,6 +701,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               onShowHidden={() => setHiddenSubjectsByTab(NO_HIDDEN)}
               onPromedio={openPromedio}
               semester={semesterSwitcher()}
+              semesterId={semesters.activeId}
             />
           </TabsContent>
         </Tabs>

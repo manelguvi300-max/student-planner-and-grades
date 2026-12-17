@@ -30,7 +30,7 @@ final class Modelo {
         float parte(LocalDateTime t) { return f.equals(t.toLocalDate()) ? Math.max(0, Math.min(1, (min(t) - c.ini) / (float) Math.max(1, c.fin - c.ini))) : 0; }
     }
 
-    final String nombre, semestre;
+    final String nombre, semestre, semestreId;
     final boolean h12;
     final int[] acento = {0xFF4B53C2, 0xFF98A7FA}; // claro, oscuro
     final List<Clase> clases = new ArrayList<>();
@@ -52,6 +52,7 @@ final class Modelo {
         fecha = LocalDate.parse(j.getString("fecha"));
         nombre = j.optString("nombre");
         semestre = j.optString("semestre");
+        semestreId = j.optString("sid");
         h12 = j.optBoolean("h12");
         JSONArray a = j.optJSONArray("acento");
         for (int i = 0; i < 2 && a != null; i++) acento[i] = color(a.optString(i), acento[i]);

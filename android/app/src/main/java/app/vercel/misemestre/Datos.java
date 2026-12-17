@@ -123,7 +123,7 @@ final class Datos {
             int r = h.getResponseCode();
             if (!clave.equals(prefs(c).getString("clave", null))) return; // se conectó otra cuenta mientras tanto
             if (r == 401) prefs(c).edit().clear().apply(); // se desconectó desde la web
-            if (r != 200) return;
+            if (r != 200) { if (r == 401) Calendario.poner(c); return; }
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             try (InputStream i = h.getInputStream()) {
                 byte[] t = new byte[8192];
@@ -142,5 +142,6 @@ final class Datos {
         } finally {
             if (h != null) h.disconnect();
         }
+        Calendario.poner(c);
     }
 }

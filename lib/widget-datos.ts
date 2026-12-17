@@ -47,6 +47,7 @@ export function datosWidget(p: PlannerState, social: Social | null, nombre: stri
     v: 1,
     fecha: hoy,
     nombre: nombre.trim().split(/\s+/)[0] ?? "",
+    sid: sem.activeId,
     semestre: sem.list.find((s) => s.id === sem.activeId)?.name ?? "",
     h12: ajustes.timeFormat === "12h",
     acento: ACENTO[ajustes.accent] ?? ACENTO.indigo,

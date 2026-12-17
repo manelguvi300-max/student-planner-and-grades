@@ -17,7 +17,7 @@ import {
 } from "@/lib/horario-data"
 import { ColorPicker, TIPO_NOTA, TipoMateria, pickDefaultColor } from "./materias-tab"
 
-const DURATIONS = [60, 90, 120, 180]
+const DURATIONS = [60, 120, 180]
 const durLabel = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`)
 
 /** null = cerrado; con `cls` se edita esa clase; sin `cls` se crea una nueva en ese día/hora. */
@@ -198,7 +198,7 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
             const on = days.includes(i)
             return (
               <button key={name} type="button" onClick={() => toggleDay(i)} aria-pressed={on} aria-label={name} title={name}
-                className={cn("grid h-11 place-items-center rounded-md border text-sm font-semibold transition-colors", on ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
+                className={cn("grid h-11 place-items-center rounded-md border text-sm font-semibold transition-colors max-[22rem]:text-xs", on ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
                 {DAY_SHORT[i]}
               </button>
             )
@@ -216,23 +216,23 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
             </div>
             <div className="space-y-1">
               <Label htmlFor={`${uid}-end`} className="text-sm font-normal text-muted-foreground">Termina</Label>
-              {/* con una duración fija se calcula sola; con «Otra hora» se elige */}
+              {/* con una duración fija se calcula sola; con «Otra» se elige */}
               <ClockField boxed id={`${uid}-end`} value={end < 24 * 60 ? end : null} label={timeLabel} onChange={(m) => setDur(m - start)} disabled={!customEnd} />
             </div>
           </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Duración">
+          <div className="grid grid-cols-4 gap-2" role="group" aria-label="Duración">
             {DURATIONS.map((m) => {
               const on = !customEnd && dur === m
               return (
                 <button key={m} type="button" onClick={() => { setDur(m); setCustomEnd(false) }} aria-pressed={on}
-                  className={cn("h-10 rounded-full border px-4 text-sm font-medium tabular-nums transition-colors pointer-coarse:h-11", on ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
+                  className={cn("h-10 rounded-full border px-1 text-sm font-medium tabular-nums transition-colors pointer-coarse:h-11", on ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
                   {durLabel(m)}
                 </button>
               )
             })}
             <button type="button" onClick={() => setCustomEnd(true)} aria-pressed={customEnd}
-              className={cn("h-10 rounded-full border px-4 text-sm font-medium transition-colors pointer-coarse:h-11", customEnd ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
-              Otra hora
+              className={cn("h-10 rounded-full border px-1 text-sm font-medium transition-colors pointer-coarse:h-11", customEnd ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
+              Otra
             </button>
           </div>
           {!timeOk && <p className="text-sm text-destructive">La clase debe terminar después de empezar y antes de medianoche.</p>}

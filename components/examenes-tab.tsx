@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import {
   Plus, Trash2, Users, User, FileText, Presentation, Handshake, Puzzle, ListChecks, PackageCheck, Tag, StickyNote, ChevronDown,
   ChevronLeft, ChevronRight, Pencil, Check, CircleAlert,
-  ClipboardList, SlidersHorizontal, X, CalendarPlus, CalendarDays, Clock, BookOpen, Type, Percent, Repeat,
+  ClipboardList, Shapes, SlidersHorizontal, X, CalendarPlus, CalendarDays, Clock, BookOpen, Type, Percent, Repeat,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -68,6 +68,8 @@ type KindsApi = {
   create: (name: string, color: KindColor) => string
   update: (id: string, name: string, color: KindColor) => void
   remove: (id: string) => void
+  /** Cuántos eventos hay de cada tipo */
+  uses: Record<string, number>
 }
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
@@ -137,19 +139,25 @@ const COLOR_NAMES: Record<KindColor, string> = {
   rose: "Rojo", orange: "Naranja", amber: "Ámbar", emerald: "Verde", sky: "Azul", indigo: "Índigo", violet: "Violeta", slate: "Gris",
 }
 
-/** Categorías como fila de chips + «Nueva». Las propias se pueden renombrar, recolorear o borrar desde el mismo panelito. */
-function KindPicker({ value, onChange, api }: { value: string; onChange: (id: string) => void; api: KindsApi }) {
-  const list = allKinds(api.kinds)
+/**
+ * Tipo: una fila más del formulario. Al crear, los tipos salen abiertos en dos columnas, primero los que más usas; al elegir, se
+ * recogen en la fila. Los propios se pueden renombrar, recolorear o borrar desde aquí mismo.
+ */
+function KindPicker({ value, onChange, api, startOpen }: { value: string; onChange: (id: string) => void; api: KindsApi; startOpen: boolean }) {
+  const list = allKinds(api.kinds).sort((a, b) => (api.uses[b.id] ?? 0) - (api.uses[a.id] ?? 0))
+  const [unfolded, setUnfolded] = useState(startOpen)
+  const head = useRef<HTMLButtonElement>(null)
+  const uid = useId()
   const current = list.find((k) => k.id === value)
+  const CurrentIcon = KIND_ICON[value] ?? Tag
   const [panel, setPanel] = useState<null | "new" | "edit">(null)
   const [name, setName] = useState("")
   const [color, setColor] = useState<KindColor>("indigo")
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState("")
-  // en el celular los tipos van en una fila que se desliza: al abrir un evento, su tipo queda a la vista
-  const row = useRef<HTMLDivElement>(null)
-  useEffect(() => { row.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: "nearest", inline: "center" }) }, [])
 
+  // al recoger, el foco pasa a la fila: el botón que se tocó ya no está
+  const fold = () => { setPanel(null); setUnfolded(false); head.current?.focus({ preventScroll: true }) }
   const open = (mode: "new" | "edit") => {
     setPanel(mode); setConfirming(false); setError("")
     setName(mode === "edit" ? current?.name ?? "" : "")
@@ -161,41 +169,52 @@ function KindPicker({ value, onChange, api }: { value: string; onChange: (id: st
     if (list.some((k) => k.id !== (panel === "edit" ? value : "") && k.name.toLowerCase() === n.toLowerCase())) return setError("Ya existe una con ese nombre.")
     if (panel === "edit") api.update(value, n, color)
     else onChange(api.create(n, color))
-    setPanel(null)
+    fold()
   }
 
   return (
-    <fieldset className="min-w-0 space-y-2">
-      <div className="flex items-center justify-between">
-        <legend className="text-sm font-medium">Tipo</legend>
-        {current && !current.builtin && panel === null && (
-          <button type="button" onClick={() => open("edit")} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-            <Pencil className="size-3.5" />Editar «{current.name}»
-          </button>
-        )}
-      </div>
+    <div>
+      <button ref={head} type="button" onClick={() => (unfolded ? fold() : setUnfolded(true))} aria-expanded={unfolded} aria-controls={`${uid}-kinds`}
+        className="flex min-h-12 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-muted/50 pointer-coarse:min-h-13">
+        <span aria-hidden className="grid w-5 shrink-0 place-items-center text-muted-foreground"><Shapes className="size-4" /></span>
+        <span className="w-16 shrink-0 text-muted-foreground">Tipo</span>
+        <span className="flex min-w-0 flex-1 items-center justify-end gap-2 font-medium" style={{ color: ink(current?.color ?? "slate") }}>
+          <CurrentIcon aria-hidden className="size-4 shrink-0" /><span className="truncate">{current?.name ?? "Evento"}</span>
+        </span>
+        <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", unfolded && "rotate-180")} />
+      </button>
 
-      {/* Celular: una sola fila que se desliza de lado (como los filtros de Gmail o Calendar), así el título queda a la vista sobre el teclado */}
-      <div ref={row} role="radiogroup" aria-label="Tipo de evento" className="no-scrollbar flex gap-2 max-sm:-mx-4 max-sm:-my-1 max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 sm:flex-wrap">
-        {list.map((k) => {
-          const on = value === k.id
-          const Icon = on ? Check : KIND_ICON[k.id] ?? Tag
-          return (
-            <button key={k.id} type="button" role="radio" aria-checked={on} onClick={() => { onChange(k.id); setPanel(null) }}
-              className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm transition-colors pointer-coarse:h-11", on ? "font-semibold" : "border-input bg-card text-muted-foreground hover:text-foreground")}
-              style={on ? { background: tint(k.color, 14), color: ink(k.color), borderColor: tint(k.color, 70) } : undefined}>
-              <Icon className="size-4 shrink-0" style={on ? undefined : { color: KIND_COLORS[k.color] }} />{k.name}
+      {unfolded && !panel && (
+        <div id={`${uid}-kinds`} className="animate-fade-in border-t p-2">
+          <div role="radiogroup" aria-label="Tipo de evento" className="grid max-h-[16.5rem] grid-cols-2 gap-1 overflow-y-auto">
+            {list.map((k) => {
+              const on = value === k.id
+              const Icon = KIND_ICON[k.id] ?? Tag
+              return (
+                <button key={k.id} type="button" role="radio" aria-checked={on} onClick={() => { onChange(k.id); fold() }}
+                  className={cn("flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm leading-tight max-[22rem]:gap-1.5 max-[22rem]:px-1.5 max-[22rem]:text-[13px] transition-colors", on ? "font-semibold" : "hover:bg-muted")}
+                  style={on ? { background: tint(k.color, 16), color: ink(k.color) } : undefined}>
+                  <Icon aria-hidden className="size-4 shrink-0" style={on ? undefined : { color: KIND_COLORS[k.color] }} />
+                  <span className="min-w-0 flex-1 hyphens-auto break-words">{k.name}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="mt-1 flex gap-1 border-t pt-1">
+            <button type="button" onClick={() => open("new")} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium text-brand transition-colors hover:bg-muted">
+              <Plus aria-hidden className="size-4 shrink-0" />Nuevo tipo
             </button>
-          )
-        })}
-        <button type="button" onClick={() => open("new")} aria-expanded={panel === "new"}
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-input px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground pointer-coarse:h-11">
-          <Plus className="size-4" />Nuevo tipo
-        </button>
-      </div>
+            {current && !current.builtin && (
+              <button type="button" onClick={() => open("edit")} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <Pencil aria-hidden className="size-4 shrink-0" /><span className="truncate">Editar «{current.name}»</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {panel && (
-        <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
+        <div className="space-y-3 border-t bg-muted/40 p-3">
           <p className="text-sm font-medium">{panel === "new" ? "Nuevo tipo de evento" : "Editar tipo"}</p>
           <Input value={name} onChange={(e) => { setName(e.target.value); setError("") }} maxLength={20} autoFocus={autoFocusText()} placeholder="Laboratorio, Asesoría, Quiz…" aria-label="Nombre del tipo" aria-invalid={Boolean(error)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); apply() } }} />
@@ -213,7 +232,7 @@ function KindPicker({ value, onChange, api }: { value: string; onChange: (id: st
             <div className="flex flex-wrap items-center gap-2">
               <span className="mr-auto text-sm text-muted-foreground">Sus eventos pasan a «Actividad».</span>
               <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(false)}>Cancelar</Button>
-              <Button type="button" size="sm" variant="destructive" onClick={() => { api.remove(value); onChange("actividad"); setPanel(null) }}>Eliminar tipo</Button>
+              <Button type="button" size="sm" variant="destructive" onClick={() => { api.remove(value); onChange("actividad"); fold() }}>Eliminar tipo</Button>
             </div>
           ) : (
             <div className="flex items-center gap-2">
@@ -230,11 +249,11 @@ function KindPicker({ value, onChange, api }: { value: string; onChange: (id: st
           )}
         </div>
       )}
-    </fieldset>
+    </div>
   )
 }
 
-function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind = "examen", onSave, onCancel, onDelete, calendarUrl }: {
+function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind,  onSave, onCancel, onDelete, calendarUrl }: {
   subjects: Subject[]
   kindsApi: KindsApi
   initial?: Exam
@@ -250,7 +269,7 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind = "exa
   const [title, setTitle] = useState(initial?.title ?? "")
   const [date, setDate] = useState(initial?.date ?? defaultDate ?? ymd(new Date()))
   const [time, setTime] = useState(initial?.time ?? "")
-  const [kind, setKind] = useState<string>(initial?.kind ?? defaultKind)
+  const [kind, setKind] = useState<string>(initial?.kind ?? defaultKind ?? "examen")
   const [group, setGroup] = useState<Exam["group"]>(initial?.group ?? "individual")
   const [weight, setWeight] = useState(initial?.weight ? String(initial.weight) : "")
   const [notes, setNotes] = useState(initial?.notes ?? "")
@@ -287,10 +306,9 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind = "exa
   const sub = getSubject(subjects, subjectId)
   return (
     <form onSubmit={submit} className="space-y-4">
-      <KindPicker value={kind} onChange={setKind} api={kindsApi} />
-
-      {/* Lo esencial, en una sola tarjeta: qué, de qué materia y cuándo */}
+      {/* Lo esencial, en una sola tarjeta: qué es, de qué materia y cuándo */}
       <FieldGroup>
+        <KindPicker value={kind} onChange={setKind} api={kindsApi} startOpen={!initial && !defaultKind} />
         <FieldRow icon={<Type />}>
           <Input id="exam-title" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Título" placeholder={`Título, p. ej. «${TITLE_EXAMPLE[kind] ?? findKind(kindsApi.kinds, kind).name}»`} maxLength={60} className={BARE} />
         </FieldRow>
@@ -698,6 +716,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
   }
   const kindsApi: KindsApi = {
     kinds,
+    uses: savedExams.reduce<Record<string, number>>((n, e) => ({ ...n, [e.kind]: (n[e.kind] ?? 0) + 1 }), {}),
     create: (name, color) => { const id = `k_${crypto.randomUUID().slice(0, 8)}`; setKinds((p) => [...p, { id, name, color }]); return id },
     update: (id, name, color) => setKinds((p) => p.map((k) => (k.id === id ? { ...k, name, color } : k))),
     remove: (id) => { setKinds((p) => p.filter((k) => k.id !== id)); setExams((p) => p.map((e) => (e.kind === id ? { ...e, kind: "actividad" } : e))) },

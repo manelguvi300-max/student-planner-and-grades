@@ -9,6 +9,13 @@
     </style>
     <!-- Mientras abre la web: el mismo fondo, sin destello blanco -->
     <style name="Tema.Inicio" parent="Tema" />
+    <!-- Una ventanita sobre la app -->
+    <style name="Tema.Ventana" parent="Tema">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
     <style name="T"><item name="android:layout_width">wrap_content</item><item name="android:layout_height">wrap_content</item><item name="android:textColor">@color/tinta</item><item name="android:maxLines">1</item><item name="android:ellipsize">end</item><item name="android:includeFontPadding">false</item></style>
     <style name="T.Titulo"><item name="android:textSize">15sp</item><item name="android:fontFamily">sans-serif-medium</item></style>
     <style name="T.Sub"><item name="android:textSize">13sp</item><item name="android:textColor">@color/suave</item></style>

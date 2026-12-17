@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Solo escribir: pone las clases en un calendario propio y no lee los demás -->
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- Cambiar el widget justo cuando empieza o termina una clase -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -59,6 +61,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="misemestreavisos" />
+            </intent-filter>
+        </activity>
+
+        <!-- Tu semestre en el calendario del celular. Con esquema propio, como el de los avisos: existe desde la 1.6 -->
+        <activity android:name=".Calendario" android:exported="true" android:theme="@style/Tema.Ventana">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="misemestrecalendario" />
             </intent-filter>
         </activity>
 

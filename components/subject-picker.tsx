@@ -91,7 +91,7 @@ export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, no
       {open && (
         // tocar la lista no le quita el foco al campo (así no se cierra antes de elegir)
         <div className={cn("animate-fade-in overflow-hidden rounded-lg border bg-card", bare && "mb-3")} onMouseDown={(e) => e.preventDefault()}>
-          <ul id={`${uid}-list`} role="listbox" aria-label="Materias" className="max-h-56 overflow-y-auto p-1">
+          <ul id={`${uid}-list`} role="listbox" aria-label="Materias" className={cn("max-h-56 overflow-y-auto p-1", onCreate && "pb-0")}>
             {showNone && (
               <li role="none"><button id={optId(0)} type="button" role="option" aria-selected={none} tabIndex={-1} onClick={() => choose("")} className={cn(row(0, none), "text-muted-foreground")}>
                 <Dot /><span className="min-w-0 flex-1 truncate">{noneLabel}</span>
@@ -111,7 +111,7 @@ export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, no
               </li>
             )}
             {onCreate && (
-              <li role="none" className="sticky bottom-0 -mx-1 -mb-1 border-t bg-card p-1">
+              <li role="none" className="sticky bottom-0 -mx-1 border-t bg-card p-1">
                 <button id={optId(count - 1)} type="button" role="option" aria-selected={false} tabIndex={-1} onClick={create} className={row(count - 1, true)}>
                   <Plus aria-hidden className="size-4 shrink-0" />{query.trim() ? <>Crear «{query.trim()}»</> : "Nueva materia"}
                 </button>
