@@ -13,7 +13,7 @@ export type Statement = Obj & { id: string; timestamp: string }
 /** Quién, sin decir quién: un código que siempre es el mismo para la cuenta y del que no se puede sacar el usuario.
  *  ponytail: depende de BETTER_AUTH_SECRET; si esa clave se cambia, lo registrado antes queda sin dueño. */
 export function actorOf(userId: string): string {
-  const secret = process.env.BETTER_AUTH_SECRET
+  const secret = process.env.BETTER_AUTH_SECRET || process.env.AUTH_SECRET || process.env.BETTER_AUTH_SECRETS // los nombres que acepta Better Auth
   if (!secret) throw new Error("Falta BETTER_AUTH_SECRET")
   return createHmac("sha256", secret).update(`xapi:${userId}`).digest("hex").slice(0, 32)
 }
