@@ -3,7 +3,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useDeferredValue, useSyncExternalStore, type ReactNode, type RefObject } from "react"
 import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, FocusClock, FocusPill } from "@/components/focus"
 import { LogoMark } from "@/app/components/logo-mark"
-import { CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Contact, Users, Pencil, ChevronRight, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react"
+import { CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Contact, Users, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react"
 import { clearOfflineCache } from "@/components/sw-register"
 import { useAvisos } from "@/lib/use-avisos"
 import { setTracking, trackStudy } from "@/lib/actividad"
@@ -45,24 +45,25 @@ const SettingsTab = dynamic(tabLoaders.ajustes, { loading: TabSkeleton })
 const AmigosTab = dynamic(tabLoaders.amigos, { loading: TabSkeleton })
 const CodeDialogs = dynamic(tabLoaders.codigos)
 const PlanDialog = dynamic(tabLoaders.plan)
+const PromedioSheet = dynamic(() => import("@/components/materias-opciones").then((m) => m.PromedioSheet))
 
 type NavItem = { value: string; label: string; icon: LucideIcon }
-// Escritorio: lista completa (atajos 1–9 y 0). Notas, Faltas, Profesores y Mis materias van bajo el título «Materias».
+// Escritorio: lista completa (atajos 1–9 y 0). Mis materias, Notas, Faltas y Profesores van bajo el título «Materias».
 const NAV_ITEMS: NavItem[] = [
   { value: "hoy", label: "Hoy", icon: House },
   { value: "horario", label: "Horario", icon: CalendarDays },
   { value: "examenes", label: "Agenda", icon: ClipboardList },
   { value: "enfoque", label: "Enfoque", icon: Timer },
   { value: "amigos", label: "Amigos", icon: Users },
+  { value: "materias", label: "Mis materias", icon: BookOpen },
   { value: "notas", label: "Notas", icon: BookCheck },
   { value: "faltas", label: "Faltas", icon: UserX },
   { value: "profesores", label: "Profesores", icon: Contact },
-  { value: "materias", label: "Mis materias", icon: BookOpen },
   { value: "ajustes", label: "Ajustes", icon: Settings },
 ]
 const TAB_KEYS = NAV_ITEMS.map((n) => n.value)
 // Todo lo que se lleva por materia: en el celular es un solo destino («Materias») con selector arriba
-const MATERIAS_GROUP = ["notas", "faltas", "profesores", "materias"]
+const MATERIAS_GROUP = ["materias", "notas", "faltas", "profesores"]
 // Materias y Profesores las muestra HorarioTab (comparten con el horario la ventana de clase)
 const HORARIO_HOST = ["horario", "materias", "profesores"]
 const nav = (v: string) => NAV_ITEMS.find((n) => n.value === v)!
@@ -326,6 +327,9 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
     })
   }
 
+  const [promedio, setPromedio] = useState<boolean | null>(null) // «Créditos y promedio»: null = aún no se ha abierto
+  const openPromedio = () => setPromedio(true)
+
   const hiddenCount = Object.values(hiddenSubjectsByTab).reduce((n, ids) => n + ids.length, 0)
 
   // Aviso de conexión: sin red la app sigue abierta y los cambios se envían al volver
@@ -343,7 +347,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   if (!inSettings) beforeSettings.current = tab
   // en móvil/tablet «Materias» queda activo en Notas, Faltas, Profesores y Mis materias, y vuelve a la última que viste
   const inMaterias = MATERIAS_GROUP.includes(tab)
-  const lastMaterias = useRef("notas")
+  const lastMaterias = useRef("materias")
   if (inMaterias) lastMaterias.current = tab
   const isActive = (value: string) => value === tab || (value === "notas" && inMaterias)
   // Al tocar una sección, la barra responde al instante y el contenido nuevo se arma justo después, sin
@@ -406,9 +410,19 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
 
   const mainRef = useRef<HTMLElement>(null) // el menú lateral la desliza al contraerse (ver Rail)
 
-  const semesterSwitcher = (
-    <SemesterSwitcher className="max-w-28 sm:max-w-44 lg:max-w-full" semesters={semesters} activeSubjectCount={subjects.length}
-      onSwitch={(id) => { setPlanning(false); switchSemester(id) }}
+  // al cambiar de semestre se avisa cuál se ve ahora, con la vuelta a la mano
+  const switchRef = useRef(switchSemester)
+  switchRef.current = switchSemester
+  function changeSemester(id: string) {
+    if (id === semesters.activeId) return
+    const from = semesters.list.find((s) => s.id === semesters.activeId), to = semesters.list.find((s) => s.id === id)
+    setPlanning(false)
+    switchSemester(id)
+    toast(`Ahora ves el semestre ${to?.name}.`, () => switchRef.current(semesters.activeId), `Volver a ${from?.name}`)
+  }
+  const semesterSwitcher = (sidebar = false) => (
+    <SemesterSwitcher className="max-sm:max-w-32" sidebar={sidebar} semesters={semesters} activeSubjectCount={subjects.length}
+      onSwitch={changeSemester}
       onCreate={(name) => { createSemester(name); setPlanning(false); go("horario") }} // semestre nuevo = horario vacío: Horario muestra las formas de llenarlo
       onRename={renameSemester} onDelete={deleteSemester} />
   )
@@ -466,7 +480,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
                 <p className="text-xs text-muted-foreground">Tu agenda de la universidad</p>
               </div>
             </div>
-            <div inert={rail} className={cn("-mt-1 mb-3 px-1 rail:pointer-events-none", railFade)}>{semesterSwitcher}</div>
+            <div className="-mt-1 mb-2">{semesterSwitcher(true)}</div>
             <nav aria-label="Secciones" className="-m-1 flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden p-1 *:shrink-0 short:gap-0">
               {NAV_ITEMS.filter((n) => !MATERIAS_GROUP.includes(n.value) && n.value !== "ajustes").map((item) => navButton(item, false, rail))}
               <p className={cn("mt-3 mb-0.5 px-3 text-xs font-semibold text-muted-foreground", railFade)}>Materias</p>
@@ -488,7 +502,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
             <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight tight:text-base">{TITLES[tab] ?? "Mi semestre"}</p>
             {focus.run && tab !== "enfoque" && <FocusPill run={focus.run} onOpen={() => focus.setOpen(true)} />}
             {/* en el celular, mientras corre el enfoque su reloj ocupa el sitio del semestre */}
-            <div className={cn("contents", focus.run && tab !== "enfoque" && "max-sm:hidden")}>{semesterSwitcher}</div>
+            <div className={cn("contents", focus.run && tab !== "enfoque" && "max-sm:hidden")}>{semesterSwitcher()}</div>
             <button type="button" onClick={() => go("amigos")} aria-current={tab === "amigos" ? "page" : undefined} aria-label={api.pending ? `Amigos, ${api.pending} por responder` : "Amigos"}
               className={cn("relative grid size-11 shrink-0 place-items-center rounded-full transition-colors", tab === "amigos" ? "bg-brand/10 text-brand" : "text-muted-foreground")}>
               <Users className="size-[22px]" />
@@ -551,11 +565,12 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
 
         {MATERIAS_GROUP.includes(view) && (
           <div className="mb-4 lg:hidden">
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1 tight:flex tight:flex-wrap" role="group" aria-label="Qué ver de tus materias">
+            {/* cada botón mide según su texto: los cuatro caben hasta en 320 px */}
+            <div className="flex gap-0.5 rounded-xl bg-muted p-1 tight:flex-wrap" role="group" aria-label="Qué ver de tus materias">
               {/* solo texto: con la letra grande del teléfono, un icono al lado cortaría «Profesores» */}
-              {[{ v: "notas", label: "Notas" }, { v: "faltas", label: "Faltas" }, { v: "profesores", label: "Profesores" }].map(({ v, label }) => (
+              {[{ v: "materias", label: "Materias" }, { v: "notas", label: "Notas" }, { v: "faltas", label: "Faltas" }, { v: "profesores", label: "Profesores" }].map(({ v, label }) => (
                 <button key={v} type="button" aria-pressed={tab === v} onClick={() => go(v, true)}
-                  className={cn("flex h-11 min-w-0 items-center justify-center rounded-lg px-1 text-sm font-semibold transition-colors tight:flex-auto tight:px-3", tab === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
+                  className={cn("flex h-11 min-w-0 flex-auto items-center justify-center rounded-lg px-1 text-sm font-semibold transition-colors max-[359px]:px-0 max-[359px]:text-[13px] tight:px-3", tab === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
                   <span className="truncate">{label}</span>
                 </button>
               ))}
@@ -605,6 +620,9 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               onOpenPlan={(plan) => openPlan({ plan })}
               onCode={openCode}
               onCompare={() => go("amigos")}
+              hidden={hiddenSubjectsByTab}
+              onToggleHidden={toggleHidden}
+              onPromedio={openPromedio}
             />
           </TabsContent>
           <TabsContent value="notas" className="animate-rise">
@@ -617,7 +635,8 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               setSubjectConfigs={setSubjectConfigs}
               hiddenSubjects={hiddenSubjectsByTab.notas}
               onToggleHidden={(id) => toggleHidden("notas", id)}
-              onGoMaterias={() => go("materias")}
+              onGoMaterias={(id) => go("materias", false, id)}
+              onPromedio={openPromedio}
             />
           </TabsContent>
           <TabsContent value="examenes" className="animate-rise">
@@ -643,7 +662,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               setSubjectConfigs={setSubjectConfigs}
               hiddenSubjects={hiddenSubjectsByTab.faltas}
               onToggleHidden={(id) => toggleHidden("faltas", id)}
-              onGoMaterias={() => go("materias")}
+              onGoMaterias={(id) => go("materias", false, id)}
             />
           </TabsContent>
           <TabsContent value="amigos" className="animate-rise">
@@ -657,25 +676,17 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               avisos={avisos}
               hiddenCount={hiddenCount}
               onShowHidden={() => setHiddenSubjectsByTab(NO_HIDDEN)}
+              onPromedio={openPromedio}
+              semester={semesterSwitcher()}
             />
           </TabsContent>
         </Tabs>
-
-        {/* Celular: la lista de materias (color, créditos, profesores) se edita desde aquí; en PC está en la barra lateral */}
-        {(view === "notas" || view === "faltas") && subjects.length > 0 && (
-          <button type="button" onClick={() => go("materias")}
-            className="mt-6 flex min-h-13 w-full items-center gap-3 rounded-xl border bg-card px-4 text-left font-medium transition-colors active:bg-muted lg:hidden">
-            <Pencil aria-hidden className="size-4 text-muted-foreground" />
-            <span className="flex-1">Editar materias</span>
-            <span className="num text-sm text-muted-foreground">{subjects.length}</span>
-            <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-          </button>
-        )}
 
         <footer className={cn("mt-10 text-center text-xs text-muted-foreground", !viewInSettings && "hidden")}>
           <p>Por Manuel Gutiérrez. Todos los derechos reservados.</p>
         </footer>
 
+        {promedio !== null && <PromedioSheet open={promedio} onClose={() => setPromedio(false)} subjects={subjects} setSubjects={setSubjects} grades={grades} hiddenNotas={hiddenSubjectsByTab.notas} />}
         {codeWin && <CodeDialogs open={codeWin.open} window={codeWin.w} onClose={closeCode} api={api} subjects={subjects} semesters={semesters} hasClasses={classes.length > 0} onImport={importSchedule} />}
         {planWin && <PlanDialog open={planWin.open} window={planWin.w} api={api} mine={myBlocks(subjects, classes)} onClose={() => setPlanWin((p) => p && { ...p, open: false })} onToast={toast} />}
 

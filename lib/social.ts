@@ -39,7 +39,7 @@ export type Block = { day: number; start: number; end: number; name?: string; ro
 export type SchedulePack = { subjects: Subject[]; classes: ClassSession[] }
 /** Deja solo esos datos, campo por campo: lo que se agregue después a una materia o clase no viaja sin querer. */
 export const packed = (subjects: Subject[], classes: ClassSession[]): SchedulePack => ({
-  subjects: subjects.map(({ id, name, bg, border, credits }) => ({ id, name, bg, border, credits })),
+  subjects: subjects.map(({ id, name, bg, border, credits, extra }) => ({ id, name, bg, border, credits, extra })),
   classes: classes.filter((c) => subjects.some((s) => s.id === c.subjectId))
     .map(({ id, subjectId, day, startTime, endTime, group, room }) => ({ id, subjectId, day, startTime, endTime, group, room })),
 })

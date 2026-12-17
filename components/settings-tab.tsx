@@ -11,6 +11,7 @@ import { clearOfflineCache } from "@/components/sw-register"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Seg } from "@/components/ui/seg"
 import { SwitchRow } from "@/components/ui/switch"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { authClient } from "@/lib/auth-client"
@@ -21,26 +22,6 @@ import type { Avisos } from "@/lib/use-avisos"
 import { useToast } from "@/components/toast"
 import { useParam } from "@/lib/use-param"
 import { useWide } from "@/lib/use-wide"
-
-type Opt<T extends string> = { value: T; label: string; icon?: typeof Sun }
-
-/** Selector segmentado: en el celular ocupa todo el ancho, con opciones iguales y fáciles de acertar. */
-function Seg<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: Opt<T>[]; label: string }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="grid shrink-0 auto-cols-fr grid-flow-col gap-0.5 rounded-lg bg-muted p-1 tight:grid-flow-row">
-      {options.map((o) => {
-        const on = o.value === value
-        return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-            className={cn("flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors pointer-coarse:h-11", on ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
-            {o.icon && <o.icon aria-hidden className="size-4" />}
-            {o.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
 
 const rowPad = "px-4 py-4 sm:px-5"
 
@@ -198,9 +179,12 @@ type Props = {
   avisos: Avisos
   hiddenCount: number
   onShowHidden: () => void
+  onPromedio: () => void
+  /** El mismo selector de semestre del menú */
+  semester: React.ReactNode
 }
 
-export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCount, onShowHidden }: Props) {
+export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCount, onShowHidden, onPromedio, semester }: Props) {
   const toast = useToast()
   const [imgFailed, setImgFailed] = useState(false)
   const { settings, set, reset } = useSettings()
@@ -281,9 +265,10 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
       ),
     },
     {
-      id: "agenda", title: "Agenda y notas", Icon: ListChecks, now: `Promedio ${settings.average === "creditos" ? "por créditos" : "simple"}`,
+      id: "agenda", title: "Semestre, notas y agenda", Icon: ListChecks, now: `Promedio ${settings.average === "creditos" ? "por créditos" : "con todas igual"}`,
       body: (
         <Group>
+          <Row inline title="Semestre" note="Cada uno guarda aparte sus materias, notas, agenda y faltas.">{semester}</Row>
           <Row title="Marcar eventos como hechos" note={{
             auto: "Todos, al pasar su hora. Si algo no lo hiciste, lo desmarcas.",
             eventos: "Al pasar su hora, menos las tareas y entregas: esas las marcas tú.",
@@ -291,12 +276,10 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
           }[settings.eventDone]}>
             <Seg label="Qué eventos se marcan solos" value={settings.eventDone} onChange={(v) => set("eventDone", v)} options={[{ value: "auto", label: "Todos" }, { value: "eventos", label: "Exámenes" }, { value: "manual", label: "Ninguno" }]} />
           </Row>
-          <Row title="Tu promedio" note={settings.average === "creditos"
-            ? "Cada materia pesa según sus créditos. Las que no tienen cuentan como 1."
-            : "Todas las materias pesan igual, tengan los créditos que tengan."}>
-            <Seg label="Cómo se calcula tu promedio" value={settings.average} onChange={(v) => set("average", v)} options={[{ value: "creditos", label: "Por créditos" }, { value: "simple", label: "Simple" }]} />
+          <Row inline title="Tu promedio" note={`Qué materias cuentan y cuánto pesa cada una. Ahora: ${settings.average === "creditos" ? "por créditos" : "todas igual"}.`}>
+            <Button type="button" variant="outline" size="sm" onClick={onPromedio}>Elegir</Button>
           </Row>
-          <Row inline title="Materias ocultas" note={hiddenCount ? `${hiddenCount} en Notas, Agenda o Faltas` : "Ninguna. Las que ocultes en Notas, Agenda o Faltas se recuperan aquí."}>
+          <Row inline title="Materias ocultas" note={hiddenCount ? `${hiddenCount} en Notas, Agenda o Faltas` : "Ninguna. Puedes ocultarlas al final de Notas, Faltas o Agenda, o desde la ficha de cada materia."}>
             {hiddenCount > 0 && <Button type="button" variant="outline" size="sm" onClick={onShowHidden}>Mostrar todas</Button>}
           </Row>
         </Group>

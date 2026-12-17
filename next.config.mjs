@@ -6,10 +6,11 @@ const live = preview ? ' https://vercel.live' : ''
 // Política de contenido: qué puede cargar la página. Los scripts en línea siguen permitidos porque Next los usa en
 // cada respuesta (con nonces habría que renderizar todo en el servidor en cada visita, más lento); aun así se bloquean
 // scripts de otros sitios, plugins, envíos a otros dominios y que otra página meta la app en un marco.
-// pdf.js viene de cdnjs con su huella SRI (lib/schedule-planner.ts); la foto de perfil, de Google.
+// pdf.js y el motor que lee fotos (WebAssembly: 'wasm-unsafe-eval') vienen de cdnjs con su huella SRI (lib/schedule-planner.ts,
+// lib/ocr.worker.ts); la foto de perfil, de Google.
 const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com${live}${dev ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com${live}${dev ? " 'unsafe-eval'" : ''}`,
   `style-src 'self' 'unsafe-inline'${live}`,
   `img-src 'self' data: blob: https://*.googleusercontent.com${preview ? ' https://vercel.live https://vercel.com' : ''}`,
   `font-src 'self' data:${preview ? ' https://vercel.live https://assets.vercel.com' : ''}`,

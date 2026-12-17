@@ -4,13 +4,14 @@
 // - Todo lo demás (API, guardados, inicio de sesión): siempre a la red, nunca se guarda.
 const STATIC = "ms-static-v1"
 const PAGES = "ms-pages-v1"
+const OCR = "ms-ocr-v1" // el lector de fotos de la oferta (lo guarda lib/ocr.worker.ts)
 
 self.addEventListener("install", () => self.skipWaiting())
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => ![STATIC, PAGES].includes(k)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => ![STATIC, PAGES, OCR].includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   )
 })
@@ -21,14 +22,15 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url)
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return
 
-  if (url.pathname.startsWith("/_next/static/") || /^\/(icon|apple-icon)/.test(url.pathname)) {
+  if (url.pathname.startsWith("/_next/static/") || /^\/(icon|apple-icon|ocr\/ort-)/.test(url.pathname)) {
     event.respondWith(
       caches.open(STATIC).then(async (cache) => {
         const hit = await cache.match(req)
-        if (hit) return hit
-        const res = await fetch(req)
-        if (res.ok) cache.put(req, res.clone())
-        return res
+        const res = hit ?? (await fetch(req))
+        if (!hit && res.ok) cache.put(req, res.clone())
+        // Todos los workers usan el mismo archivo y se distinguen por lo que va tras el «#». Una respuesta guardada trae la
+        // dirección del primero que la pidió, y el segundo haría el trabajo del otro: sin dirección propia, vale la pedida.
+        return req.destination === "worker" ? new Response(res.body, { status: res.status, headers: res.headers }) : res
       })
     )
     return

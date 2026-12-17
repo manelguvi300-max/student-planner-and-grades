@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import {
   Plus, Trash2, Users, User, FileText, Presentation, Handshake, Puzzle, ListChecks, PackageCheck, Tag, StickyNote, ChevronDown,
-  ChevronLeft, ChevronRight, Eye, Pencil, Check, CircleAlert,
+  ChevronLeft, ChevronRight, Pencil, Check, CircleAlert,
   ClipboardList, SlidersHorizontal, X, CalendarPlus, CalendarDays, Clock, BookOpen, Type, Percent, Repeat,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, useDirty,
 } from "@/components/ui/dialog"
 import { SubjectPicker } from "@/components/subject-picker"
+import { MateriasVisibles } from "@/components/materias-opciones"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
 import { ClockField } from "@/components/ui/clock-field"
 import { useSheetBack } from "@/lib/use-sheet-back"
@@ -429,7 +430,7 @@ type StripDay = { date: string; label: string; num: number; today: boolean; coun
 function WeekStrip({ days, active, onPick }: { days: StripDay[]; active: string | null; onPick: (date: string) => void }) {
   return (
     <nav aria-label="Próximos 7 días"
-      className="tight:hidden sticky top-[var(--appbar-h)] z-20 -mx-4 border-b bg-background px-3 py-2 sm:-mx-6 sm:px-5 lg:static lg:mx-0 lg:rounded-xl lg:border lg:bg-card lg:p-3">
+      className="tight:hidden sticky top-[var(--appbar-h)] z-20 -mx-4 border-b bg-background px-3 py-2 sm:-mx-6 sm:px-5 lg:static lg:mx-0 lg:flex-1 lg:rounded-xl lg:border lg:bg-card lg:p-3">
       <p className="mb-2 hidden font-semibold lg:block">Próximos 7 días</p>
       <div className="grid grid-cols-7 gap-1">
         {days.map((d) => (
@@ -689,7 +690,6 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
   const closeDialog = () => setDialog((d) => ({ ...d, open: false }))
   useSheetBack(dialog.open, closeDialog)
   useSheetBack(filtersOpen, () => setFiltersOpen(false))
-  const hiddenSubjectsList = subjects.filter((s) => hiddenSubjects.includes(s.id))
 
   function save(data: Omit<Exam, "id" | "done"> & { id?: string }) {
     if (data.id) {
@@ -849,8 +849,9 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
 
   return (
     <>
-    <div className={cn("flex flex-col gap-4 pb-20 animate-fade-in md:pb-0", viewMode === "list" && "lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-8 lg:gap-y-5")}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:col-start-1">
+    {/* en PC, una sola columna centrada: con pocos eventos, la columna lateral quedaba vacía y todo se veía a la izquierda */}
+    <div className="flex w-full flex-col gap-4 pb-20 animate-fade-in md:pb-0 lg:mx-auto lg:max-w-4xl lg:gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-xl font-semibold tracking-tight max-lg:sr-only lg:text-2xl">Agenda</h2>
         <div className="flex shrink-0 items-center gap-2 tight:shrink tight:flex-wrap">
           <div className="flex items-center gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver la agenda">
@@ -877,10 +878,10 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
         <p className="w-full text-muted-foreground">{subtitle}</p>
       </div>
 
-      {/* Panel lateral en PC (próximos 7 días); en móvil y tablet la franja queda fija arriba */}
-      <div className="contents lg:sticky lg:top-10 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:flex lg:flex-col lg:gap-4">
+      {/* En PC, resumen y próximos 7 días uno al lado del otro; en móvil y tablet la franja queda fija arriba */}
+      <div className="contents lg:flex lg:gap-4 lg:empty:hidden">
         {viewMode === "list" && own.length > 0 && (
-          <div className="surface hidden rounded-xl border bg-card p-4 lg:block">
+          <div className="surface hidden flex-1 flex-col justify-center rounded-xl border bg-card p-4 lg:flex">
             <div className="grid grid-cols-3 gap-3">
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">Próximo</p>
@@ -895,7 +896,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
                 <p className="text-lg font-semibold leading-tight"><CountUp value={doneCount} /><span className="text-sm font-normal text-muted-foreground"> de {own.length}</span></p>
               </div>
             </div>
-            <div role="progressbar" aria-label="Eventos hechos" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={own.length} className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+            <div role="progressbar" aria-label="Eventos hechos" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={own.length} className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted">
               <div className="bar-fill h-full rounded-full bg-success" style={{ width: `${(doneCount / own.length) * 100}%` }} />
             </div>
           </div>
@@ -905,7 +906,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
 
       {/* Filtros: un solo botón; lo activo se ve como chips que se pueden quitar */}
       {canFilter && filterCount > 0 && (
-        <div className="flex flex-wrap items-center gap-2 lg:col-start-1">
+        <div className="flex flex-wrap items-center gap-2">
           {activeKinds.map((id) => {
             const k = findKind(kinds, id)
             return (
@@ -932,7 +933,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
         </div>
       )}
 
-      <div className="min-w-0 lg:col-start-1">
+      <div className="min-w-0">
         {viewMode === "calendar" ? (
           <CalendarView exams={shown.filter((e) => !e.plan)} plans={(activeKinds.length && !activeKinds.includes(PLAN_KIND.id)) || (activeSubjects.length && !activeSubjects.includes(NONE)) ? [] : plans} subjects={subjects} kinds={kinds} renderExam={(e) => card(e, { overdue: e.date < todayStr && !e.done })} onAdd={openNew} />
         ) : visible.length === 0 ? (
@@ -1009,20 +1010,9 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
         )}
       </div>
 
-      {/* Materias ocultas en esta vista */}
-      {hiddenSubjectsList.length > 0 && (
-        <div className="space-y-2 lg:col-start-1">
-          <p className="px-1 text-sm font-medium text-muted-foreground">Materias ocultas en esta vista</p>
-          <div className="flex flex-wrap gap-2">
-            {hiddenSubjectsList.map((s) => (
-              <button key={s.id} type="button" onClick={() => onToggleHidden(s.id)}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-input bg-card px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                <Eye aria-hidden className="size-4" /><span className="size-2.5 rounded-full" style={{ background: s.border }} />Mostrar {s.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      <div>
+        <MateriasVisibles where="Agenda" subjects={subjects} hidden={hiddenSubjects} onToggle={onToggleHidden} note="Apaga las que no quieras ver aquí. Sus eventos siguen guardados." />
+      </div>
 
       <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} subjects={filterSubjects} kinds={filterKinds}
         subjectCount={subjectCount} kindCount={kindCount} hasNone={Boolean(subjectCount[NONE])} selSubjects={activeSubjects} selKinds={activeKinds}

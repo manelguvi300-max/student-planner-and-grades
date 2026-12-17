@@ -19,7 +19,8 @@ import {
   goalPlan,
   resolveDone,
   absenceStatus,
-  GLOBAL_CONFIG_KEY,
+  generalRule,
+  isSideActivity,
   averageOf,
   clashesOf,
   coveredWeight,
@@ -46,7 +47,7 @@ type Props = {
   /** Cambia de vista; `ver` = id del elemento al que hay que llevar */
   onNavigate: (tab: string, ver?: string) => void
   onFocus: () => void
-  /** Abre «Armar horario» (desde el PDF de la universidad) */
+  /** Abre «Armar horario» (desde la oferta de la universidad, en PDF o fotos) */
   onPlan: () => void
   /** Planes con amigos: van en la lista del día */
   plans: PlanView[]
@@ -133,8 +134,8 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const eventColor = (e: Exam) => getSubject(subjects, e.subjectId)?.border ?? KIND_COLORS[findKind(kinds, e.kind).color]
 
   // notas: la misma cifra que «Tu promedio» en Notas (promedio de los acumulados, por créditos o simple según Ajustes),
-  // sin contar las materias ocultas en Notas; lo calificado va como dato secundario
-  const notas = averageOf(subjects.filter((s) => !hiddenNotas.includes(s.id)), grades, settings.average === "creditos")
+  // solo con las materias que cuentan; lo calificado va como dato secundario
+  const notas = averageOf(subjects, grades, settings.average === "creditos", hiddenNotas)
 
   // Para atender: lo atrasado de la agenda, faltas y notas. Siempre con una etiqueta de texto, no solo color.
   type Alert = { id: string; level: "bad" | "warn"; tag: string; title: string; text?: string; tab: string; ver: string }
@@ -144,7 +145,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   }
   let absRisk = 0, absLost = 0, gradeRisk = 0
   for (const s of subjects) {
-    const st = absenceStatus(subjectConfigs[s.id], subjectConfigs[GLOBAL_CONFIG_KEY], absences.filter((a) => a.subjectId === s.id))
+    const st = absenceStatus(subjectConfigs[s.id], generalRule(s, subjectConfigs), absences.filter((a) => a.subjectId === s.id))
     if (st.remaining !== null) {
       if (st.cancelled) { absLost++; alerts.push({ id: `f${s.id}`, level: "bad", tag: "Perdida por faltas", title: s.name, tab: "faltas", ver: s.id }) }
       else if (st.atRisk) {
@@ -153,7 +154,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
         alerts.push({ id: `f${s.id}`, level: "warn", tag: "Faltas", title: s.name, text, tab: "faltas", ver: s.id })
       }
     }
-    if (hiddenNotas.includes(s.id)) continue
+    if (hiddenNotas.includes(s.id) || isSideActivity(s)) continue
     const g = grades[s.id] ?? []
     if (coveredWeight(g) > 0) {
       const plan = goalPlan(g, PASSING_GRADE)
@@ -174,14 +175,14 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
         <div className="mx-auto mt-6 flex max-w-xs flex-col gap-2 sm:max-w-none sm:flex-row sm:justify-center">
           <button type="button" onClick={onPlan}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground transition-opacity hover:opacity-90">
-            <FileUp className="size-5" /> Armar con el PDF
+            <FileUp className="size-5" /> Armar con PDF o fotos
           </button>
           <button type="button" onClick={() => onNavigate("horario")}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-input bg-card px-5 font-medium transition-colors hover:bg-muted">
             <Plus className="size-5" /> Agregar clases a mano
           </button>
         </div>
-        <p className="mx-auto mt-3 max-w-sm text-xs text-muted-foreground">El PDF es la oferta de horarios que publica tu universidad; la app te propone combinaciones sin cruces.</p>
+        <p className="mx-auto mt-3 max-w-sm text-xs text-muted-foreground">Sirve la oferta de horarios que publica tu universidad, en PDF o en fotos. La app te propone combinaciones sin cruces.</p>
       </section>
     )
   }

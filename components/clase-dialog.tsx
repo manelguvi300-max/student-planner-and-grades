@@ -1,7 +1,7 @@
 "use client"
 
 import { useId, useMemo, useState } from "react"
-import { Trash2, TriangleAlert, Home, UserRound, Clock } from "lucide-react"
+import { BookOpen, Trash2, TriangleAlert, Home, Repeat2, UserRound, Clock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -15,7 +15,7 @@ import {
   DAYS, DAY_SHORT, getSubject, teachersOf, subjectVars,
   type ClassSession, type ColorSwatch, type Subject, type Teacher,
 } from "@/lib/horario-data"
-import { ColorPicker, pickDefaultColor } from "./materias-tab"
+import { ColorPicker, TIPO_NOTA, TipoMateria, pickDefaultColor } from "./materias-tab"
 
 const DURATIONS = [60, 90, 120, 180]
 const durLabel = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`)
@@ -32,6 +32,8 @@ type Props = {
   classes: ClassSession[]
   setClasses: React.Dispatch<React.SetStateAction<ClassSession[]>>
   timeLabel: (min: number) => string
+  /** Va a la ficha de la materia (créditos, color, profesores…) */
+  onOpenSubject: (subjectId: string) => void
 }
 
 export function ClaseDialog({ state, onClose, ...rest }: Props) {
@@ -45,7 +47,7 @@ export function ClaseDialog({ state, onClose, ...rest }: Props) {
   )
 }
 
-function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects, classes, setClasses, timeLabel }: Omit<Props, "state"> & { state: ClassDialogState }) {
+function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects, classes, setClasses, timeLabel, onOpenSubject }: Omit<Props, "state"> & { state: ClassDialogState }) {
   const editing = state.cls
   const toast = useToast()
   const initialDur = editing ? editing.endTime - editing.startTime : 120
@@ -67,6 +69,9 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
     return t.length === 1 ? t[0].id : undefined // un solo profesor → ya queda asignado
   })
   const [creating, setCreating] = useState(subjects.length === 0)
+  // se abrió desde una clase o una materia: la lista solo sale si tocas «Cambiar»
+  const [picking, setPicking] = useState(!subjects.some((s) => s.id === subjectId))
+  const [newExtra, setNewExtra] = useState(false)
   const [newName, setNewName] = useState("")
   const [newColor, setNewColor] = useState<ColorSwatch>(() => pickDefaultColor(subjects))
   const uid = useId()
@@ -106,10 +111,11 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
     const name = newName.trim()
     if (!name) return
     const id = crypto.randomUUID()
-    setSubjects((prev) => [...prev, { id, name, bg: newColor.bg, border: newColor.border }])
+    setSubjects((prev) => [...prev, { id, name, bg: newColor.bg, border: newColor.border, extra: newExtra || undefined }])
     setSubjectId(id)
     setTeacherId(undefined)
     setCreating(false)
+    setPicking(false)
     setNewName("")
   }
 
@@ -136,12 +142,13 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="contents">
       <DialogHeader className="space-y-1">
         <DialogTitle>{editing ? "Editar clase" : "Nueva clase"}</DialogTitle>
-        <DialogDescription>{editing ? "Cambia lo que necesites y guarda." : "Elige la materia, los días y la hora. Puedes crear varias a la vez."}</DialogDescription>
+        <DialogDescription>{editing ? "Cambia lo que necesites y guarda." : subject ? "Elige los días y la hora. Puedes crear varias a la vez." : "Elige la materia, los días y la hora. Puedes crear varias a la vez."}</DialogDescription>
       </DialogHeader>
 
       {/* Vista previa en vivo */}
-      <div aria-hidden className="subject-fill rounded-lg border p-3" style={subjectVars(subject)}>
-        <p className="truncate font-semibold">{subject?.name ?? "Elige una materia"}</p>
+      <div className="space-y-1">
+      <div className="subject-fill rounded-lg border p-3" style={subjectVars(subject)}>
+        <p className="line-clamp-2 font-semibold">{subject?.name ?? "Elige una materia"}</p>
         <p className="text-sm tabular-nums opacity-80">
           {days.length ? days.map((d) => DAY_SHORT[d]).join(" · ") : "Sin día"} · {timeOk ? `${timeLabel(start)} – ${timeLabel(end)}` : "Hora inválida"}
         </p>
@@ -149,26 +156,35 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
           <p className="truncate text-sm opacity-80">{[!perDay && room.trim(), group.trim() && `Grupo ${group.trim()}`, teacher?.name].filter(Boolean).join(" · ")}</p>
         )}
       </div>
+      {subject && !picking && (
+        <div className="-mb-2 flex flex-wrap justify-between gap-x-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setPicking(true)} className="-ml-2 text-muted-foreground"><Repeat2 className="size-4" />Cambiar materia</Button>
+          {editing && snap === initialSnap && <Button type="button" variant="ghost" size="sm" onClick={() => { onClose(); onOpenSubject(subject.id) }} className="-mr-2 text-muted-foreground"><BookOpen className="size-4" />Ver la materia</Button>}
+        </div>
+      )}
+      </div>
 
       {/* Materia: se escribe en el campo y se elige de la lista (o se crea) */}
-      {section("Materia", null, (
+      {picking && section("Materia", null, (
         <div className="space-y-2">
           {!creating && (
-            <SubjectPicker subjects={subjects} value={subjectId} onChange={pickSubject}
+            <SubjectPicker subjects={subjects} value={subjectId} onChange={(id) => { pickSubject(id); setPicking(false) }}
               hint={(s) => { const n = classes.filter((c) => c.subjectId === s.id).length; return n ? `${n} clase${n === 1 ? "" : "s"}` : "" }}
               onCreate={(name) => { setNewName(name); setCreating(true) }} />
           )}
           {creating && (
             <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
+              <TipoMateria extra={newExtra} onChange={setNewExtra} />
+              <p className="text-sm text-muted-foreground">{TIPO_NOTA(newExtra)}</p>
               <div className="space-y-1">
-                <Label htmlFor={`${uid}-new`} className="text-sm font-normal text-muted-foreground">Nombre de la nueva materia</Label>
-                <Input id={`${uid}-new`} autoFocus={autoFocusText()} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej.: Cálculo II" maxLength={60}
+                <Label htmlFor={`${uid}-new`} className="text-sm font-normal text-muted-foreground">{newExtra ? "Nombre de la actividad" : "Nombre de la nueva materia"}</Label>
+                <Input id={`${uid}-new`} autoFocus={autoFocusText()} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={newExtra ? "Ej.: Voleibol" : "Ej.: Cálculo II"} maxLength={60}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); createSubject() } }} />
               </div>
               <ColorPicker value={newColor} onChange={setNewColor} />
               <div className="flex justify-end gap-2">
                 {subjects.length > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => setCreating(false)}>Cancelar</Button>}
-                <Button type="button" size="sm" onClick={createSubject} disabled={!newName.trim()}>Crear materia</Button>
+                <Button type="button" size="sm" onClick={createSubject} disabled={!newName.trim()}>{newExtra ? "Crear actividad" : "Crear materia"}</Button>
               </div>
             </div>
           )}

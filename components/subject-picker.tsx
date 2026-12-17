@@ -14,7 +14,7 @@ const Dot = ({ s }: { s?: Subject }) => s
 
 /**
  * Materia: un campo normal donde se escribe; la lista aparece debajo mientras se busca (flechas + Enter, o tocar).
- * Sin materia elegida, la lista se muestra de entrada.
+ * Sin materia elegida, la lista se muestra de entrada; con una ya elegida, solo al tocar el campo o escribir.
  */
 export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, noneLabel, onCreate, bare }: {
   /** Para un <Label htmlFor>; sin él, el campo se llama «Materia» */
@@ -75,7 +75,6 @@ export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, no
           aria-activedescendant={open && count ? optId(act) : undefined} aria-invalid={invalid || undefined} enterKeyHint="done" autoComplete="off"
           value={open ? query : selected?.name ?? ""}
           placeholder={selected?.name ?? (none ? noneLabel : onCreate ? "Escribe para buscar o crear" : "Escribe para buscar")}
-          onFocus={() => setOpen(true)}
           onClick={() => setOpen(true)}
           onChange={(e) => { setQuery(e.target.value); setActive(0); setOpen(true) }}
           onBlur={() => { if (selected || none) close() }}

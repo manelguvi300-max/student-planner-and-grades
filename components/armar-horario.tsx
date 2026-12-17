@@ -2,12 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { ArrowLeft, ArrowLeftRight, ArrowRight, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronRight, Clock, FileUp, Hourglass, Lock, Minus, Plus, Search, SlidersHorizontal, ListChecks, CircleAlert } from "lucide-react"
+import { ArrowLeft, ArrowLeftRight, ArrowRight, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronRight, Clock, FileUp, Hourglass, Lock, Minus, Plus, Search, SlidersHorizontal, ListChecks, CircleAlert, Camera, Pencil } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Corregir, LeerFotos, PHOTOS, Tips, type Fix } from "@/components/oferta-fotos"
 import { useSheetBack } from "@/lib/use-sheet-back"
+import { usePhotos } from "@/lib/use-photos"
+import { addPhotos, parsePdf } from "@/lib/photo-table"
 import { Button } from "@/components/ui/button"
 import { COLORS_PALETTE, DAY_SHORT, subjectVars, titleCase, type ClassSession, type ColorSwatch, type Subject } from "@/lib/horario-data"
-import { DEFAULT_PREFS, MIN_GAP, clash, optionsOf, parseSchedule, readPdf, solve, type FreeDay, type Opt, type Proposal, type PCourse, type PlanPrefs, type SavedPlan, type WeightKey } from "@/lib/schedule-planner"
+import { DEFAULT_PREFS, MIN_GAP, clash, optionsOf, pdfImages, readPdf, solve, type FreeDay, type Opt, type Proposal, type PCourse, type PlanPrefs, type SavedPlan, type WeightKey } from "@/lib/schedule-planner"
 import { cn, fmt } from "@/lib/utils"
 
 const SHORT = DAY_SHORT
@@ -63,6 +66,11 @@ type Props = {
 export function ArmarHorario({ plan, subjects, classes, onChange, onApply, onClose, timeLabel }: Props) {
   const [reading, setReading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // fotos de la oferta (lib/use-photos.ts). «sumar»: se agregan a la oferta que ya se estaba usando
+  const photos = usePhotos()
+  const [shooting, setShooting] = useState<"nueva" | "sumar" | null>(null)
+  const leave = () => { setShooting(null); photos.reset() }
+  useSheetBack(shooting !== null, leave)
   // En el celular, armar el horario es una tarea a pantalla completa: se aparta la barra de secciones (globals.css, data-task)
   useEffect(() => {
     document.documentElement.dataset.task = "armar"
@@ -71,17 +79,33 @@ export function ArmarHorario({ plan, subjects, classes, onChange, onApply, onClo
   // planes guardados antes leían los nombres tal cual vienen del PDF (EN MAYÚSCULAS)
   const shown = useMemo(() => plan && { ...plan, courses: plan.courses.map((c) => ({ ...c, name: titleCase(c.name) })) }, [plan])
 
-  async function load(file: File | undefined) {
-    if (!file) return
+  function use(courses: PCourse[], file: string) {
+    // al cambiar de oferta se conserva lo que ya estaba elegido (si los códigos siguen existiendo)
+    const keep = (plan?.sel ?? []).filter((k) => courses.some((c) => c.code === k))
+    onChange({ courses, sel: keep, pins: {}, prefs: plan?.prefs ?? DEFAULT_PREFS, links: plan?.links ?? {}, file })
+  }
+  function shoot(list: Parameters<typeof photos.add>[0], mode: "nueva" | "sumar") {
+    if (!shooting) photos.reset()
+    setShooting(shooting ?? mode)
+    photos.add(list)
+  }
+
+  async function load(files: FileList | null, sumar = false) {
+    if (!files?.length) return
     setError(null)
-    setReading(file.name)
+    const all = [...files], pdf = all.find((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name)), pics = all.filter((f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif|gif|bmp|avif)$/i.test(f.name))
+    if (!pdf && !pics.length) return setError("Ese archivo no es un PDF ni una foto. Sube la oferta de horarios en PDF, o fotos o pantallazos de ella.")
+    if (!pdf) return shoot(pics.map((src) => ({ name: src.name, src })), sumar ? "sumar" : "nueva")
+    setReading(pdf.name)
     try {
-      if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) throw new Error("Ese archivo no es un PDF. Busca el PDF de la oferta de horarios en el portal de tu universidad.")
-      const courses = parseSchedule(await readPdf(await file.arrayBuffer())).map((c) => ({ ...c, name: titleCase(c.name) }))
-      if (!courses.length) throw new Error("No encontré materias con horario en ese PDF. Si es un documento escaneado (una foto), no tiene texto que leer.")
-      // al cambiar de PDF se conserva lo que ya estaba elegido (si los códigos siguen existiendo)
-      const keep = (plan?.sel ?? []).filter((k) => courses.some((c) => c.code === k))
-      onChange({ courses, sel: keep, pins: {}, prefs: plan?.prefs ?? DEFAULT_PREFS, links: plan?.links ?? {}, file: file.name })
+      const pages = await readPdf(await pdf.arrayBuffer())
+      const courses = parsePdf(pages).map((c) => ({ ...c, name: titleCase(c.name) }))
+      if (!courses.length) {
+        // casi sin texto: está escaneado, y sus páginas se leen como fotos
+        if (pages.flat().length > pages.length * 25) throw new Error("No encontré materias con horario en ese PDF. Busca el de la oferta de grupos, con días y horas.")
+        return shoot((await pdfImages(await pdf.arrayBuffer())).slice(0, 30).map((src) => ({ name: pdf.name, src })), "nueva")
+      }
+      use(courses, pdf.name)
     } catch (e) {
       // los errores del lector de PDF vienen en inglés: se traducen a lo que la persona puede hacer
       const name = e instanceof Error ? e.name : ""
@@ -96,32 +120,40 @@ export function ArmarHorario({ plan, subjects, classes, onChange, onApply, onClo
     }
   }
 
+  if (shooting) return (
+    <LeerFotos photos={photos} onPick={load} onCancel={leave} onDone={() => {
+      const fresh = photos.courses.map((c) => ({ ...c, name: titleCase(c.name) }))
+      if (shooting === "sumar" && plan) onChange({ ...plan, courses: addPhotos(plan.courses, fresh) })
+      else use(fresh, plural(photos.shots.length, "foto", "fotos"))
+      setShooting(null)
+    }} />
+  )
   if (!plan?.courses.length) return <Upload reading={reading} error={error} onFile={load} onClose={onClose} hasClasses={classes.length > 0} />
-  return <Planner plan={shown ?? plan} subjects={subjects} onChange={onChange} onApply={onApply} onFile={load} reading={reading} error={error} timeLabel={timeLabel} />
+  return <Planner plan={shown ?? plan} subjects={subjects} onChange={onChange} onApply={onApply} onFile={load} crops={photos.crops} reading={reading} error={error} timeLabel={timeLabel} />
 }
 
-/* ───────────── Paso 1: subir el PDF ───────────── */
+/* ───────────── Paso 1: subir la oferta ───────────── */
 
 const HOW = [
-  ["Sube el PDF", "La oferta de horarios de tu universidad. Suele estar en el portal, en matrícula u oferta académica."],
+  ["Sube la oferta", "En PDF, o en fotos o pantallazos si tu universidad no da PDF. Suele estar en el portal, en matrícula u oferta académica."],
   ["Marca tus materias", "Solo las que vas a ver este semestre."],
   ["Elige tu semana", "Comparas propuestas sin cruces y te quedas con una."],
 ] as const
 
-function Upload({ reading, error, onFile, onClose, hasClasses }: { reading: string | null; error: string | null; onFile: (f?: File) => void; onClose: () => void; hasClasses: boolean }) {
+function Upload({ reading, error, onFile, onClose, hasClasses }: { reading: string | null; error: string | null; onFile: (f: FileList | null) => void; onClose: () => void; hasClasses: boolean }) {
   const [over, setOver] = useState(false)
   return (
     <div className="animate-rise space-y-6">
       <label
         onDragOver={(e) => { e.preventDefault(); setOver(true) }}
         onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); onFile(e.dataTransfer.files[0]) }}
+        onDrop={(e) => { e.preventDefault(); setOver(false); onFile(e.dataTransfer.files) }}
         className={cn(
           "group flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed bg-card px-6 py-12 text-center transition-colors duration-200 focus-within:border-brand focus-within:bg-brand/[0.04]",
           over ? "border-brand bg-brand/[0.06]" : "hover:border-foreground/30"
         )}
       >
-        <input type="file" accept="application/pdf" className="sr-only" disabled={!!reading} onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = "" }} />
+        <input type="file" accept={`application/pdf,${PHOTOS}`} multiple className="sr-only" disabled={!!reading} onChange={(e) => { onFile(e.target.files); e.target.value = "" }} />
         {/* la semana que se va a armar, en miniatura */}
         <div aria-hidden className="mb-6 flex h-12 items-end gap-1.5">
           {COLORS_PALETTE.slice(0, 5).map((c, i) => (
@@ -137,14 +169,21 @@ function Upload({ reading, error, onFile, onClose, hasClasses }: { reading: stri
         ) : (
           <>
             <h3 className="text-lg font-semibold text-balance">Sube la oferta de horarios de tu universidad</h3>
-            <p className="mx-auto mt-1.5 max-w-sm text-sm text-pretty text-muted-foreground">El PDF con códigos, grupos y horas. Lo leo aquí mismo: no sale de tu dispositivo.</p>
+            <p className="mx-auto mt-1.5 max-w-sm text-sm text-pretty text-muted-foreground">Un PDF, o varias fotos o pantallazos donde se vean los grupos y las horas. Todo se lee aquí mismo: no sale de tu dispositivo.</p>
             <span className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground transition-opacity group-hover:opacity-90">
-              <FileUp className="size-4" /> Elegir el PDF
+              <FileUp className="size-4" /> Elegir PDF o fotos
             </span>
-            <p className="mt-3 text-xs text-muted-foreground pointer-coarse:hidden">o arrástralo a este recuadro</p>
+            <p className="mt-3 text-xs text-muted-foreground pointer-coarse:hidden">o arrástralos a este recuadro</p>
           </>
         )}
       </label>
+      {/* en el teléfono, directo a la cámara */}
+      {!reading && (
+        <label className="lift -mt-3 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-input bg-card px-4 font-medium focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring pointer-fine:hidden">
+          <Camera aria-hidden className="size-4" /> Tomar una foto
+          <input type="file" accept={PHOTOS} capture="environment" className="sr-only" onChange={(e) => { onFile(e.target.files); e.target.value = "" }} />
+        </label>
+      )}
       {error && (
         <div role="alert" className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/[0.06] px-4 py-3">
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-destructive" />
@@ -168,6 +207,7 @@ function Upload({ reading, error, onFile, onClose, hasClasses }: { reading: stri
           </li>
         ))}
       </ol>
+      <Tips />
 
       <button type="button" onClick={onClose} className="flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
         <ArrowLeft className="size-4" /> {hasClasses ? "Volver a mi horario" : "Prefiero agregar mis clases a mano"}
@@ -178,15 +218,26 @@ function Upload({ reading, error, onFile, onClose, hasClasses }: { reading: stri
 
 /* ───────────── Paso 2: elegir y comparar ───────────── */
 
-function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, timeLabel }: {
+function Planner({ plan, subjects, onChange, onApply, onFile, crops, reading, error, timeLabel }: {
   plan: SavedPlan; subjects: Subject[]; onChange: (p: SavedPlan) => void; onApply: Props["onApply"]
-  onFile: (f?: File) => void; reading: string | null; error: string | null; timeLabel: (m: number) => string
+  onFile: (f: FileList | null, sumar?: boolean) => void; crops: ReturnType<typeof usePhotos>["crops"]; reading: string | null; error: string | null; timeLabel: (m: number) => string
 }) {
   const { courses, sel, pins } = plan
   // memorizado: un objeto nuevo en cada render hacía recalcular todas las combinaciones (y reacomodar la propuesta) con cualquier cambio, hasta al pasar el mouse
   const prefs = useMemo(() => ({ ...DEFAULT_PREFS, ...plan.prefs, w: { ...DEFAULT_PREFS.w, ...plan.prefs?.w } }), [plan.prefs])
   const set = (p: Partial<SavedPlan>) => onChange({ ...plan, ...p })
   const setPrefs = (p: Partial<PlanPrefs>) => set({ prefs: { ...prefs, ...p } })
+
+  // grupos que no se leyeron con claridad (solo importan los de las materias elegidas) y correcciones a mano
+  const [fixing, setFixing] = useState<Fix[] | null>(null)
+  useSheetBack(fixing !== null, () => setFixing(null))
+  const unsure: Fix[] = courses.filter((c) => sel.includes(c.code)).flatMap((c) => c.groups.filter((g) => g.check).map((g) => ({ code: c.code, g: g.g })))
+  const photo = courses.some((c) => c.groups.some((g) => g.src))
+  function fixed(next: PCourse[], code: string) {
+    const { [code]: _p, ...rest } = pins // su grupo fijado pudo cambiar
+    const gone = !next.some((c) => c.code === code), added = !courses.some((c) => c.code === code)
+    set({ courses: next, pins: rest, sel: gone ? sel.filter((k) => k !== code) : added ? [...sel, code] : sel })
+  }
 
   const [q, setQ] = useState("")
   const [onlySel, setOnlySel] = useState(false)
@@ -392,7 +443,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
               <ul className="max-lg:rows lg:space-y-0.5">
                 {list.map((c) => {
                   const on = sel.includes(c.code)
-                  const virtual = c.groups.every((g) => !g.ses.length)
+                  const virtual = c.groups.every((g) => !g.ses.length && !g.check) // sin hora porque no se leyó no es virtual
                   const col = colors[c.code]
                   return (
                     <li key={c.code}>
@@ -403,6 +454,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
                           {on && <Check className="size-3.5 text-brand-foreground" strokeWidth={3} />}
                         </span>
                         <span className={cn("min-w-0 flex-1 leading-snug lg:text-sm", on ? "font-medium text-foreground" : "text-foreground/85")}>{c.name}</span>
+                        {on && c.groups.some((g) => g.check) && <span className="flex shrink-0 items-center gap-1 text-[13px] text-warning"><CircleAlert aria-hidden className="size-3.5" />Revisar</span>}
                         {virtual && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Virtual</span>}
                       </button>
                     </li>
@@ -417,11 +469,20 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
             </p>
           )}
         </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground lg:border-t lg:px-4">
-          <FileUp aria-hidden className="size-4 shrink-0" />
-          <span className="truncate">{reading ? `Leyendo ${reading}…` : <>{plan.file ?? "PDF cargado"} · <span className="font-medium text-foreground underline underline-offset-4">Cambiar PDF</span></>}</span>
-          <input type="file" accept="application/pdf" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = "" }} />
-        </label>
+        <div className="py-2 text-sm text-muted-foreground lg:border-t lg:px-4">
+          <button type="button" onClick={() => setFixing([{}])} className="flex min-h-11 w-full items-center gap-2 text-left transition-colors hover:text-foreground lg:min-h-9"><Plus aria-hidden className="size-4 shrink-0" />¿Falta una materia? Agrégala</button>
+          {photo && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 transition-colors focus-within:text-foreground hover:text-foreground lg:min-h-9">
+              <Camera aria-hidden className="size-4 shrink-0" />Agregar más fotos
+              <input type="file" accept={PHOTOS} multiple className="sr-only" onChange={(e) => { onFile(e.target.files, true); e.target.value = "" }} />
+            </label>
+          )}
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 transition-colors focus-within:text-foreground hover:text-foreground lg:min-h-9">
+            <FileUp aria-hidden className="size-4 shrink-0" />
+            <span className="truncate">{reading ? `Leyendo ${reading}…` : <>{plan.file ?? "PDF cargado"} · <span className="font-medium text-foreground underline underline-offset-4">Cambiar oferta</span></>}</span>
+            <input type="file" accept={`application/pdf,${PHOTOS}`} multiple className="sr-only" onChange={(e) => { onFile(e.target.files); e.target.value = "" }} />
+          </label>
+        </div>
         {error && <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/[0.06] px-3 py-2 text-sm lg:mx-4"><CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />{error}</p>}
       </aside>}
 
@@ -450,6 +511,17 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
           <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs text-brand-foreground">{sel.length}</span>
         </button>
         <PrefsBar prefs={prefs} setPrefs={setPrefs} timeLabel={timeLabel} onPriorities={() => setPrioOpen(true)} onOpen={() => setPrefsOpen(true)} />
+
+        {unsure.length > 0 && (
+          <button type="button" onClick={() => setFixing(unsure)} className="lift flex min-h-14 w-full items-center gap-3 rounded-xl border border-warning/40 bg-warning/[0.07] px-4 py-2.5 text-left">
+            <CircleAlert aria-hidden className="size-5 shrink-0 text-warning" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Revisa {plural(unsure.length, "grupo", "grupos")} de tus materias</span>
+              <span className="block text-sm text-muted-foreground">{unsure.length === 1 ? "No se leyó" : "No se leyeron"} con claridad. {unsure.length === 1 ? "Compáralo" : "Compáralos"} con la {Object.keys(crops).length ? "foto" : "oferta"}.</span>
+            </span>
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        )}
 
         {!chosen.length ? (
           <div className="rounded-xl border border-dashed px-6 py-16 text-center">
@@ -554,7 +626,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
                       : hits.length ? { Icon: ArrowLeftRight, ink: "text-warning", text: `Mueve ${hits.length === 1 ? shown[hits[0].i].name : `${hits.length} materias`}` }
                       : { Icon: Check, ink: "text-success", text: "Encaja sin mover nada" }
                     return (
-                      <li key={a.sig}>
+                      <li key={a.sig} className="relative">
                         <button type="button" onClick={() => { pin(c.code, a.sig); setSheet(null) }} aria-current={isNow}
                           className={cn("w-full rounded-xl border p-3.5 text-left transition-colors", isNow ? "border-brand/60 bg-brand/[0.06]" : "hover:bg-foreground/[0.03]")}>
                           <span className="flex items-center justify-between gap-3">
@@ -563,15 +635,18 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
                           </span>
                           <span className="mt-2.5 flex flex-wrap gap-1.5">
                             {a.ses.length ? a.ses.map((s) => <span key={`${s.d}${s.s}`} className="rounded-md bg-muted px-2 py-1 text-sm">{SHORT[s.d]} <span className="num">{timeLabel(s.s)}–{timeLabel(s.e)}</span></span>)
-                              : <span className="text-sm text-muted-foreground">Virtual, sin horario fijo</span>}
+                              : <span className="text-sm text-muted-foreground">{c.groups.some((g) => a.groups.includes(g.g) && g.check) ? "No se leyó la hora" : "Virtual, sin horario fijo"}</span>}
                           </span>
                           {fit && <span className="mt-2.5 flex items-center gap-1.5 text-sm"><fit.Icon aria-hidden className={cn("size-4 shrink-0", fit.ink)} /><span className="min-w-0">{fit.text}</span></span>}
-                          {a.teacher && <span className="mt-1.5 block truncate text-sm text-muted-foreground">{a.teacher}</span>}
+                          {a.teacher && <span className="mt-1.5 block truncate pr-10 text-sm text-muted-foreground">{a.teacher}</span>}
                         </button>
+                        <button type="button" onClick={() => { setSheet(null); setFixing(a.groups.map((g) => ({ code: c.code, g }))) }} aria-label={`Corregir el grupo ${a.groups.join(" o ")}`} title="Corregir"
+                          className="absolute right-1.5 bottom-1.5 grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground"><Pencil aria-hidden className="size-4" /></button>
                       </li>
                     )
                   })}
                 </ul>
+                <button type="button" onClick={() => { setSheet(null); setFixing([{ code: c.code }]) }} className="-my-1 flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand underline-offset-4 hover:underline"><Plus aria-hidden className="size-4" /> Falta un grupo</button>
                 {pins[c.code] && (
                   <Button variant="outline" onClick={() => { pin(c.code, ""); setSheet(null) }} className="h-11 w-full rounded-xl">Que lo elija automáticamente</Button>
                 )}
@@ -580,6 +655,8 @@ function Planner({ plan, subjects, onChange, onApply, onFile, reading, error, ti
           })()}
         </DialogContent>
       </Dialog>
+
+      <Corregir queue={fixing} courses={courses} crops={crops} timeLabel={timeLabel} onChange={fixed} onClose={() => setFixing(null)} />
 
       {/* Prioridades (PC): cuánto pesa cada criterio al ordenar. «Restablecer» solo devuelve los pesos */}
       <Dialog open={prioOpen} onOpenChange={setPrioOpen}>

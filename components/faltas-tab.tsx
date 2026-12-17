@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
-import { AlertTriangle, BookOpen, CalendarDays, Calculator, Check, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Clock, EyeOff, Hash, PenLine, Plus, SlidersHorizontal, Trash2 } from "lucide-react"
+import { AlertTriangle, BookOpen, CalendarDays, Calculator, Check, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Clock, EyeOff, Hash, Pencil, PenLine, Plus, SlidersHorizontal, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -20,13 +20,13 @@ import { useToast } from "@/components/toast"
 import { Fab } from "@/components/fab"
 import { SubjectPicker } from "@/components/subject-picker"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
-import { HiddenList } from "@/components/notas-tab"
+import { ColorDot, MateriasVisibles } from "@/components/materias-opciones"
 import { useWide } from "@/lib/use-wide"
 import { Ring } from "@/components/ui/ring"
 import {
   todayIndex,
   type Subject, type Absence, type ClassSession, type SubjectConfig, type AbsenceMode, type AbsenceUnit,
-  GLOBAL_CONFIG_KEY, hasOwnRule, absenceStatus, calcAbsenceLimit, fmtHours as fh, getSubject, minutesToLabel, DEFAULT_PERCENT, DEFAULT_BLOCK_HOURS,
+  GLOBAL_CONFIG_KEY, generalRule, hasOwnRule, absenceStatus, calcAbsenceLimit, fmtHours as fh, getSubject, minutesToLabel, DEFAULT_PERCENT, DEFAULT_BLOCK_HOURS,
 } from "@/lib/horario-data"
 
 type Props = {
@@ -38,7 +38,8 @@ type Props = {
   setSubjectConfigs: React.Dispatch<React.SetStateAction<Record<string, SubjectConfig>>>
   hiddenSubjects: string[]
   onToggleHidden: (subjectId: string) => void
-  onGoMaterias: () => void
+  /** Abre Mis materias; con una materia, su ficha */
+  onGoMaterias: (subjectId?: string) => void
 }
 
 const MODES: { value: AbsenceMode; title: string; desc: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -77,7 +78,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
   const wide = useWide()
   const toast = useToast()
   // «Anotar falta»: desde el botón flotante (eliges la materia) o desde una materia
-  const [sheet, setSheet] = useState({ open: false, subjectId: "" })
+  const [sheet, setSheet] = useState({ open: false, subjectId: "", fixed: false })
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const { settings } = useSettings()
   const [now, setNow] = useState<Date | null>(null)
@@ -106,6 +107,9 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
   const globalCfg = subjectConfigs[GLOBAL_CONFIG_KEY]
   const globalBlock = globalCfg?.blockHours ?? globalCfg?.weeklyHours ?? DEFAULT_BLOCK_HOURS
   const isGlobalScope = dialog.scope === "global"
+  // la regla de la que parte cada materia cuando no tiene una propia
+  const baseOf = (id: string) => generalRule(subjects.find((s) => s.id === id), subjectConfigs)
+  const scopeBase = baseOf(dialog.scope)
   const uid = useId()
 
   const toggleExpanded = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
@@ -154,7 +158,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
   function openRule(scope: string) {
     const own = scope === "global" ? globalCfg : subjectConfigs[scope]
     const custom = scope !== "global" && hasOwnRule(own)
-    const rule = scope === "global" || custom ? own : globalCfg // sin regla propia, se parte de la general
+    const rule = scope === "global" || custom ? own : baseOf(scope) // sin regla propia, se parte de la general
     setDialog({ open: true, scope })
     setDraftCustom(custom)
     setDraftMode(rule?.mode ?? "calc")
@@ -172,8 +176,8 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
 
   // Lo que vale en el diálogo: la regla propia que se está editando, o la general si la materia usa esa
   const usesGeneral = !isGlobalScope && !draftCustom
-  const effMode: AbsenceMode = usesGeneral ? (globalCfg?.mode ?? "calc") : draftMode
-  const effUnit: AbsenceUnit = effMode === "none" ? "classes" : usesGeneral ? (globalCfg?.unit ?? "classes") : draftUnit
+  const effMode: AbsenceMode = usesGeneral ? (scopeBase?.mode ?? "calc") : draftMode
+  const effUnit: AbsenceUnit = effMode === "none" ? "classes" : usesGeneral ? (scopeBase?.unit ?? "classes") : draftUnit
   const hours = num(draftHours), block = num(draftBlock), percent = num(draftPercent), max = num(draftMax)
   const effPercent = usesGeneral ? (globalCfg?.percent || DEFAULT_PERCENT) : percent
   const percentOk = effPercent > 0 && effPercent <= 100
@@ -217,16 +221,20 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
         <p className="mx-auto mt-2 max-w-md text-muted-foreground">
           Crea tus materias para llevar tus faltas y saber cuántas te quedan en cada una.
         </p>
-        <Button onClick={onGoMaterias} className="mt-6 h-12 px-5 text-base"><Plus className="size-5" />Crear mis materias</Button>
+        <Button onClick={() => onGoMaterias()} className="mt-6 h-12 px-5 text-base"><Plus className="size-5" />Crear mis materias</Button>
       </section>
     )
   }
 
-  const visible = subjects.filter((s) => !hiddenSubjects.includes(s.id))
+  const visible = subjects.filter((s) => !hiddenSubjects.includes(s.id)).sort((a, b) => Number(!!a.extra) - Number(!!b.extra)) // actividades al final
   const hiddenList = subjects.filter((s) => hiddenSubjects.includes(s.id))
+  function hide(s: Subject) {
+    onToggleHidden(s.id)
+    toast(`${s.name} ya no se ve en Faltas.`, () => onToggleHidden(s.id))
+  }
   const label = (m: number) => minutesToLabel(m, settings.timeFormat)
   const listOf = (id: string) => absences.filter((a) => a.subjectId === id)
-  const statusOf = (s: Subject) => absenceStatus(subjectConfigs[s.id], globalCfg, listOf(s.id))
+  const statusOf = (s: Subject) => absenceStatus(subjectConfigs[s.id], generalRule(s, subjectConfigs), listOf(s.id))
 
   // Resumen de todas las materias: una frase y, si falta algo, qué hacer
   const sts = visible.map(statusOf)
@@ -276,7 +284,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
     // la k-ésima clase de esa materia hoy cuenta como anotada si ya hay k+1 faltas de hoy (dos bloques el mismo día = dos faltas)
     const k = (seen[subject.id] = (seen[subject.id] ?? -1) + 1)
     const marked = k < list.filter((a) => a.date === todayStr).length
-    const st = absenceStatus(subjectConfigs[subject.id], globalCfg, list)
+    const st = absenceStatus(subjectConfigs[subject.id], generalRule(subject, subjectConfigs), list)
     const cost = st.unit === "hours" ? (c.endTime - c.startTime) / 60 : 1 // lo que costaría esta falta
     let level: Level = "unknown"
     if (!st.needsHours && st.remaining !== null) {
@@ -300,12 +308,12 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
     const config = subjectConfigs[subject.id]
     const list = listOf(subject.id).sort((a, b) => b.date.localeCompare(a.date)) // la más reciente primero
     const count = list.length
-    const st = absenceStatus(config, globalCfg, list)
+    const st = absenceStatus(config, generalRule(subject, subjectConfigs), list)
     const { limit, remaining, used, unit, block, cancelled, atRisk } = st
     const hoursUnit = unit === "hours"
     const u = (n: number) => (hoursUnit ? `${fh(n)} h` : fh(n))
     const isExpanded = expanded[subject.id] ?? false
-    const rule = st.custom ? config : globalCfg
+    const rule = st.custom ? config : generalRule(subject, subjectConfigs)
     const pct = rule?.percent || DEFAULT_PERCENT
     const hd = config?.directHours
     const bodyId = `faltas-${where}-${subject.id}`
@@ -394,7 +402,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
                 </div>
               )}
 
-              <Button variant="outline" className="h-11 w-full" onClick={() => setSheet({ open: true, subjectId: subject.id })}>
+              <Button variant="outline" className="h-11 w-full" onClick={() => setSheet({ open: true, subjectId: subject.id, fixed: true })}>
                 <Plus className="size-4" />Anotar falta
               </Button>
 
@@ -429,8 +437,11 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
                 <button type="button" onClick={() => openRule(subject.id)} className="inline-flex h-11 items-center gap-2 rounded-lg px-1 transition hover:text-foreground">
                   <SlidersHorizontal aria-hidden className="size-4" />{st.custom ? "Límite (regla propia)" : "Ajustar límite"}
                 </button>
-                <button type="button" onClick={() => onToggleHidden(subject.id)} className="ml-auto inline-flex h-11 items-center gap-2 rounded-lg px-1 transition hover:text-foreground">
-                  <EyeOff aria-hidden className="size-4" />Ocultar
+                <button type="button" onClick={() => onGoMaterias(subject.id)} className="inline-flex h-11 items-center gap-2 rounded-lg px-1 transition hover:text-foreground">
+                  <Pencil aria-hidden className="size-4" />Editar
+                </button>
+                <button type="button" onClick={() => hide(subject)} className="ml-auto inline-flex h-11 items-center gap-2 rounded-lg px-1 transition hover:text-foreground">
+                  <EyeOff aria-hidden className="size-4" />Ocultar aquí
                 </button>
               </div>
             </div>
@@ -440,7 +451,8 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
     )
   }
 
-  const scopeName = isGlobalScope ? "" : subjects.find((s) => s.id === dialog.scope)?.name
+  const scopeSubject = subjects.find((s) => s.id === dialog.scope)
+  const scopeName = scopeSubject?.name
   const pctLabel = fh(percentOk ? effPercent : DEFAULT_PERCENT)
   const preview = effMode === "calc" && block > 0 && percentOk && (isGlobalScope || hours > 0)
     ? calcAbsenceLimit(isGlobalScope ? 64 : hours, block, effPercent, effUnit) : null
@@ -511,15 +523,16 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
         <div className="stagger space-y-4">{visible.filter((_, i) => i % 2 === 1).map((s) => renderCard(s, "d"))}</div>
       </div>}
 
-      {hiddenList.length > 0 && <HiddenList list={hiddenList} onShow={onToggleHidden} />}
+      <MateriasVisibles where="Faltas" subjects={subjects} hidden={hiddenSubjects} onToggle={onToggleHidden} note="Apaga las que no quieras ver aquí. Sus faltas siguen guardadas." />
 
-      <Fab label="Anotar falta" onClick={() => setSheet({ open: true, subjectId: visible.length === 1 ? visible[0].id : "" })} />
+      <Fab label="Anotar falta" onClick={() => setSheet({ open: true, subjectId: visible.length === 1 ? visible[0].id : "", fixed: false })} />
       <AbsenceSheet
         open={sheet.open}
         subjects={[...visible, ...hiddenList]}
         subjectId={sheet.subjectId}
+        fixed={sheet.fixed}
         onSubject={(id) => setSheet((x) => ({ ...x, subjectId: id }))}
-        unitOf={(id) => { const st = absenceStatus(subjectConfigs[id], globalCfg, listOf(id)); return { unit: st.unit, block: st.block } }}
+        unitOf={(id) => { const st = absenceStatus(subjectConfigs[id], baseOf(id), listOf(id)); return { unit: st.unit, block: st.block } }}
         onClose={() => setSheet((x) => ({ ...x, open: false }))}
         onSave={saveSheet}
       />
@@ -593,7 +606,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
               <div className="space-y-1.5">
                 <Label id={`${uid}-which`}>Qué regla usa</Label>
                 <div role="radiogroup" aria-labelledby={`${uid}-which`} className="grid gap-2">
-                  {([[false, "La general", describeRule(globalCfg)], [true, "Una propia", "Solo para esta materia (otro porcentaje o un máximo fijo)"]] as const).map(([v, title, desc]) => (
+                  {([[false, scopeSubject?.extra ? "Sin límite" : "La general", describeRule(scopeBase)], [true, "Una propia", "Solo para esta materia (otro porcentaje o un máximo fijo)"]] as const).map(([v, title, desc]) => (
                     <button key={title} type="button" role="radio" aria-checked={draftCustom === v} onClick={() => setDraftCustom(v)}
                       className={cn("flex min-h-12 items-start gap-3 rounded-lg border p-3 text-left transition", draftCustom === v ? "border-brand bg-brand/[0.06]" : "hover:bg-foreground/[0.03]")}>
                       <span aria-hidden className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2", draftCustom === v ? "border-brand" : "border-input")}>
@@ -721,10 +734,12 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
 }
 
 /** «Anotar falta»: la materia, el día (hoy, si no eliges otro) y, si la materia cuenta en horas, cuántas. */
-function AbsenceSheet({ open, subjects, subjectId, onSubject, unitOf, onClose, onSave }: {
+function AbsenceSheet({ open, subjects, subjectId, fixed, onSubject, unitOf, onClose, onSave }: {
   open: boolean
   subjects: Subject[]
   subjectId: string
+  /** Se abrió desde una materia: no se vuelve a preguntar cuál */
+  fixed: boolean
   onSubject: (id: string) => void
   unitOf: (id: string) => { unit: AbsenceUnit; block: number }
   onClose: () => void
@@ -762,13 +777,15 @@ function AbsenceSheet({ open, subjects, subjectId, onSubject, unitOf, onClose, o
       <DialogContent className="gap-5 sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Anotar falta</DialogTitle>
-          <DialogDescription>{sub ? sub.name : "Elige la materia y el día en que faltaste."}</DialogDescription>
+          <DialogDescription>{fixed && sub ? <><ColorDot s={sub} className="mr-2" />{sub.name}</> : "Elige la materia y el día en que faltaste."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <FieldGroup>
-            <FieldRow icon={sub ? <span className="size-3.5 rounded-full" style={{ backgroundColor: sub.bg, boxShadow: `0 0 0 1.5px ${sub.border}` }} /> : <BookOpen />}>
-              <SubjectPicker bare id="abs-subject" subjects={subjects} value={subjectId} onChange={(id) => { onSubject(id); setError("") }} invalid={!!error && !sub} />
-            </FieldRow>
+            {!(fixed && sub) && (
+              <FieldRow icon={sub ? <span className="size-3.5 rounded-full" style={{ backgroundColor: sub.bg, boxShadow: `0 0 0 1.5px ${sub.border}` }} /> : <BookOpen />}>
+                <SubjectPicker bare id="abs-subject" subjects={subjects} value={subjectId} onChange={(id) => { onSubject(id); setError("") }} invalid={!!error && !sub} />
+              </FieldRow>
+            )}
             {/* El día se ve en palabras («Ayer · dom 6 dic»); tocar la fila abre el calendario del sistema */}
             <FieldRow icon={<CalendarDays />} label="Día" htmlFor="abs-date" className="cursor-pointer">
               <span className={cn("block truncate text-right font-medium", !date && "text-muted-foreground")}>{when}</span>

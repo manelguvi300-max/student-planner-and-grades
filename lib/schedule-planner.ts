@@ -8,7 +8,8 @@
  * Las columnas de código, grupo, nombre, salón y docente se reconocen por su encabezado y por la forma del contenido. */
 
 export type PSession = { d: number; s: number; e: number; room?: string } // d: 0=Lunes … 5=Sábado · s/e: minutos desde medianoche
-export type PGroup = { g: string; virtual?: boolean; teacher?: string; ses: PSession[] }
+/** Solo en lo leído de una foto: «check», conviene revisarlo; «src», en qué foto está, qué franja ocupa a lo alto y dónde empiezan sus horas a lo ancho y qué franja ocupan los títulos de la tabla (de 0 a 1). */
+export type PGroup = { g: string; virtual?: boolean; teacher?: string; ses: PSession[]; check?: boolean; src?: [string, number, number, number?, [number, number]?] }
 export type PCourse = { code: string; name: string; cat?: string; groups: PGroup[] }
 export type FreeDay = "mon" | "fri" | "any" | "none"
 export type PlanPrefs = { end: number; start: number; free: FreeDay; w: Record<WeightKey, number> } // end/start en horas
@@ -52,6 +53,18 @@ function loadPdfJs(): Promise<PdfJs> {
   }))
 }
 
+/** Las páginas de un PDF escaneado, como imágenes (para leerlas igual que una foto). */
+export async function pdfImages(buf: ArrayBuffer): Promise<(() => Promise<HTMLCanvasElement>)[]> {
+  const doc = await (await loadPdfJs()).getDocument({ data: buf }).promise
+  return Array.from({ length: doc.numPages }, (_, i) => async () => {
+    const page = await doc.getPage(i + 1), size = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: 2600 / Math.max(size.width, size.height) })
+    const c = document.createElement("canvas")
+    c.width = viewport.width; c.height = viewport.height
+    await page.render({ canvasContext: c.getContext("2d")!, viewport }).promise
+    return c
+  })
+}
+
 export async function readPdf(buf: ArrayBuffer): Promise<PdfItem[][]> {
   const lib = await loadPdfJs()
   const doc = await lib.getDocument({ data: buf }).promise
@@ -84,7 +97,7 @@ const toMin = (h: string, m: string | undefined, ap: string | undefined) => {
   return hh * 60 + Number(m ?? 0)
 }
 /** Franja válida de clase (entre 5:00 y 23:59, de 20 min a 6 h). «2-4» sin am/pm se lee como tarde. */
-function franja(s: number, e: number): [number, number] | null {
+export function franja(s: number, e: number): [number, number] | null {
   if (s < 300 && e < 300 + 360) { s += 720; e += 720 }
   if (e <= s && e + 720 > s) e += 720
   return s >= 300 && e <= 1439 && e - s >= 20 && e - s <= 360 ? [s, e] : null
@@ -106,8 +119,8 @@ const single = (t: string) => {
   return toMin(m[1], m[2], m[3])
 }
 
-const letters = (t: string) => (t.match(/\p{L}/gu) ?? []).length
-const looksCode = (t: string) => /^(?=.*\d)(?=.*\p{L})[\p{L}\d][\p{L}\d.\-_/]{3,}$/u.test(t) || /^\d{5,}$/.test(t)
+export const letters = (t: string) => (t.match(/\p{L}/gu) ?? []).length
+export const looksCode = (t: string) => /^(?=.*\d)(?=.*\p{L})[\p{L}\d][\p{L}\d.\-_/]{3,}$/u.test(t) || /^\d{5,}$/.test(t)
 const looksGroup = (t: string) => /^[A-Z]{0,2}-?\d{1,4}[A-Z]?$/i.test(t)
 
 function headerKind(t: string): Col["kind"] | null {
@@ -238,7 +251,11 @@ function tidyName(raw: string) {
 export function parseSchedule(pages: PdfItem[][]): PCourse[] {
   const grid = parseWith(pages, true)
   const list = grid.length ? [] : parseWith(pages, false)
-  const courses = grid.length ? grid : list
+  return finish(grid.length ? grid : list)
+}
+
+/** Nombres legibles y categorías, igual para PDF y fotos. */
+export function finish(courses: PCourse[]): PCourse[] {
   // prefijos tipo «LIBRE ELECCIÓN: …» que comparten varias materias → categoría
   const prefix = (n: string) => /^([^:]{3,24}):\s*(.+)$/.exec(n)
   const counts: Record<string, number> = {}

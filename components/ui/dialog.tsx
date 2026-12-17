@@ -1,11 +1,12 @@
 "use client"
 
 import * as React from "react"
+import { AlertDialog } from "@base-ui/react/alert-dialog"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
 import { autoFocusText, cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { XIcon } from "lucide-react"
+import { TriangleAlert, XIcon } from "lucide-react"
 import { dirtyGuards } from "@/lib/use-sheet-back"
 import { isTextField } from "@/lib/use-keyboard"
 
@@ -201,7 +202,6 @@ function DialogContent({
     popupEl.style.transition = "transform 0.35s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease"
     popupEl.style.transform = ""
     popupEl.style.opacity = ""
-    keepRef.current?.focus()
   }, [guard?.asking, popupEl])
   return (
     <DialogPortal>
@@ -230,17 +230,24 @@ function DialogContent({
         </div>
         <DialogPrimitive.Close ref={closeRef} tabIndex={-1} aria-hidden className="hidden" />
         {children}
-        {guard?.asking && (
-          <div role="alertdialog" aria-labelledby="discard-title" aria-describedby="discard-desc" className="sheet-actions animate-rise z-20 space-y-3 sm:-mb-4 sm:rounded-b-xl">
-            <div>
-              <p id="discard-title" className="font-semibold">¿Salir sin guardar?</p>
-              <p id="discard-desc" className="text-sm text-muted-foreground">Lo que cambiaste en esta ventana se va a perder.</p>
-            </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button ref={keepRef} type="button" variant="ghost" onClick={guard.keep}>Seguir editando</Button>
-              <Button type="button" variant="destructive" onClick={guard.discard}>Salir sin guardar</Button>
-            </div>
-          </div>
+        {/* en el centro de la pantalla y con el formulario oscurecido: abajo, dentro de la hoja, pasaba sin verse */}
+        {guard && (
+          <AlertDialog.Root open={guard.asking} onOpenChange={(o) => { if (!o) guard.keep() }}>
+            <AlertDialog.Portal>
+              <AlertDialog.Backdrop forceRender className="fixed inset-0 z-[60] bg-black/55 duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
+              {/* al seguir editando, el foco vuelve a la ventana y no a la caja de texto: en el celular saldría el teclado */}
+              <AlertDialog.Popup initialFocus={keepRef} finalFocus={popupRef}
+                className="float fixed top-1/2 left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-xs -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-xl bg-popover p-5 text-center text-popover-foreground ring-1 ring-border outline-none duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
+                <span aria-hidden className="grid size-14 place-items-center rounded-full bg-warning/15 text-warning"><TriangleAlert className="size-7" /></span>
+                <AlertDialog.Title className="mt-3 text-lg font-semibold">¿Salir sin guardar?</AlertDialog.Title>
+                <AlertDialog.Description className="mt-1 text-muted-foreground">Lo que cambiaste en esta ventana se va a perder.</AlertDialog.Description>
+                <div className="mt-5 grid w-full gap-2">
+                  <Button ref={keepRef} type="button" className="h-11" onClick={guard.keep}>Seguir editando</Button>
+                  <Button type="button" variant="destructive" className="h-11" onClick={guard.discard}>Salir sin guardar</Button>
+                </div>
+              </AlertDialog.Popup>
+            </AlertDialog.Portal>
+          </AlertDialog.Root>
         )}
         {showCloseButton && (
           <DialogPrimitive.Close

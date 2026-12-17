@@ -26,6 +26,8 @@ export type Subject = {
   border: string
   teacherIds?: string[] // profesores asignados (ids del directorio)
   credits?: number // créditos académicos (opcional): ponderan el promedio
+  extra?: boolean // actividad extracurricular (sin este dato, materia académica)
+  counts?: boolean // si cuenta para el promedio, cuando la persona eligió algo distinto a lo normal (ver countsInAverage)
   // Formatos anteriores (profesores dentro de la materia): se pasan al directorio con migrateTeachers().
   teachers?: Teacher[]
   teacherName?: string
@@ -404,13 +406,23 @@ export function gradedAverage(grades: Grade[]): number | null {
   return w > 0 ? (accumulatedPoints(grades) * 100) / w : null
 }
 
-/** Resumen de notas del semestre, entre las materias que ya tienen notas. Con `byCredits` (el ajuste «Promedio»), cada
+/** ¿Cuenta para el promedio? Manda lo que elija la persona; si no eligió, cuentan las materias académicas que se ven en Notas. */
+export const countsInAverage = (s: Subject, hiddenNotas: string[] = []) => s.counts ?? (!s.extra && !hiddenNotas.includes(s.id))
+/** Cambia si cuenta; si lo elegido es lo normal no se guarda nada, así sigue al tipo y a lo oculto. */
+export const withCounts = (s: Subject, on: boolean, hiddenNotas: string[] = []): Subject => {
+  const normal = { ...s, counts: undefined }
+  return countsInAverage(normal, hiddenNotas) === on ? normal : { ...s, counts: on }
+}
+/** Actividad que no cuenta: va aparte en Notas y sus notas no dan avisos. */
+export const isSideActivity = (s: Subject) => !!s.extra && !s.counts
+
+/** Resumen de notas del semestre, entre las materias que cuentan (countsInAverage) y ya tienen notas. Con `byCredits` (el ajuste «Promedio»), cada
  *  materia pesa según sus créditos (sin créditos cuenta como 1); si no, todas pesan igual.
  *  - `avg`: promedio de las notas acumuladas (la cifra principal). Lo que aún no te califican cuenta como 0, así que sube
  *    a medida que te califican; con todo calificado, es el promedio real del semestre.
  *  - `graded`: promedio de lo calificado (dato secundario: "de lo que ya te calificaron vas con 3,9"). */
-export function averageOf(subjects: Subject[], grades: Record<string, Grade[]>, byCredits = true) {
-  const graded = subjects.filter((s) => coveredWeight(grades[s.id] ?? []) > 0)
+export function averageOf(subjects: Subject[], grades: Record<string, Grade[]>, byCredits = true, hiddenNotas: string[] = []) {
+  const graded = subjects.filter((s) => countsInAverage(s, hiddenNotas) && coveredWeight(grades[s.id] ?? []) > 0)
   if (graded.length === 0) return { avg: null as number | null, graded: null as number | null, weighted: false }
   const w = (s: Subject) => (byCredits && s.credits && s.credits > 0 ? s.credits : 1)
   const total = graded.reduce((n, s) => n + w(s), 0)
@@ -476,6 +488,10 @@ export const fmtHours = (n: number) => numFmt("es-CO", { maximumFractionDigits: 
 
 /** ¿Tiene la materia su propia regla? (los datos con `mode` y sin `custom` vienen de cuando cada materia se configuraba sola). */
 export const hasOwnRule = (cfg?: SubjectConfig) => cfg?.custom ?? cfg?.mode !== undefined
+
+/** La regla que sigue una materia si no tiene una propia: la general, o ninguna (solo conteo) si es una actividad. */
+export const generalRule = (s: Subject | undefined, configs: Record<string, SubjectConfig>): SubjectConfig | undefined =>
+  s?.extra ? { mode: "none" } : configs[GLOBAL_CONFIG_KEY]
 
 /**
  * Regla efectiva de una materia: la suya si tiene regla propia, si no la global.

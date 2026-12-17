@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
-import { AlertTriangle, BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Eye, EyeOff, Hash, Percent, Plus, RotateCcw, Target, Trash2, Type } from "lucide-react"
+import { AlertTriangle, BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, EyeOff, Hash, Pencil, Percent, Plus, RotateCcw, SlidersHorizontal, Target, Trash2, Type } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -9,6 +9,7 @@ import { Ring } from "@/components/ui/ring"
 import { CountUp } from "@/components/ui/count-up"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
 import { SubjectPicker } from "@/components/subject-picker"
+import { MateriasVisibles } from "@/components/materias-opciones"
 import { Fab } from "@/components/fab"
 import { useToast } from "@/components/toast"
 import { useSheetBack } from "@/lib/use-sheet-back"
@@ -18,9 +19,11 @@ import { useSettings } from "@/lib/settings"
 import { trackGrade } from "@/lib/actividad"
 import {
   PASSING_GRADE,
-  GLOBAL_CONFIG_KEY,
   absenceStatus,
   averageOf,
+  countsInAverage,
+  generalRule,
+  isSideActivity,
   goalPlan,
   coveredWeight,
   accumulatedPoints,
@@ -41,7 +44,10 @@ type Props = {
   setSubjectConfigs: React.Dispatch<React.SetStateAction<Record<string, SubjectConfig>>>
   hiddenSubjects: string[]
   onToggleHidden: (subjectId: string) => void
-  onGoMaterias: () => void
+  /** Abre Mis materias; con una materia, su ficha */
+  onGoMaterias: (subjectId?: string) => void
+  /** Abre «Créditos y promedio» */
+  onPromedio: () => void
 }
 
 /** Nota con dos decimales y coma: 3,12 */
@@ -77,16 +83,16 @@ function verdictOf(grades: Grade[]): { tone: Tone; text: string } {
     : { tone: "ok", text: `Necesitas ${fmt(up(p.needed))} para aprobar` }
 }
 
-export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoMaterias }: Props) {
+export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoMaterias, onPromedio }: Props) {
   const wide = useWide()
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const toggleExpanded = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
 
-  const lostByAbsences = (id: string) =>
-    absenceStatus(subjectConfigs[id], subjectConfigs[GLOBAL_CONFIG_KEY], absences.filter((a) => a.subjectId === id)).cancelled
+  const lostByAbsences = (s: Subject) =>
+    absenceStatus(subjectConfigs[s.id], generalRule(s, subjectConfigs), absences.filter((a) => a.subjectId === s.id)).cancelled
   const info = (s: Subject) => {
     const v = verdictOf(grades[s.id] ?? [])
-    return lostByAbsences(s.id) ? { ...v, gradeTone: v.tone, tone: "bad" as Tone, text: "Perdida por faltas", lost: true } : { ...v, gradeTone: v.tone, lost: false }
+    return lostByAbsences(s) ? { ...v, gradeTone: v.tone, tone: "bad" as Tone, text: "Perdida por faltas", lost: true } : { ...v, gradeTone: v.tone, lost: false }
   }
 
   // Lo que necesita atención va primero. El orden se fija al abrir Notas: así una materia no salta de lugar mientras le agregas notas.
@@ -95,11 +101,14 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
 
   const visibleSubjects = subjects.filter((s) => !hiddenSubjects.includes(s.id)).sort((a, b) => pos(a.id) - pos(b.id))
   const hiddenSubjectsList = subjects.filter((s) => hiddenSubjects.includes(s.id))
+  // las actividades que no cuentan van aparte, al final, y no entran en el resumen
+  const main = visibleSubjects.filter((s) => !isSideActivity(s))
+  const activities = visibleSubjects.filter(isSideActivity)
 
   // Cifra principal: el promedio de las notas acumuladas (por créditos o simple, según Ajustes); lo calificado va como dato secundario
   const { settings } = useSettings()
-  const { avg, graded, weighted } = averageOf(visibleSubjects, grades, settings.average === "creditos")
-  const infos = visibleSubjects.map(info)
+  const { avg, graded, weighted } = averageOf(subjects, grades, settings.average === "creditos", hiddenSubjects)
+  const infos = main.map(info)
   const gradeRisk = infos.filter((i) => i.gradeTone === "bad" || i.gradeTone === "warn").length
   const lost = infos.filter((i) => i.lost).length
   const noGrades = infos.filter((i) => i.gradeTone === "none").length
@@ -142,25 +151,42 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
         <p className="mx-auto mt-2 max-w-md text-muted-foreground">
           Crea tus materias y aquí llevarás sus notas: cuánto llevas y cuánto necesitas para aprobar.
         </p>
-        <Button onClick={onGoMaterias} className="mt-6 h-12 px-5 text-base"><Plus className="size-5" />Crear mis materias</Button>
+        <Button onClick={() => onGoMaterias()} className="mt-6 h-12 px-5 text-base"><Plus className="size-5" />Crear mis materias</Button>
       </section>
     )
+  }
+
+  function hide(s: Subject) {
+    const out = countsInAverage(s, hiddenSubjects) && !countsInAverage(s, [s.id])
+    onToggleHidden(s.id)
+    toast(`${s.name} ya no se ve en Notas${out ? " ni cuenta en tu promedio" : ""}.`, () => onToggleHidden(s.id))
   }
 
   const card = (s: Subject) => (
     <SubjectGrades
       key={s.id}
       subject={s}
-      verdict={infos[visibleSubjects.indexOf(s)]}
+      verdict={info(s)}
+      counts={countsInAverage(s, hiddenSubjects)}
       grades={grades[s.id] ?? []}
       setGrades={setGrades}
       expanded={expanded[s.id] ?? false}
       onToggle={() => toggleExpanded(s.id)}
-      onToggleHidden={() => onToggleHidden(s.id)}
+      onHide={() => hide(s)}
+      onEdit={() => onGoMaterias(s.id)}
       goal={subjectConfigs[s.id]?.goal ?? PASSING_GRADE}
       onGoal={(g) => setSubjectConfigs((prev) => ({ ...prev, [s.id]: { ...prev[s.id], goal: g } }))}
     />
   )
+
+  // Móvil: una lista. PC: dos columnas independientes (izquierda, derecha, izquierda…) para que al abrir una no se estire la de al lado.
+  const cards = (list: Subject[]) => list.length > 0 && <>
+    {wide !== true && <div className="stagger rows sm:hidden">{list.map(card)}</div>}
+    {wide !== false && <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-start">
+      <div className="stagger space-y-4">{list.filter((_, i) => i % 2 === 0).map(card)}</div>
+      <div className="stagger space-y-4">{list.filter((_, i) => i % 2 === 1).map(card)}</div>
+    </div>}
+  </>
 
   return (
     <div className="space-y-6">
@@ -201,18 +227,21 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
             <p>
               De lo que ya te calificaron vas con <b className="num font-semibold text-foreground">{fmt(graded)}</b>.
             </p>
+            <Button type="button" variant="outline" onClick={onPromedio} className="mt-2 h-11 text-foreground"><SlidersHorizontal className="size-4" />Elegir qué cuenta y sus créditos</Button>
           </div>
         </details>
       )}
 
-      {/* Móvil: una lista. PC: dos columnas independientes (izquierda, derecha, izquierda…) para que al abrir una no se estire la de al lado. */}
-      {wide !== true && <div className="stagger rows sm:hidden">{visibleSubjects.map(card)}</div>}
-      {wide !== false && <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-start">
-        <div className="stagger space-y-4">{visibleSubjects.filter((_, i) => i % 2 === 0).map(card)}</div>
-        <div className="stagger space-y-4">{visibleSubjects.filter((_, i) => i % 2 === 1).map(card)}</div>
-      </div>}
+      {cards(main)}
+      {activities.length > 0 && (
+        <section aria-labelledby="notas-actividades" className="space-y-2">
+          <h2 id="notas-actividades" className="px-1 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Actividades</span> · no cuentan para tu promedio</h2>
+          {cards(activities)}
+        </section>
+      )}
 
-      {hiddenSubjectsList.length > 0 && <HiddenList list={hiddenSubjectsList} onShow={onToggleHidden} />}
+      <MateriasVisibles where="Notas" subjects={subjects} hidden={hiddenSubjects} onToggle={onToggleHidden}
+        note="Apaga las que no quieras ver aquí. Sus notas siguen guardadas, pero no cuentan en tu promedio mientras estén ocultas." />
 
       <Fab label="Nueva nota" onClick={() => setQuick({ open: true, subjectId: visibleSubjects.length === 1 ? visibleSubjects[0].id : "" })} />
       <GradeSheet
@@ -236,25 +265,6 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
   )
 }
 
-/** Materias ocultas en una vista: tocar una la vuelve a mostrar. */
-export function HiddenList({ list, onShow }: { list: Subject[]; onShow: (id: string) => void }) {
-  return (
-    <section aria-labelledby="ocultas" className="space-y-2">
-      <h2 id="ocultas" className="px-1 text-sm text-muted-foreground">Ocultas aquí · toca una para mostrarla</h2>
-      <div className="flex flex-wrap gap-2">
-        {list.map((s) => (
-          <button key={s.id} type="button" onClick={() => onShow(s.id)} aria-label={`Mostrar ${s.name}`}
-            className="lift inline-flex h-11 max-w-full items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium">
-            <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: s.border }} />
-            <span className="truncate">{s.name}</span>
-            <Eye aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-        ))}
-      </div>
-    </section>
-  )
-}
-
 function SubjectGrades({
   subject,
   verdict,
@@ -262,7 +272,9 @@ function SubjectGrades({
   setGrades,
   expanded,
   onToggle,
-  onToggleHidden,
+  counts,
+  onHide,
+  onEdit,
   goal,
   onGoal,
 }: {
@@ -272,7 +284,9 @@ function SubjectGrades({
   setGrades: React.Dispatch<React.SetStateAction<GradesMap>>
   expanded: boolean
   onToggle: () => void
-  onToggleHidden: () => void
+  counts: boolean
+  onHide: () => void
+  onEdit: () => void
   goal: number
   onGoal: (goal: number) => void
 }) {
@@ -334,6 +348,7 @@ function SubjectGrades({
             <span className="line-clamp-2 font-semibold leading-snug hyphens-auto">{subject.name}</span>
             <span className={cn("mt-0.5 block text-sm sm:truncate", tone.text)}>
               <tone.icon aria-hidden className={cn("mr-1.5 inline size-4 align-[-3px]", tone.iconClass)} />{verdict.text}
+              {!counts && !subject.extra && <span className="font-normal text-muted-foreground"> · no cuenta</span>}
             </span>
           </span>
           {acc !== null && (
@@ -424,9 +439,14 @@ function SubjectGrades({
               </section>
             )}
 
-            <button type="button" onClick={onToggleHidden} className="-ml-1 flex h-11 items-center gap-2 px-1 text-sm text-muted-foreground transition hover:text-foreground">
-              <EyeOff aria-hidden className="size-4" />Ocultar de esta vista
-            </button>
+            <div className="-mx-1 flex flex-wrap items-center justify-between gap-x-2 border-t pt-2 text-sm text-muted-foreground">
+              <button type="button" onClick={onEdit} className="inline-flex h-11 items-center gap-2 rounded-lg px-1 transition hover:text-foreground">
+                <Pencil aria-hidden className="size-4" />{subject.extra ? "Editar actividad" : "Editar materia"}
+              </button>
+              <button type="button" onClick={onHide} className="inline-flex h-11 items-center gap-2 rounded-lg px-1 transition hover:text-foreground">
+                <EyeOff aria-hidden className="size-4" />Ocultar aquí
+              </button>
+            </div>
           </div>
         </div>
       </div>

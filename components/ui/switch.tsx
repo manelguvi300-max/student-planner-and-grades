@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 
 /** Sí o no: toda la fila se toca, no solo el interruptor. Por dentro es una casilla normal (teclado y lector de pantalla). */
 export function SwitchRow({ title, note, checked, onChange, disabled, className }: {
-  title: string; note?: ReactNode; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; className?: string
+  title: ReactNode; note?: ReactNode; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; className?: string
 }) {
   return (
     <label className={cn("flex cursor-pointer items-center gap-4 has-disabled:cursor-default has-disabled:opacity-60", className)}>

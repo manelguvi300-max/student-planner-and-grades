@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/utils"
 /* Página pública de "/" para quien no ha iniciado sesión: es lo que leen Google y quien llega por un enlace. */
 
 const FEATURES: [LucideIcon, string, string][] = [
-  [FileUp, "Arma tu horario sin cruces", "Sube el PDF con la oferta de horarios de tu universidad, elige materias y grupos, y compara combinaciones sin cruces: sin huecos, saliendo temprano, sin madrugar o con días libres."],
+  [FileUp, "Arma tu horario sin cruces", "Sube el PDF o unas fotos de la oferta de horarios de tu universidad, elige materias y grupos, y compara combinaciones sin cruces: sin huecos, saliendo temprano, sin madrugar o con días libres."],
   [Target, "Calculadora de notas", "Registra cada evaluación con su porcentaje, mira tu acumulado y tu promedio ponderado por créditos, y descubre qué nota necesitas para alcanzar tu meta."],
   [ClipboardList, "Agenda de exámenes y tareas", "Exámenes, entregas, tareas y presentaciones en lista o calendario, con filtros por materia y avisos de lo que se acerca."],
   [UserX, "Control de faltas", "Lleva las faltas de cada materia con límites calculados por horas de clase o puestos a mano, para que ninguna se te pase."],
@@ -19,7 +19,7 @@ const FEATURES: [LucideIcon, string, string][] = [
 
 const FAQ: [string, string][] = [
   ["¿Mi semestre es gratis?", "Sí. Es gratuita, no tiene publicidad y no vendemos tus datos."],
-  ["¿Cómo armo mi horario universitario sin cruces?", "Sube el PDF con la oferta de horarios de tu universidad, elige las materias y los grupos que te sirven, y la app te muestra las combinaciones sin cruces ordenadas según lo que prefieras: evitar huecos, salir temprano, no madrugar o tener días libres. El PDF se procesa en tu dispositivo y debe tener texto seleccionable; los horarios escaneados como imagen no se pueden leer."],
+  ["¿Cómo armo mi horario universitario sin cruces?", "Sube el PDF o unas fotos de la oferta de horarios de tu universidad, elige las materias y los grupos que te sirven, y la app te muestra las combinaciones sin cruces ordenadas según lo que prefieras: evitar huecos, salir temprano, no madrugar o tener días libres. Todo se lee en tu dispositivo: ni el PDF ni las fotos se suben a ningún lado. Si algo no se lee con claridad, la app te lo muestra para que lo corrijas."],
   ["¿Cómo sé qué nota necesito para pasar una materia?", "Registra cada evaluación con su porcentaje. Mi semestre calcula tu acumulado y te dice qué nota necesitas en lo que falta para alcanzar la meta que te pongas."],
   ["¿Puedo pasar mi horario a Google Calendar?", "Sí. Exporta el horario y la agenda en formato .ics, compatible con Google Calendar, Apple Calendar y Outlook. El horario también se puede descargar en PDF."],
   ["¿Cómo se cuentan las faltas?", "Por materia. Puedes usar un límite calculado a partir de las horas de clase, poner un límite a mano o solo llevar la cuenta, en clases o en horas."],
@@ -76,7 +76,7 @@ export function Landing() {
               Tu horario, notas y faltas de la universidad, <span className="text-muted-foreground">en un solo lugar.</span>
             </h1>
             <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-              Arma tu horario sin cruces desde el PDF de tu universidad, calcula la nota que necesitas para pasar y lleva tus exámenes y faltas al día. En el celular y en el computador.
+              Arma tu horario sin cruces desde el PDF o las fotos de la oferta de tu universidad, calcula la nota que necesitas para pasar y lleva tus exámenes y faltas al día. En el celular y en el computador.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/sign-in?modo=crear" className={primary}>Crear cuenta gratis</Link>

@@ -2,16 +2,18 @@
 
 import { useEffect, useRef, useState } from "react"
 import {
-  Plus, Minus, Pencil, Trash2, X, ArrowLeft, GraduationCap, ChevronRight, Users, Search,
+  Plus, Pencil, Trash2, X, ArrowLeft, BookOpen, GraduationCap, ChevronRight, Eye, EyeOff, Search, SlidersHorizontal, Star, Users,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { FieldGroup, FieldRow } from "@/components/ui/field-group"
+import { Seg } from "@/components/ui/seg"
+import { SwitchRow } from "@/components/ui/switch"
+import { Creditos } from "@/components/materias-opciones"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
 import { autoFocusText, cn } from "@/lib/utils"
 import {
-  COLORS_PALETTE, DAY_SHORT, borderFromBg, subjectVars, teachersOf,
-  type Absence, type ClassSession, type ColorSwatch, type Exam, type Grade, type Subject, type SubjectConfig, type Teacher,
+  COLORS_PALETTE, DAY_SHORT, borderFromBg, countsInAverage, subjectVars, teachersOf, withCounts,
+  type Absence, type ClassSession, type ColorSwatch, type Exam, type Grade, type HiddenMap, type Subject, type SubjectConfig, type Teacher,
 } from "@/lib/horario-data"
 import { MultiPicker } from "./multi-picker"
 import { useSheetBack } from "@/lib/use-sheet-back"
@@ -99,20 +101,33 @@ export function ColorPicker({ value, onChange }: { value: ColorSwatch; onChange:
 
 /* ───────────── Formulario de materia ───────────── */
 
+/** Materia académica o actividad extracurricular */
+export function TipoMateria({ extra, onChange }: { extra: boolean; onChange: (extra: boolean) => void }) {
+  return (
+    <Seg label="Qué es" value={extra ? "actividad" : "materia"} onChange={(v) => onChange(v === "actividad")}
+      options={[{ value: "materia", label: "Materia", icon: BookOpen }, { value: "actividad", label: "Actividad", icon: Star }]} />
+  )
+}
+export const TIPO_NOTA = (extra: boolean) => (extra ? "Extracurricular: deporte, idiomas, voluntariado… No cuenta para tu promedio." : "Académica: cuenta para tu promedio.")
+
+type SubjectDraft = Pick<Subject, "name" | "bg" | "border" | "extra" | "credits" | "teacherIds">
+
+/** Nueva: todo lo de la materia. Al editar, solo nombre y color: lo demás se cambia directo en su ficha. */
 function SubjectForm({ subject, subjects, teachers, onCreateTeacher, onSave, onCancel }: {
   subject?: Subject
   subjects: Subject[]
   teachers: Teacher[]
   onCreateTeacher: (name: string) => string
-  onSave: (name: string, color: ColorSwatch, teacherIds: string[], credits?: number) => void
+  onSave: (d: SubjectDraft) => void
   onCancel: () => void
 }) {
   const [name, setName] = useState(subject?.name ?? "")
   const [color, setColor] = useState<ColorSwatch>(subject ? { bg: subject.bg, border: subject.border } : pickDefaultColor(subjects))
   const [ids, setIds] = useState<string[]>(subject?.teacherIds ?? [])
   const [credits, setCredits] = useState<number | undefined>(subject?.credits)
+  const [extra, setExtra] = useState(!!subject?.extra)
   const ok = name.trim().length > 0
-  const snap = JSON.stringify([name.trim(), color.bg, ids, credits])
+  const snap = JSON.stringify([name.trim(), color.bg, ids, credits, extra])
   const [initialSnap] = useState(snap)
   useDirty(snap !== initialSnap)
 
@@ -123,11 +138,17 @@ function SubjectForm({ subject, subjects, teachers, onCreateTeacher, onSave, onC
 
   // Se escribe sobre la propia tarjeta de la materia: el color elegido se ve al instante, igual que en el horario
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (ok) onSave(name.trim(), color, ids, credits) }} className="animate-fade-in space-y-4">
+    <form onSubmit={(e) => { e.preventDefault(); if (ok) onSave({ name: name.trim(), bg: color.bg, border: color.border, teacherIds: ids, credits: extra ? undefined : credits, extra: extra || undefined }) }} className="animate-fade-in space-y-4">
+      {!subject && (
+        <div className="space-y-2">
+          <TipoMateria extra={extra} onChange={setExtra} />
+          <p className="px-1 text-sm text-muted-foreground">{TIPO_NOTA(extra)}</p>
+        </div>
+      )}
       <div className="space-y-3">
         <div className={cn("subject-fill rounded-xl border px-4 py-3 transition-colors focus-within:ring-2 focus-within:ring-ring/40", subject && "mr-8")} style={subjectVars(color)}>
           {/* varias líneas: un nombre largo se ve entero; Enter guarda */}
-          <textarea id="subject-name" aria-label="Nombre de la materia" autoFocus={autoFocusText()} value={name} rows={1} maxLength={60} placeholder="Nombre de la materia" enterKeyHint="done"
+          <textarea id="subject-name" aria-label={extra ? "Nombre de la actividad" : "Nombre de la materia"} autoFocus={autoFocusText()} value={name} rows={1} maxLength={60} placeholder={extra ? "Nombre de la actividad" : "Nombre de la materia"} enterKeyHint="done"
             onChange={(e) => setName(e.target.value.replace(/\n/g, " "))}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
             className="block min-h-8 w-full resize-none bg-transparent text-lg leading-snug font-semibold text-current outline-none [field-sizing:content] placeholder:font-normal placeholder:text-current placeholder:opacity-60 focus-visible:shadow-none" />
@@ -135,29 +156,25 @@ function SubjectForm({ subject, subjects, teachers, onCreateTeacher, onSave, onC
         <ColorPicker value={color} onChange={setColor} />
       </div>
 
-      <FieldGroup>
-        <FieldRow icon={<GraduationCap />} label="Créditos">
-          <span className="flex items-center justify-end gap-1">
-            <span id="credits-hint" className="mr-auto truncate text-sm text-muted-foreground">{credits ? "" : "Para el promedio"}</span>
-            <Button type="button" variant="ghost" size="icon" aria-label="Menos créditos" disabled={!credits} onClick={() => setCredits(credits && credits > 1 ? credits - 1 : undefined)} className="size-10 rounded-full"><Minus className="size-4" /></Button>
-            <span aria-live="polite" aria-describedby="credits-hint" className="min-w-7 text-center text-lg font-semibold tabular-nums">{credits ?? "–"}</span>
-            <Button type="button" variant="ghost" size="icon" aria-label="Más créditos" disabled={(credits ?? 0) >= 10} onClick={() => setCredits((credits ?? 0) + 1)} className="size-10 rounded-full"><Plus className="size-4" /></Button>
-          </span>
-        </FieldRow>
-      </FieldGroup>
+      {!subject && !extra && (
+        <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border bg-card py-1 pr-1.5 pl-4">
+          <span className="min-w-0"><span className="block font-medium">Créditos</span><span className="block text-sm text-muted-foreground">Opcional</span></span>
+          <Creditos name={name.trim() || "nueva materia"} value={credits} onChange={setCredits} />
+        </div>
+      )}
 
-      <section className="space-y-2">
-        <h3 className="text-sm font-semibold text-muted-foreground">Profesores</h3>
+      {!subject && <section className="space-y-2">
+        <h3 className="text-sm font-semibold text-muted-foreground">{extra ? "Quién la dirige" : "Profesores"}</h3>
         <MultiPicker variant="rows" noun="profesor" value={ids} onChange={setIds} onCreate={addTeacher}
           items={teachers.map((t) => ({
             id: t.id, label: t.name || "Profesor", color: teacherColor(t, subjects),
             lead: <Avatar name={t.name || "?"} color={teacherColor(t, subjects)} size="size-8 text-[11px]" />,
           }))} />
-      </section>
+      </section>}
 
       <div className="sheet-actions flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>Cancelar</Button>
-        <Button type="submit" disabled={!ok}>{subject ? "Guardar cambios" : "Crear materia"}</Button>
+        <Button type="submit" disabled={!ok}>{subject ? "Guardar" : extra ? "Crear actividad" : "Crear materia"}</Button>
       </div>
     </form>
   )
@@ -178,6 +195,10 @@ type Props = {
   setSubjectConfigs: React.Dispatch<React.SetStateAction<Record<string, SubjectConfig>>>
   teachers: Teacher[]
   setTeachers: TeacherOps["setTeachers"]
+  hidden: HiddenMap
+  onToggleHidden: (view: keyof HiddenMap, subjectId: string) => void
+  /** Abre «Créditos y promedio» */
+  onPromedio: () => void
   timeLabel: (min: number) => string
   onAddClass: (subjectId: string) => void
   onEditClass: (c: ClassSession) => void
@@ -190,7 +211,7 @@ type Dlg = { subjectId: string | null; view: "detail" | "subject"; fresh?: boole
 
 export function MateriasTab({
   subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, teachers, setTeachers,
-  timeLabel, onAddClass, onEditClass, onOpenTeacher, request, onRequestHandled,
+  hidden, onToggleHidden, onPromedio, timeLabel, onAddClass, onEditClass, onOpenTeacher, request, onRequestHandled,
 }: Props) {
   const ops: TeacherOps = { subjects, setSubjects, setTeachers, setClasses }
   const [dlg, setDlg] = useState<Dlg | null>(null)
@@ -209,6 +230,19 @@ export function MateriasTab({
     onRequestHandled()
   }, [request, onRequestHandled])
 
+  // desde Notas o Faltas se llega con ?ver=<materia>: abre su ficha. Una sola vez (en desarrollo React repite los efectos)
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current) return
+    opened.current = true
+    const url = new URL(window.location.href), id = url.searchParams.get("ver")
+    if (!id || !subjects.some((s) => s.id === id)) return
+    url.searchParams.delete("ver")
+    window.history.replaceState(window.history.state, "", url)
+    setDlg({ subjectId: id, view: "detail" })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // solo al abrir Mis materias
+
   const current = dlg?.subjectId ? subjects.find((s) => s.id === dlg.subjectId) : undefined
   const close = () => { setDlg(null); setConfirmDelete(false) }
   useSheetBack(dlg !== null, close)
@@ -220,15 +254,15 @@ export function MateriasTab({
     return saveTeacher(ops, undefined, { name }, [])
   }
 
-  function saveSubject(name: string, color: ColorSwatch, teacherIds: string[], credits?: number) {
+  const patch = (id: string, p: Partial<Subject>) => setSubjects((prev) => prev.map((s) => (s.id === id ? { ...s, ...p } : s)))
+
+  function saveSubject(d: SubjectDraft) {
     if (current) {
-      const removed = (current.teacherIds ?? []).filter((id) => !teacherIds.includes(id))
-      setSubjects((prev) => prev.map((s) => (s.id === current.id ? { ...s, name, bg: color.bg, border: color.border, teacherIds, credits } : s)))
-      if (removed.length) setClasses((prev) => prev.map((c) => (c.subjectId === current.id && c.teacherId && removed.includes(c.teacherId) ? { ...c, teacherId: undefined } : c)))
+      patch(current.id, { name: d.name, bg: d.bg, border: d.border })
       open({ subjectId: current.id, view: "detail" })
     } else {
       const id = crypto.randomUUID()
-      setSubjects((prev) => [...prev, { id, name, bg: color.bg, border: color.border, teacherIds, credits }])
+      setSubjects((prev) => [...prev, { id, ...d }])
       open({ subjectId: id, view: "detail", fresh: true })
     }
   }
@@ -262,7 +296,7 @@ export function MateriasTab({
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-semibold leading-snug">{s.name}</span>
           <span className="mt-0.5 block text-sm text-muted-foreground">
-            {[cl.length ? `${days.join(", ")} · ${hoursText(weekMin)} a la semana` : "Sin clases aún", s.credits && `${s.credits} ${s.credits === 1 ? "crédito" : "créditos"}`].filter(Boolean).join(" · ")}
+            {[cl.length ? `${days.join(", ")} · ${hoursText(weekMin)} a la semana` : "Sin clases aún", s.credits && `${s.credits} ${s.credits === 1 ? "crédito" : "créditos"}`, !s.extra && !countsInAverage(s, hidden.notas) && "no cuenta para el promedio"].filter(Boolean).join(" · ")}
           </span>
           <span className="mt-1.5 flex min-w-0 items-center gap-2 text-sm">
             {own.length ? (
@@ -303,7 +337,7 @@ export function MateriasTab({
     body = (
       <>
         {/* Al editar no hay título: la cabecera es la de la ficha, para no perder el sitio */}
-        {current ? header("Editar materia", undefined, undefined, true) : header("Nueva materia", "Después podrás agregar sus clases.", back)}
+        {current ? header("Nombre y color", undefined, undefined, true) : header("Nueva materia o actividad", "Después podrás agregar sus clases.", back)}
         <SubjectForm key={current?.id ?? "new"} subject={current} subjects={subjects} teachers={teachers} onCreateTeacher={createTeacherByName}
           onSave={saveSubject} onCancel={() => (back ? back() : close())} />
       </>
@@ -320,36 +354,33 @@ export function MateriasTab({
             <div className="min-w-0">
             <DialogTitle className="line-clamp-3 break-words text-lg leading-snug">{s.name}</DialogTitle>
             <DialogDescription className="mt-1 text-sm">
-              {[cl.length ? `${cl.length} clase${cl.length === 1 ? "" : "s"} · ${hoursText(cl.reduce((n, c) => n + c.endTime - c.startTime, 0))} a la semana` : "Sin clases aún", s.credits && `${s.credits} ${s.credits === 1 ? "crédito" : "créditos"}`].filter(Boolean).join(" · ")}
+              {[cl.length ? `${cl.length} clase${cl.length === 1 ? "" : "s"} · ${hoursText(cl.reduce((n, c) => n + c.endTime - c.startTime, 0))} a la semana` : "Sin clases aún", s.extra && "Actividad"].filter(Boolean).join(" · ")}
             </DialogDescription>
             </div>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => open({ subjectId: s.id, view: "subject" })} className="mt-3 self-start">
-            <Pencil className="size-4" />Editar
+            <Pencil className="size-4" />Nombre y color
           </Button>
         </DialogHeader>
 
         {dlg.fresh && (
           <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">
-            ¡Materia creada! Ahora agrega sus clases.
+            {s.extra ? "¡Actividad creada!" : "¡Materia creada!"} Ahora agrega sus clases.
           </p>
         )}
 
-        {/* Profesores */}
-        <section className="space-y-2">
-          <h3 className="text-sm font-semibold text-muted-foreground">Profesores</h3>
-          <MultiPicker variant="rows" noun="profesor" value={s.teacherIds ?? []} onCreate={(name) => toggleAssign(ops, createTeacherByName(name), s.id, true)}
-            onChange={(ids) => {
-              const cur = s.teacherIds ?? []
-              ids.filter((id) => !cur.includes(id)).forEach((id) => toggleAssign(ops, id, s.id, true))
-              cur.filter((id) => !ids.includes(id)).forEach((id) => toggleAssign(ops, id, s.id, false))
-            }}
-            onOpen={(id) => { close(); onOpenTeacher(id) }}
-            items={teachers.map((t) => ({
-              id: t.id, label: t.name || "Profesor", color: teacherColor(t, subjects),
-              lead: <Avatar name={t.name || "?"} color={teacherColor(t, subjects)} size="size-8 text-[11px]" />,
-            }))} />
-        </section>
+        {/* Lo que más se cambia, directo aquí: se guarda al tocar */}
+        <div className="divide-y overflow-hidden rounded-xl border bg-card">
+          <div className="p-2"><TipoMateria extra={!!s.extra} onChange={(extra) => patch(s.id, { extra: extra || undefined, counts: undefined })} /></div>
+          <SwitchRow className="min-h-14 px-4 py-2" title="Cuenta para tu promedio" note={!s.extra && s.counts === undefined && hidden.notas.includes(s.id) ? "No cuenta porque está oculta en Notas." : undefined}
+            checked={countsInAverage(s, hidden.notas)} onChange={(on) => setSubjects((prev) => prev.map((x) => (x.id === s.id ? withCounts(x, on, hidden.notas) : x)))} />
+          {(countsInAverage(s, hidden.notas) || !s.extra) && (
+            <div className="flex min-h-14 items-center justify-between gap-3 py-1 pr-1.5 pl-4">
+              <span className="font-medium">Créditos</span>
+              <Creditos name={s.name} value={s.credits} onChange={(credits) => patch(s.id, { credits })} />
+            </div>
+          )}
+        </div>
 
         {/* Clases */}
         <section className="space-y-2">
@@ -380,6 +411,39 @@ export function MateriasTab({
           </button>
         </section>
 
+        {/* Profesores */}
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold text-muted-foreground">{s.extra ? "Quién la dirige" : "Profesores"}</h3>
+          <MultiPicker variant="rows" noun="profesor" value={s.teacherIds ?? []} onCreate={(name) => toggleAssign(ops, createTeacherByName(name), s.id, true)}
+            onChange={(ids) => {
+              const cur = s.teacherIds ?? []
+              ids.filter((id) => !cur.includes(id)).forEach((id) => toggleAssign(ops, id, s.id, true))
+              cur.filter((id) => !ids.includes(id)).forEach((id) => toggleAssign(ops, id, s.id, false))
+            }}
+            onOpen={(id) => { close(); onOpenTeacher(id) }}
+            items={teachers.map((t) => ({
+              id: t.id, label: t.name || "Profesor", color: teacherColor(t, subjects),
+              lead: <Avatar name={t.name || "?"} color={teacherColor(t, subjects)} size="size-8 text-[11px]" />,
+            }))} />
+        </section>
+
+        {/* Dónde se ve */}
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold text-muted-foreground">Se muestra en</h3>
+          <div className="grid grid-cols-3 gap-2 tight:grid-cols-1">
+            {([["notas", "Notas"], ["faltas", "Faltas"], ["examenes", "Agenda"]] as const).map(([v, label]) => {
+              const on = !hidden[v].includes(s.id)
+              return (
+                <button key={v} type="button" aria-pressed={on} onClick={() => onToggleHidden(v, s.id)}
+                  className={cn("flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border text-sm font-medium transition-colors", on ? "bg-card text-foreground" : "border-dashed text-muted-foreground")}>
+                  {on ? <Eye aria-hidden className="size-4 shrink-0 text-brand" /> : <EyeOff aria-hidden className="size-4 shrink-0" />}<span className={cn("truncate", !on && "line-through")}>{label}</span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="px-1 text-sm text-muted-foreground">Ocultarla no borra nada. En Horario y Hoy siempre se ve.</p>
+        </section>
+
         {/* Eliminar */}
         <div className="border-t pt-3">
           {confirmDelete ? (
@@ -387,18 +451,21 @@ export function MateriasTab({
               <p>Se eliminarán <b>{s.name}</b> y todo lo suyo: {cl.length} clase{cl.length === 1 ? "" : "s"}, notas, exámenes y faltas. Los profesores se conservan. No se puede deshacer.</p>
               <div className="flex justify-end gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Cancelar</Button>
-                <Button size="sm" variant="destructive" onClick={() => deleteSubject(s.id)}>Eliminar materia</Button>
+                <Button size="sm" variant="destructive" onClick={() => deleteSubject(s.id)}>Sí, eliminar</Button>
               </div>
             </div>
           ) : (
             <button type="button" onClick={() => setConfirmDelete(true)} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive">
-              <Trash2 className="size-4" />Eliminar materia
+              <Trash2 className="size-4" />{s.extra ? "Eliminar actividad" : "Eliminar materia"}
             </button>
           )}
         </div>
       </>
     )
   }
+
+  const counted = subjects.filter((s) => countsInAverage(s, hidden.notas))
+  const credits = counted.reduce((n, s) => n + (s.credits ?? 0), 0)
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -411,6 +478,15 @@ export function MateriasTab({
         </div>
       ) : (
         <>
+          {/* Créditos y qué cuenta, de todas a la vez */}
+          <button type="button" onClick={onPromedio} aria-haspopup="dialog" className="surface lift flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-4 py-2 text-left">
+            <SlidersHorizontal aria-hidden className="size-5 shrink-0 text-brand" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Créditos y promedio</span>
+              <span className="block text-sm text-muted-foreground">{counted.length === 1 ? "Cuenta 1" : `Cuentan ${counted.length}`}{credits ? ` · ${credits} ${credits === 1 ? "crédito" : "créditos"}` : ""}</span>
+            </span>
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </button>
           {/* Buscador: por nombre de la materia o de su profesor (sin importar tildes ni mayúsculas) */}
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -424,7 +500,15 @@ export function MateriasTab({
             )}
           </div>
           {shownSubjects.length > 0 ? (
-            <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{shownSubjects.map(card)}</div>
+            [false, true].map((extra) => {
+              const list = shownSubjects.filter((s) => !!s.extra === extra)
+              return list.length > 0 && (
+                <section key={String(extra)} className="space-y-3">
+                  {shownSubjects.some((s) => s.extra) && <h3 className="px-1 font-semibold">{extra ? "Actividades" : "Materias"} <span className="num font-normal text-muted-foreground">{list.length}</span></h3>}
+                  <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{list.map(card)}</div>
+                </section>
+              )
+            })
           ) : (
             <div className="rounded-xl border border-dashed px-6 py-10 text-center">
               <p className="text-sm text-muted-foreground">Ninguna materia coincide con «{query.trim()}».</p>

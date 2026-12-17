@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Check, ChevronDown, CalendarRange, Pencil, Plus, Trash2 } from "lucide-react"
+import { Check, ChevronDown, ChevronsUpDown, CalendarRange, Pencil, Plus, Trash2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,10 +18,12 @@ type Props = {
   onRename: (id: string, name: string) => void
   onDelete: (id: string) => void
   className?: string
+  /** Barra lateral de PC: botón de todo el ancho. Con el menú contraído queda solo su icono (ver Rail en planner-view) */
+  sidebar?: boolean
 }
 
-/** Píldora con el semestre activo; al tocarla abre la hoja para cambiar, crear (desde cero), renombrar o borrar semestres. */
-export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCreate, onRename, onDelete, className }: Props) {
+/** Botón con el semestre que se está viendo; al tocarlo abre la hoja para cambiar, crear (desde cero), renombrar o borrar semestres. */
+export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCreate, onRename, onDelete, className, sidebar }: Props) {
   const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState("")
@@ -52,22 +54,36 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
 
   return (
     <>
-      <button type="button" onClick={show} aria-label={`Semestre ${active.name}. Cambiar de semestre`}
-        className={cn("tap group/sem inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-foreground/30 hover:text-foreground active:scale-95", className)}>
-        <CalendarRange className="size-3.5 shrink-0 max-[400px]:hidden tight:!block" />
-        <span className="num truncate tight:sr-only"><span className="max-[420px]:hidden">Semestre </span>{active.name}</span>
-        <ChevronDown className="size-3.5 shrink-0 opacity-60 transition-transform group-hover/sem:translate-y-px" />
-      </button>
+      {sidebar ? (
+        <button type="button" onClick={show} aria-haspopup="dialog" aria-label={`Semestre ${active.name}. Cambiar de semestre`} title={`Semestre ${active.name}`}
+          className="group/sem relative flex h-13 w-full items-center gap-3 rounded-lg px-3 text-left transition-[scale] duration-150 active:scale-[0.98] rail:w-11">
+          {/* el borde y los textos se desvanecen al contraer (solo opacidad), como el resto del menú */}
+          <span aria-hidden className="absolute inset-y-0 left-0 w-54 rounded-lg border bg-card transition-opacity duration-200 group-hover/sem:border-foreground/30 rail:opacity-0" />
+          <CalendarRange aria-hidden className="relative size-5 shrink-0 text-muted-foreground" />
+          <span className="relative min-w-0 flex-1 transition-opacity duration-200 rail:opacity-0">
+            <span className="block text-xs text-muted-foreground">Semestre</span>
+            <span className="num block truncate text-sm leading-tight font-semibold">{active.name}</span>
+          </span>
+          <ChevronsUpDown aria-hidden className="relative size-4 shrink-0 text-muted-foreground transition-opacity duration-200 rail:opacity-0" />
+        </button>
+      ) : (
+        <button type="button" onClick={show} aria-haspopup="dialog" aria-label={`Semestre ${active.name}. Cambiar de semestre`}
+          className={cn("tap group/sem inline-flex h-9 max-w-full shrink-0 items-center gap-1.5 rounded-full border bg-card px-3 text-sm font-semibold transition hover:border-foreground/30 active:scale-95", className)}>
+          <CalendarRange aria-hidden className="size-4 shrink-0 text-muted-foreground max-[400px]:hidden tight:!block" />
+          <span className="num truncate tight:sr-only">{active.name}</span>
+          <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+      )}
 
       <Dialog open={open} onOpenChange={(o) => !o && close()}>
         <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto sm:max-w-[420px]">
           <DialogHeader className="space-y-1">
-            <DialogTitle>Semestres</DialogTitle>
-            <DialogDescription>Notas, materias, horarios, exámenes y faltas se guardan por semestre.</DialogDescription>
+            <DialogTitle>Tus semestres</DialogTitle>
+            <DialogDescription>Toca uno para verlo. Cada semestre guarda aparte sus materias, notas, agenda y faltas.</DialogDescription>
           </DialogHeader>
 
           <ul className="divide-y overflow-hidden rounded-lg border bg-card">
-            {semesters.list.map((s) => {
+            {[...semesters.list].reverse().map((s) => { // el más reciente, de primero
               const isActive = s.id === semesters.activeId
               const n = count(s.id)
               return (
@@ -89,12 +105,12 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
                     <div className="flex items-center pr-1">
                       <button type="button" onClick={() => pick(s.id)} aria-current={isActive ? "true" : undefined}
                         className="flex min-h-12 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left transition hover:bg-foreground/[0.05] active:scale-[0.99]">
-                        <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", isActive ? "bg-emerald-500 text-white" : "border text-transparent")}>
+                        <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", isActive ? "bg-success text-background" : "border border-input text-transparent")}>
                           <Check className="size-3.5" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="num block truncate text-sm font-medium">{s.name}</span>
-                          <span className="block truncate text-xs text-muted-foreground">{isActive ? "Activo · " : ""}{n ? `${n} materia${n === 1 ? "" : "s"}` : "Vacío"}</span>
+                          <span className="num block truncate font-medium">{s.name}</span>
+                          <span className="block text-sm text-muted-foreground">{isActive && <b className="font-semibold text-success">Lo estás viendo · </b>}{n ? `${n} materia${n === 1 ? "" : "s"}` : "Vacío"}</span>
                         </span>
                       </button>
                       <button type="button" onClick={() => { setEditing(s.id); setDraft(s.name) }} aria-label={`Renombrar ${s.name}`} title="Renombrar"
@@ -120,7 +136,7 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
                 <label htmlFor="new-semester" className="text-sm font-medium">Nombre del nuevo semestre</label>
                 <Input id="new-semester" autoFocus={autoFocusText()} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej. 2027-1" maxLength={24} />
               </div>
-              <p className="text-xs text-muted-foreground">Empieza desde cero, sin materias ni profesores. La regla de faltas se mantiene; lo de {active.name} queda guardado y puedes volver a verlo cuando quieras.</p>
+              <p className="text-sm text-muted-foreground">Empieza vacío. Lo de {active.name} queda guardado: vuelves a verlo desde aquí cuando quieras.</p>
               <div className="flex justify-end gap-2">
                 <Button type="button" size="sm" variant="ghost" onClick={() => setCreating(false)}>Cancelar</Button>
                 <Button type="submit" size="sm" disabled={!newName.trim()}>Crear y empezar</Button>
@@ -128,7 +144,7 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
             </form>
           ) : (
             <Button type="button" variant="outline" onClick={() => setCreating(true)} className="h-11 w-full gap-2 pointer-coarse:h-12">
-              <Plus className="size-4" />Nuevo semestre
+              <Plus className="size-4" />Empezar un semestre nuevo
             </Button>
           )}
         </DialogContent>

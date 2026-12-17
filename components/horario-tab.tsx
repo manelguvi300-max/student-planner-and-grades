@@ -28,6 +28,7 @@ import {
   type ClassSession,
   type Exam,
   type Grade,
+  type HiddenMap,
   type SemestersMeta,
   type Subject,
   type SubjectConfig,
@@ -63,7 +64,7 @@ type Props = {
   semesters: SemestersMeta
   teachers: Teacher[]
   setTeachers: (u: Teacher[] | ((prev: Teacher[]) => Teacher[])) => void
-  /** Horario armado desde el PDF de la universidad (si se usó en este semestre) */
+  /** Horario armado desde la oferta de la universidad (si se usó en este semestre) */
   plan: SavedPlan | undefined
   planning: boolean
   setPlanning: (v: boolean) => void
@@ -75,6 +76,10 @@ type Props = {
   onOpenPlan: (p: Plan) => void
   onCode: (w: CodeWindow) => void
   onCompare: () => void
+  /** Para la ficha de cada materia: dónde se ve y la ventana «Créditos y promedio» */
+  hidden: HiddenMap
+  onToggleHidden: (view: keyof HiddenMap, subjectId: string) => void
+  onPromedio: () => void
 }
 type HorarioView = "semana" | "materias" | "profesores"
 
@@ -92,7 +97,7 @@ function useNowMinutes() {
   return now
 }
 
-export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, semesters, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, onCompare }: Props) {
+export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, semesters, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, onCompare, hidden, onToggleHidden, onPromedio }: Props) {
   const { settings } = useSettings()
   const toast = useToast()
   const PX_PER_HOUR = ROW_PX[settings.rowHeight]
@@ -391,6 +396,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     </div>
   )
 
+  const extras = subjects.filter((s) => s.extra).length
   const dayList = classesForDay(day)
   // Las clases del día que se cruzan van juntas (una sola fila avisa del cruce, no una por clase)
   const dayPlans = plansOn(day)
@@ -418,7 +424,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
             {[
               ...(exportOpen === "menu" ? [{ Icon: Users, title: "Comparar con amigos", sub: "Clases en común y horas libres a la vez.", run: onCompare }] : []),
               { Icon: Share2, title: "Compartir con un código", sub: "Quien lo pegue copia tu horario completo.", run: () => onCode({ kind: "compartir" }) },
-              ...(exportOpen === "menu" ? [{ Icon: CalendarCog, title: "Armar horario", sub: "Desde el PDF de tu universidad, sin cruces.", run: () => setPlanning(true) }] : []),
+              ...(exportOpen === "menu" ? [{ Icon: CalendarCog, title: "Armar horario", sub: "Desde la oferta de tu universidad, sin cruces.", run: () => setPlanning(true) }] : []),
               { Icon: CalendarPlus, title: "Agregar a mi calendario", sub: "Google, Apple u Outlook. Se repite 16 semanas.", run: exportIcs },
               { Icon: Download, title: "Guardar como PDF", sub: "Para imprimir o enviar como archivo.", run: exportPdf },
             ].map(({ Icon, title, sub, run }) => (
@@ -435,12 +441,12 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         </DialogContent>
       </Dialog>
       {/* Cabecera */}
-      <header className="flex items-end justify-between gap-3 max-sm:gap-0">
+      <header className={cn("flex items-end justify-between gap-3 max-sm:gap-0", view !== "semana" && "max-md:sr-only")}>
         <div className="min-w-0">
-          <h2 className={cn("text-xl font-semibold tracking-tight", view !== "materias" && "max-lg:sr-only")}>{view === "semana" ? "Mi horario" : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
+          <h2 className={cn("text-xl font-semibold tracking-tight", "max-lg:sr-only")}>{view === "semana" ? "Mi horario" : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
           <p className="hidden tabular-nums text-muted-foreground md:block">
             {view === "materias"
-              ? plural(subjects.length, "materia", "materias")
+              ? [plural(subjects.filter((s) => !s.extra).length, "materia", "materias"), extras > 0 && plural(extras, "actividad", "actividades")].filter(Boolean).join(" · ")
               : view === "profesores"
               ? plural(teachers.length, "profesor", "profesores")
               : classes.length === 0
@@ -452,7 +458,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
           </p>
         </div>
         {view === "materias" && subjects.length > 0 && (
-          <Button onClick={() => setRequest({ kind: "new" })} size="sm" className="hidden shrink-0 md:inline-flex"><Plus className="mr-1 size-4" /> Materia</Button>
+          <Button onClick={() => setRequest({ kind: "new" })} size="sm" className="hidden shrink-0 md:inline-flex"><Plus className="mr-1 size-4" /> Materia o actividad</Button>
         )}
         {view === "profesores" && teachers.length > 0 && (
           <Button onClick={() => setTeacherRequest({ kind: "new" })} size="sm" className="hidden shrink-0 md:inline-flex"><Plus className="mr-1 size-4" /> Profesor</Button>
@@ -490,7 +496,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       </header>
       {/* Móvil: agregar con el botón flotante, como en la agenda */}
       {view === "semana" && classes.length > 0 && <Fab label="Nueva clase" onClick={() => openNew()} />}
-      {view === "materias" && subjects.length > 0 && <Fab label="Nueva materia" onClick={() => setRequest({ kind: "new" })} />}
+      {view === "materias" && subjects.length > 0 && <Fab label="Nueva materia o actividad" onClick={() => setRequest({ kind: "new" })} />}
       {view === "profesores" && teachers.length > 0 && <Fab label="Nuevo profesor" onClick={() => setTeacherRequest({ kind: "new" })} />}
 
       {view === "profesores" ? (
@@ -521,6 +527,9 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
           setSubjectConfigs={setSubjectConfigs}
           teachers={teachers}
           setTeachers={setTeachers}
+          hidden={hidden}
+          onToggleHidden={onToggleHidden}
+          onPromedio={onPromedio}
           timeLabel={timeLabel}
           onAddClass={(subjectId) => openNew(subjectId)}
           onEditClass={openEdit}
@@ -530,19 +539,19 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         />
       ) : (
         <>
-      {/* Horario vacío: armarlo desde el PDF de la universidad o, si prefieres, a mano */}
+      {/* Horario vacío: armarlo desde la oferta de la universidad (PDF o fotos) o, si prefieres, a mano */}
       {classes.length === 0 && (
         <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr]">
           <section className="rounded-xl border bg-card p-5 sm:p-6">
-            <h3 className="text-lg font-semibold">{plan?.courses.length ? "Sigue armando tu horario" : "Ármalo con el PDF de tu universidad"}</h3>
+            <h3 className="text-lg font-semibold">{plan?.courses.length ? "Sigue armando tu horario" : "Ármalo con la oferta de tu universidad"}</h3>
             <p className="mt-1 max-w-md text-muted-foreground">
               {plan?.courses.length
                 ? `Elegiste ${plural(plan.sel.length, "materia", "materias")} de la oferta${plan.file ? ` (${plan.file})` : ""}. Retoma donde ibas.`
-                : "Sube la oferta de horarios que publica tu universidad, marca tus materias y elige la combinación con menos huecos."}
+                : "Sube el PDF o unas fotos de los horarios que publica tu universidad, marca tus materias y elige la combinación con menos huecos."}
             </p>
             {resetAsk ? (
               <div role="alert" className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted p-3">
-                <span className="min-w-0 flex-1">Se borran el PDF y las materias que elegiste. Tu horario no cambia.</span>
+                <span className="min-w-0 flex-1">Se borran la oferta y las materias que elegiste. Tu horario no cambia.</span>
                 <span className="flex gap-2">
                   <Button variant="ghost" size="sm" onClick={() => setResetAsk(false)}>Cancelar</Button>
                   <Button size="sm" onClick={() => { setSubjectConfigs((prev) => withPlan(prev, undefined)); setResetAsk(false); setPlanning(true) }}>Empezar de cero</Button>
@@ -551,7 +560,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
             ) : (
               <div className="mt-5 flex flex-wrap items-center gap-2">
                 <Button onClick={() => setPlanning(true)} className="max-sm:w-full">
-                  {plan?.courses.length ? "Continuar" : <><FileUp className="mr-1.5 size-4" />Subir el PDF de horarios</>}
+                  {plan?.courses.length ? "Continuar" : <><FileUp className="mr-1.5 size-4" />Subir PDF o fotos</>}
                 </Button>
                 {!!plan?.courses.length && (
                   <Button variant="ghost" onClick={() => setResetAsk(true)} className="text-muted-foreground max-sm:w-full">
@@ -835,6 +844,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         classes={classes}
         setClasses={setClasses}
         timeLabel={timeLabel}
+        onOpenSubject={(subjectId) => { setRequest({ kind: "open", subjectId }); changeView("materias") }}
       />
     </div>
   )
