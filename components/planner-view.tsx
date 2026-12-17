@@ -462,7 +462,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
         {!compact && (running ? (
           <FocusClock run={focus.run!} className="num rounded-md bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand rail:hidden" />
         ) : pending ? <Count n={pending} className="rail:hidden" /> : (
-          <kbd className="num hidden rounded border px-1.5 text-xs text-muted-foreground xl:block rail:hidden">{(NAV_ITEMS.indexOf(item) + 1) % 10}</kbd>
+          <kbd className="num hidden px-1 text-xs text-muted-foreground/70 xl:pointer-fine:block rail:hidden">{(NAV_ITEMS.indexOf(item) + 1) % 10}</kbd>
         ))}
       </button>
     )
