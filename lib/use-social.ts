@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { getSchedules, refreshSocial, type Result } from "@/app/actions/social"
+import { staleVersion } from "@/lib/nueva-version"
 import { news, pendingCount, planWith, ymd, type Block, type Plan, type Social } from "@/lib/social"
 
 /** Un plan que va en tu calendario, con el nombre del grupo o del amigo ya resuelto. */
@@ -10,6 +11,7 @@ export type SocialApi = ReturnType<typeof useSocial>
 
 const OFFLINE = "No hay conexión. Conéctate a internet e inténtalo de nuevo."
 const FAILED = "No se pudo completar. Inténtalo de nuevo en un momento."
+const UPDATED = "La app se actualizó. Cierra esta ventana para que se recargue e inténtalo de nuevo."
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
@@ -57,7 +59,7 @@ export function useSocial(initial: Social | null, onNews: (text: string) => void
       if (text) tell.current(text)
       // un amigo o un grupo nuevo trae horarios que aún no tenemos
       if (wantSchedules.current && (changed || Date.now() - lastSchedules.current > SCHEDULES_EVERY)) await loadSchedules()
-    } catch { setFailed(true) } // lo que ya se veía se queda en pantalla
+    } catch (e) { staleVersion(e); setFailed(true) } // lo que ya se veía se queda en pantalla
   }, [put, loadSchedules])
 
   /** Hace un cambio y deja la pantalla como quedó en el servidor. Devuelve el texto del error, o null si salió bien. */
@@ -68,7 +70,7 @@ export function useSocial(initial: Social | null, onNews: (text: string) => void
       put(r.social)
       if (wantSchedules.current) loadSchedules().catch(() => {})
       return null
-    } catch { return navigator.onLine ? FAILED : OFFLINE }
+    } catch (e) { return staleVersion(e) ? UPDATED : navigator.onLine ? FAILED : OFFLINE }
   }, [put, refresh, loadSchedules])
 
   /** Amigos está abierto: se traen también los horarios. */

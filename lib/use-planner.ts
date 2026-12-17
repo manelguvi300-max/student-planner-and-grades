@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { migrateFromLocal, savePlannerData, type PlannerState } from "@/app/actions/planner"
 import { DEFAULT_CLASSES, NO_HIDDEN, normalizeHidden, migrateTeachers, teachersFromConfigs, withDirectory, kindsFromConfigs, withKinds, semestersFromConfigs, withSemesters, vividColors, withTimes, SEMESTERS_KEY, TEACHERS_KEY, PLAN_KEY, type SemesterData, type Teacher, type EventKind, type ClassSession, type Exam, type Grade, type Absence, type SubjectConfig, type HiddenMap } from "@/lib/horario-data"
 import type { Subject } from "@/lib/horario-data"
+import { staleVersion } from "@/lib/nueva-version"
 
 const LOCAL_KEYS = {
   classes: "horario.classes",
@@ -161,9 +162,10 @@ export function usePlanner(initial: PlannerState, owner: string) {
         serverHash.current = hashOf(snap)
         if (!dirty.current) { writeLocal(owner, { data: snap, base: serverHash.current, dirty: false, at: Date.now() }); setStatus("saved") }
       })
-      .catch(() => {
+      .catch((e) => {
         dirty.current = true
         failed = true
+        staleVersion(e)
         setStatus(navigator.onLine ? "error" : "offline")
       })
       .finally(() => {
