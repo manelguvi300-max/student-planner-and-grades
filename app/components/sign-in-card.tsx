@@ -114,7 +114,7 @@ export function Week() {
           </div>
           {now && (
             <div className="pointer-events-none absolute inset-x-0 flex items-center" style={{ top: `${now.top}%` }}>
-              <span className="num rounded-md bg-now px-1.5 py-0.5 text-xs font-medium text-white">{now.label}</span>
+              <span className="num rounded-md bg-now px-1.5 py-0.5 text-xs font-medium text-background">{now.label}</span>
               <span className="h-0.5 flex-1 bg-now" />
             </div>
           )}

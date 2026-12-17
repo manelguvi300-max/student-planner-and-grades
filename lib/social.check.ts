@@ -1,7 +1,7 @@
 // Prueba rápida de los cálculos de Amigos: node --experimental-strip-types lib/social.check.ts
 import assert from "node:assert/strict"
 // @ts-expect-error -- Node ejecuta el .ts directamente (sin compilar)
-import { freeSpans, sameClass, placeDay, togetherCount, occurrences, statusNow, mergeSchedule, personColors, cleanCode, CODE_RE, mondayOf, pendingCount, upcoming, news } from "./social.ts"
+import { packed, freeSpans, sameClass, placeDay, togetherCount, occurrences, statusNow, mergeSchedule, personColors, cleanCode, CODE_RE, mondayOf, pendingCount, upcoming, news } from "./social.ts"
 
 const h = (n: number) => n * 60
 const b = (day: number, s: number, e: number, name?: string, group?: string) => ({ day, start: h(s), end: h(e), name, group })
@@ -61,23 +61,22 @@ assert.deepEqual(upcoming("2026-12-17", h(9), h(11), "2026-12-16", 670), { date:
 // Copiar: reutiliza la materia con el mismo nombre, no repite clases y no deja referencias sueltas
 const sub = (id: string, name: string, bg: string, teacherIds: string[] = []) => ({ id, name, bg, border: bg, teacherIds })
 const cls = (id: string, subjectId: string, day: number, teacherId?: string) => ({ id, subjectId, day, startTime: 480, endTime: 600, group: "", room: "", teacherId })
-const mine = { subjects: [sub("s1", "Física", "#a")], classes: [cls("c1", "s1", 0), cls("c2", "s1", 3)], teachers: [] }
-const got = { subjects: [sub("g1", "FISICA", "#b", ["t1"]), sub("g2", "Arte", "#a")], classes: [cls("x1", "g1", 0, "t1"), cls("x2", "g2", 1)], teachers: [{ id: "t1", name: "Ana" }] }
+const mine = { subjects: [sub("s1", "Física", "#a")], classes: [cls("c1", "s1", 0), cls("c2", "s1", 3)] }
+const raw = { subjects: [sub("g1", "FISICA", "#b", ["t1"]), sub("g2", "Arte", "#a")], classes: [cls("x1", "g1", 0, "t1"), cls("x2", "g2", 1)] }
+const got = packed(raw.subjects, raw.classes)
+assert.ok(!/teacher|t1/.test(JSON.stringify(got)), "los profesores no viajan")
 const palette = [{ bg: "#a", border: "#a" }, { bg: "#c", border: "#c" }]
 const add = mergeSchedule(mine, got, "add", palette)
 assert.deepEqual(add.subjects.map((s: { name: string; bg: string }) => [s.name, s.bg]), [["Física", "#a"], ["Arte", "#c"]])
 assert.deepEqual(add.classes.map((c: { id: string; day: number }) => [c.id === "c1", c.day]), [[true, 0], [false, 1]]) // Física toma las horas recibidas; la igual no se repite
-assert.deepEqual(add.subjects[0].teacherIds, [add.teachers[0].id])
 const rep = mergeSchedule(mine, got, "replace", palette)
 assert.deepEqual(rep.classes.map((c: { day: number }) => c.day), [0, 1])
 assert.equal(rep.classes[0].subjectId, "s1")
-assert.equal(rep.classes[0].teacherId, rep.teachers[0].id)
-// Equivalencias: otra materia con distinto nombre, una que no se trae (ni su profesor) y lo que no se toca
+// Equivalencias: otra materia con distinto nombre, una que no se trae y lo que no se toca
 const two = { ...mine, subjects: [...mine.subjects, sub("s2", "Dibujo", "#c")], classes: [...mine.classes, cls("c3", "s2", 4)] }
 const eq = mergeSchedule(two, got, "add", palette, { g1: "skip", g2: "s2" })
 assert.deepEqual(eq.subjects.map((s: { name: string }) => s.name), ["Física", "Dibujo"])
 assert.deepEqual(eq.classes.map((c: { subjectId: string; day: number }) => [c.subjectId, c.day]), [["s1", 0], ["s1", 3], ["s2", 1]])
-assert.equal(eq.teachers.length, 0)
 assert.equal(mergeSchedule(two, got, "add", palette, { g1: "new", g2: "new" }).subjects.length, 4) // «nueva» aunque se llame igual
 
 // Colores distintos dentro del grupo y códigos escritos de cualquier forma

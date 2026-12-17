@@ -230,11 +230,11 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   const openPlan = (w: PlanWindow) => setPlanWin({ open: true, w })
   const closeCode = () => setCodeWin((c) => c && { ...c, open: false })
   const importSchedule: ImportSchedule = (pack, mode, from, links, semester) => {
-    const before = { subjects, classes, teachers }
-    const put = (p: typeof before) => { setSubjects(p.subjects); setClasses(p.classes); setTeachers(p.teachers) }
+    const before = { subjects, classes }
+    const put = (p: typeof before) => { setSubjects(p.subjects); setClasses(p.classes) }
     closeCode()
     setPlanning(false)
-    const undo = semester ? createSemester(semester, mergeSchedule({ subjects: [], classes: [], teachers: [] }, pack, "replace", COLORS_PALETTE)) : () => put(before)
+    const undo = semester ? createSemester(semester, mergeSchedule({ subjects: [], classes: [] }, pack, "replace", COLORS_PALETTE)) : () => put(before)
     if (!semester) put(mergeSchedule(before, pack, mode, COLORS_PALETTE, links))
     setTimeout(() => go("horario"), 250) // la ventana retira su entrada del historial al cerrarse: se navega después
     toast(semester ? `Creaste ${semester} con el horario de ${from}.` : `Copiaste el horario de ${from}.`, undo)

@@ -1,5 +1,5 @@
 // Amigos, grupos y planes: tipos y cálculos puros (sin base de datos ni React). Prueba: lib/social.check.ts
-import type { ClassSession, ColorSwatch, Subject, Teacher } from "@/lib/horario-data"
+import type { ClassSession, ColorSwatch, Subject } from "@/lib/horario-data"
 
 export type Person = { id: string; name: string; image?: string }
 export type Group = { id: string; name: string; ownerId: string; memberIds: string[] }
@@ -34,8 +34,15 @@ export type Social = {
 /** Un rato ocupado de alguien. Sin `name`: está en tu grupo pero no es tu amigo, así que solo se sabe que está ocupado. */
 export type Block = { day: number; start: number; end: number; name?: string; room?: string; group?: string }
 
-/** Lo que viaja al compartir un horario: materias, clases y profesores. Nunca notas, faltas ni agenda. */
-export type SchedulePack = { subjects: Subject[]; classes: ClassSession[]; teachers: Teacher[] }
+/** Lo que viaja al compartir un horario: materias y clases. Nunca notas, faltas, agenda ni profesores (son datos de otras
+ *  personas que no dieron permiso). */
+export type SchedulePack = { subjects: Subject[]; classes: ClassSession[] }
+/** Deja solo esos datos, campo por campo: lo que se agregue después a una materia o clase no viaja sin querer. */
+export const packed = (subjects: Subject[], classes: ClassSession[]): SchedulePack => ({
+  subjects: subjects.map(({ id, name, bg, border, credits }) => ({ id, name, bg, border, credits })),
+  classes: classes.filter((c) => subjects.some((s) => s.id === c.subjectId))
+    .map(({ id, subjectId, day, startTime, endTime, group, room }) => ({ id, subjectId, day, startTime, endTime, group, room })),
+})
 
 /* ───────────── Fechas ───────────── */
 
@@ -235,38 +242,26 @@ export const matchSubjects = (mine: SchedulePack["subjects"], got: SchedulePack[
  * nuevas se crean. "replace" quita todas tus clases; "add" conserva las de tus otras materias y no repite las iguales.
  */
 export function mergeSchedule(mine: SchedulePack, got: SchedulePack, mode: "add" | "replace", palette: ColorSwatch[], links: Links = matchSubjects(mine.subjects, got.subjects)): SchedulePack {
-  const teachers = [...mine.teachers], subjects = [...mine.subjects]
-  const teacherId = new Map<string, string>(), subjectId = new Map<string, string>()
+  const subjects = [...mine.subjects]
+  const subjectId = new Map<string, string>()
   const wanted = got.subjects.filter((s) => links[s.id] !== "skip")
-  const used = new Set([...wanted.flatMap((s) => s.teacherIds ?? []), ...got.classes.filter((c) => links[c.subjectId] !== "skip").map((c) => c.teacherId)])
-  for (const t of got.teachers.filter((t) => used.has(t.id))) {
-    const same = teachers.find((x) => norm(x.name) === norm(t.name))
-    if (same) { teacherId.set(t.id, same.id); continue }
-    const id = crypto.randomUUID()
-    teachers.push({ ...t, id }); teacherId.set(t.id, id)
-  }
   for (const s of wanted) {
-    const ids = (s.teacherIds ?? []).map((t) => teacherId.get(t)).filter((t): t is string => !!t)
     const i = subjects.findIndex((x) => x.id === links[s.id])
-    if (i >= 0) {
-      subjectId.set(s.id, subjects[i].id)
-      if (ids.length) subjects[i] = { ...subjects[i], teacherIds: [...new Set([...(subjects[i].teacherIds ?? []), ...ids])] }
-      continue
-    }
+    if (i >= 0) { subjectId.set(s.id, subjects[i].id); continue }
     const id = crypto.randomUUID()
     const free = subjects.some((x) => x.bg === s.bg) ? palette.find((c) => !subjects.some((x) => x.bg === c.bg)) : undefined
-    subjects.push({ ...s, id, bg: free?.bg ?? s.bg, border: free?.border ?? s.border, teacherIds: ids })
+    subjects.push({ ...s, id, bg: free?.bg ?? s.bg, border: free?.border ?? s.border })
     subjectId.set(s.id, id)
   }
   const same = (a: ClassSession, b: ClassSession) => a.subjectId === b.subjectId && a.day === b.day && a.startTime === b.startTime && a.endTime === b.endTime
   const incoming = got.classes.flatMap((c) => {
     const sid = subjectId.get(c.subjectId)
-    return sid ? [{ ...c, id: crypto.randomUUID(), subjectId: sid, teacherId: c.teacherId ? teacherId.get(c.teacherId) : undefined }] : []
+    return sid ? [{ ...c, id: crypto.randomUUID(), subjectId: sid }] : []
   })
   // de una equivalente solo quedan las clases que coinciden: sus otras horas las cambia el horario recibido
   const classes = mode === "replace" ? [] : mine.classes.filter((c) => !incoming.some((x) => x.subjectId === c.subjectId) || incoming.some((x) => same(x, c)))
   for (const c of incoming) if (!classes.some((x) => same(x, c))) classes.push(c)
-  return { subjects, classes, teachers }
+  return { subjects, classes }
 }
 
 /* ───────────── Códigos ───────────── */

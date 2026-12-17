@@ -2,8 +2,8 @@ import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from "dri
 import { alias } from "drizzle-orm/pg-core"
 import { db } from "@/lib/db"
 import { friendGroup, friendGroupMember, friendship, plannerData, shareCode, sharedPlan, user } from "@/lib/db/schema"
-import { migrateTeachers, teachersFromConfigs, withTimes, TEACHERS_KEY, type ClassSession, type Subject, type SubjectConfig } from "@/lib/horario-data"
-import { addDays, ymd, type Answer, type Block, type Person, type SchedulePack, type Social } from "@/lib/social"
+import { withTimes, type ClassSession, type Subject } from "@/lib/horario-data"
+import { addDays, packed, ymd, type Answer, type Block, type Person, type SchedulePack, type Social } from "@/lib/social"
 
 /** Todo lo de Amigos de una cuenta: amistades, grupos, planes y horarios recibidos (sin los horarios, que pesan más). */
 export async function loadSocial(me: string): Promise<Social> {
@@ -108,20 +108,8 @@ export async function loadSchedules(me: string): Promise<Record<string, Block[]>
   }))
 }
 
-/** El horario de alguien para copiarlo: materias, clases y profesores (sin el teléfono de nadie). */
+/** El horario de alguien para copiarlo: materias y clases, sin datos de sus profesores. */
 export async function packOf(userId: string): Promise<SchedulePack> {
-  const [row] = await db.select({
-    subjects: plannerData.subjects, classes: plannerData.classes,
-    teachers: sql<unknown>`${plannerData.subjectConfigs}->${TEACHERS_KEY}::text`,
-  }).from(plannerData).where(eq(plannerData.userId, userId)).limit(1)
-  if (!row) return { subjects: [], classes: [], teachers: [] }
-  // cuentas viejas con los profesores dentro de la materia: se pasan primero al directorio
-  const mig = migrateTeachers((row.subjects as Subject[]) ?? [], { [TEACHERS_KEY]: (row.teachers as SubjectConfig) ?? {} })
-  const classes = withTimes(row.classes as ClassSession[]).filter((c) => mig.subjects.some((s) => s.id === c.subjectId))
-  const used = new Set([...mig.subjects.flatMap((s) => s.teacherIds ?? []), ...classes.map((c) => c.teacherId)])
-  return {
-    subjects: mig.subjects.map(({ id, name, bg, border, credits, teacherIds }) => ({ id, name, bg, border, credits, teacherIds })),
-    classes: classes.map(({ id, subjectId, day, startTime, endTime, group, room, teacherId }) => ({ id, subjectId, day, startTime, endTime, group, room, teacherId })),
-    teachers: teachersFromConfigs(mig.configs).filter((t) => used.has(t.id)).map(({ phone: _phone, ...t }) => t),
-  }
+  const [row] = await db.select({ subjects: plannerData.subjects, classes: plannerData.classes }).from(plannerData).where(eq(plannerData.userId, userId)).limit(1)
+  return packed((row?.subjects as Subject[]) ?? [], withTimes((row?.classes as ClassSession[]) ?? []))
 }

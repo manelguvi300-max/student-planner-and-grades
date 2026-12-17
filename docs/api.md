@@ -1,6 +1,6 @@
 # API REST de Mi semestre
 
-Base: `https://misemestre.vercel.app/api` · Respuestas en JSON · Hay que tener la sesión iniciada (cookie); sin ella responde `401` (menos `/festivos`, que es pública).
+Base: `https://misemestre.vercel.app/api` · Respuestas en JSON · Hay que tener la sesión iniciada (cookie); sin ella responde `401` (menos `/festivos`, que es pública, y `/widget/hoy`, que pide una clave).
 
 | Método | Ruta | Qué hace | Responde |
 |---|---|---|---|
@@ -13,6 +13,7 @@ Base: `https://misemestre.vercel.app/api` · Respuestas en JSON · Hay que tener
 | DELETE | `/amigos/:id` | Quita a un amigo o cancela una solicitud | `204` |
 | GET | `/grupos` | Tus grupos y sus integrantes | `200 { grupos }` |
 | GET | `/festivos` | Festivos de Colombia (`?anio=2026`). Pública: no pide sesión. Consume la API [Nager.Date](https://date.nager.at) | `200 { total, festivos }` |
+| GET | `/widget/hoy?clave=…` | Clases de hoy y pendientes para el widget del celular. No usa sesión sino la clave `WIDGET_KEY` (variable de Vercel) | `200 { clases, agenda }` |
 | GET | `/horario` | Tus clases del semestre activo | `200 { total, clases }` |
 | GET | `/planes` | Tus planes con amigos y grupos | `200 { planes }` |
 | POST | `/planes` | Agenda un plan y avisa a los demás | `201 { plan }` |

@@ -17,7 +17,7 @@ import { cn, fmtDate } from "@/lib/utils"
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 const packText = (p: SchedulePack) =>
-  [plural(p.subjects.length, "materia", "materias"), plural(p.classes.length, "clase", "clases"), p.teachers.length ? plural(p.teachers.length, "profesor", "profesores") : ""].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " y $1")
+  `${plural(p.subjects.length, "materia", "materias")} y ${plural(p.classes.length, "clase", "clases")}`
 const WAIT = "No se pudo conectar. Revisa tu internet e inténtalo de nuevo."
 
 /** Un código grande con sus dos salidas: copiarlo o mandar el enlace por donde quieras (WhatsApp, etc.). */
@@ -59,7 +59,7 @@ function WeekPreview({ pack, name }: { pack: SchedulePack; name: string }) {
   const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i)
   const top = (m: number) => (m / 60 - from) * PX + 10
   const about = (c: (typeof classes)[number]) =>
-    [`${DAYS[c.day]}, ${label(c.startTime)} – ${label(c.endTime)}`, c.room && `Salón ${c.room}`, c.group && `Grupo ${c.group}`, pack.teachers.find((t) => t.id === c.teacherId)?.name].filter(Boolean).join(" · ")
+    [`${DAYS[c.day]}, ${label(c.startTime)} – ${label(c.endTime)}`, c.room && `Salón ${c.room}`, c.group && `Grupo ${c.group}`].filter(Boolean).join(" · ")
   const sel = classes.find((c) => c.id === picked)
 
   return (
@@ -388,7 +388,7 @@ export type CodeWindow = { kind: "agregar" } | { kind: "compartir" } | { kind: "
 
 const TITLES: Record<CodeWindow["kind"], [string, string]> = {
   agregar: ["Agregar amigo", "Envíale tu código o escribe el suyo."],
-  compartir: ["Compartir mi horario", "Quien tenga este código puede copiar tus materias, clases y profesores."],
+  compartir: ["Compartir mi horario", "Quien tenga este código puede copiar tus materias y clases. Los datos de tus profesores no se comparten."],
   codigo: ["Tengo un código", "Sirve para agregar a un amigo o copiar un horario."],
   copiar: ["Copiar horario", "Pasa sus materias y clases a tu horario."],
 }

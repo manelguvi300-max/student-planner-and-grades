@@ -10,7 +10,7 @@ import { friendGroup, friendGroupMember, friendship, shareCode, sharedPlan } fro
 import { deletePair, findPair, loadSchedules, loadSocial, membersOf, packOf, pairOf, peopleOf } from "@/lib/social-server"
 import { notifyPlan, notifyRequest } from "@/lib/push-server"
 import { withTimes } from "@/lib/horario-data"
-import { CODE_RE, cleanCode, type Answer, type Block, type Person, type SchedulePack, type Social } from "@/lib/social"
+import { CODE_RE, cleanCode, packed, type Answer, type Block, type Person, type SchedulePack, type Social } from "@/lib/social"
 
 /* Todo lo que llega aquí viene del navegador: se valida otra vez y se comprueba que quien lo pide tenga permiso.
  * Cada cambio devuelve el estado completo, así la pantalla queda igual que la base. Los errores esperados vuelven como
@@ -104,7 +104,7 @@ export async function lookupCode(raw: string): Promise<Found | Fail> {
   if (row.expiresAt && row.expiresAt < new Date()) return { error: "Ese código ya venció. Pídele a tu amigo uno nuevo." }
   const person = (await peopleOf([row.userId]))[row.userId]
   const pack = row.data as SchedulePack
-  if (row.kind === "horario") return { kind: "horario", from: person, pack: { ...pack, classes: withTimes(pack.classes) } }
+  if (row.kind === "horario") return { kind: "horario", from: person, pack: packed(pack.subjects, withTimes(pack.classes)) } // los códigos viejos traían profesores
   if (row.userId === me) return { kind: "amigo", person, relation: "yo" }
   const pair = await findPair(me, row.userId)
   return { kind: "amigo", person, relation: !pair ? "nuevo" : pair.accepted ? "amigo" : pair.requestedBy === me ? "enviada" : "recibida" }

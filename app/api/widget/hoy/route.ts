@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
 import { eq } from "drizzle-orm"
 import { db } from "@/lib/db"
@@ -30,7 +31,14 @@ function masDias(fecha: string, n: number) {
   return d.toISOString().slice(0, 10)
 }
 
-export async function GET() {
+const huella = (s: string) => createHash("sha256").update(s).digest()
+
+/** GET /api/widget/hoy?clave=…: la clave es la variable WIDGET_KEY de Vercel. Sin ella puesta, la ruta queda cerrada. */
+export async function GET(req: Request) {
+  const clave = process.env.WIDGET_KEY
+  if (!clave || !timingSafeEqual(huella(clave), huella(new URL(req.url).searchParams.get("clave") ?? ""))) {
+    return NextResponse.json({ error: "Clave incorrecta" }, { status: 401, headers: { "Cache-Control": "no-store" } })
+  }
   const email = process.env.WIDGET_EMAIL
   if (!email) return NextResponse.json({ error: "Falta WIDGET_EMAIL" }, { status: 500 })
 
