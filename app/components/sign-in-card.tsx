@@ -1,12 +1,17 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { AlertCircle, Loader2 } from "lucide-react"
 import { LogoMark } from "@/app/components/logo-mark"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
+import { useThemeColor } from "@/lib/use-theme-color"
+import { useWide } from "@/lib/use-wide"
 import { COLORS_PALETTE, subjectVars } from "@/lib/horario-data"
+
+const Bienvenida = dynamic(() => import("@/components/bienvenida").then((m) => m.Bienvenida))
 
 /* Mismo formato que los accesos de Mi Espacio y Mis finanzas: vitrina temática a la izquierda (PC)
    y formulario a la derecha. El tema aquí es un horario semanal con su línea de "ahora". */
@@ -124,6 +129,42 @@ export function Week() {
   )
 }
 
+// Celular: [columna, fila, alto, materia, color]; la semana del logo, con nombres que caben en columnas angostas
+const MINI: [number, number, number, string, number][] = [
+  [0, 1, 2, "Lógica", 0], [0, 4, 2, "Redes", 5], [1, 2, 2, "Física", 1], [1, 5, 2, "Inglés", 4], [2, 1, 2, "Dibujo", 6],
+  [2, 4, 3, "Redes", 5], [3, 1, 2, "Física", 1], [3, 4, 2, "Lógica", 0], [4, 2, 2, "Inglés", 4], [4, 5, 2, "Dibujo", 6],
+]
+const NOCHE = "#131318" // el fondo del logo
+
+/** Portada del acceso en celular y tablet: tu semana en los colores del logo, con la hora de verdad. */
+function Semana({ baja }: { /** Al crear la cuenta hay más campos: se asoma solo la parte de abajo */ baja: boolean }) {
+  const [hora, setHora] = useState("")
+  useEffect(() => {
+    const tick = () => setHora(new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: false }))
+    tick()
+    const id = setInterval(tick, 10_000)
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <div aria-hidden className={cn("relative overflow-hidden transition-[height] duration-300 ease-out-soft lg:hidden", baja ? "h-[clamp(6rem,16svh,11rem)]" : "h-[clamp(9rem,28svh,20rem)]")} style={{ background: NOCHE }}>
+      <div className="absolute inset-x-0 bottom-0 h-[clamp(9rem,28svh,20rem)]">
+      <div className="mx-auto grid h-full max-w-2xl grid-cols-5 grid-rows-6 gap-1.5 px-2.5 pb-4 pt-[max(0.625rem,env(safe-area-inset-top))]">
+        {MINI.map(([d, f, h, name, c], i) => (
+          <span key={i} className="animate-scale-in truncate rounded-lg px-2 pt-1 text-[13px] font-semibold text-[oklch(0.19_0_0)]"
+            style={{ background: COLORS_PALETTE[c].bg, gridColumn: d + 1, gridRow: `${f} / span ${h}`, animationDelay: `${80 + i * 45}ms` }}>{name}</span>
+        ))}
+      </div>
+      {hora && (
+        <div className="absolute inset-x-0 top-[41%] flex -translate-y-1/2 animate-fade-in items-center pl-2.5">
+          <span className="num rounded-md bg-[oklch(0.53_0.2_27)] px-1.5 py-0.5 text-xs font-medium text-white">{hora}</span>
+          <span className="h-0.5 flex-1 bg-[oklch(0.53_0.2_27)]" />
+        </div>
+      )}
+      </div>
+    </div>
+  )
+}
+
 export function Brand() {
   return (
     <div className="flex items-center gap-3">
@@ -150,7 +191,7 @@ function GoogleIcon() {
 const field =
   "h-12 w-full rounded-lg border border-input bg-card px-3.5 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-brand"
 
-export function SignInCard({ initialMode = "in", code }: { initialMode?: "in" | "up"; code?: string }) {
+export function SignInCard({ initialMode = "in", code, intro }: { initialMode?: "in" | "up"; code?: string; /** Puede tocarle la bienvenida (solo en la app de Android) */ intro?: boolean }) {
   const home = code ? `/?tab=amigos&codigo=${code}` : "/"
   const [mode, setMode] = useState<"in" | "up">(initialMode)
   const [name, setName] = useState("")
@@ -160,6 +201,10 @@ export function SignInCard({ initialMode = "in", code }: { initialMode?: "in" | 
   const [busy, setBusy] = useState<"" | "email" | "google">("")
   const [error, setError] = useState<{ text: string; exists?: boolean } | null>(null)
   const up = mode === "up"
+  const [welcome, setWelcome] = useState(intro)
+  useEffect(() => { if (document.documentElement.dataset.intro === undefined) setWelcome(false) }, [])
+  const pc = useWide(1024)
+  useThemeColor(pc === false && !welcome ? NOCHE : null)
 
   const switchMode = (next: "in" | "up") => { setMode(next); setError(null) }
 
@@ -192,7 +237,9 @@ export function SignInCard({ initialMode = "in", code }: { initialMode?: "in" | 
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <>
+    {welcome && <Bienvenida onDone={(m) => { setWelcome(false); switchMode(m) }} />}
+    <div className="grid min-h-dvh max-lg:grid-rows-[auto_1fr] [[data-intro]_&]:hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* Vitrina (PC): un horario de ejemplo */}
       <section className="hidden flex-col justify-between gap-10 border-r bg-sidebar p-10 lg:flex xl:p-14">
         <Link href="/" className="w-fit rounded-lg" aria-label="Mi semestre: ir a la portada"><Brand /></Link>
@@ -206,11 +253,13 @@ export function SignInCard({ initialMode = "in", code }: { initialMode?: "in" | 
         <p className="text-xs text-muted-foreground">Horario · Agenda · Notas · Faltas · Enfoque</p>
       </section>
 
+      <Semana baja={up} />
+
       {/* Acceso */}
-      <section className="flex items-center justify-center px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))] sm:px-8">
+      <section className="flex justify-center px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-lg:relative max-lg:-mt-4 max-lg:rounded-t-3xl max-lg:bg-background sm:px-8 lg:items-center lg:py-10">
         <div className="w-full max-w-sm">
-          <Link href="/" className="mb-8 block w-fit rounded-lg lg:hidden" aria-label="Mi semestre: ir a la portada"><Brand /></Link>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{up ? "Crea tu cuenta" : "Entra a tu cuenta"}</h1>
+          <Link href="/" className="-ml-1 -mt-9 mb-2 block w-fit rounded-[22.5%] border-4 border-background bg-background lg:hidden" aria-label="Mi semestre: ir a la portada"><LogoMark className="block size-16" /></Link>
+          <h1 className="text-3xl font-semibold leading-tight tracking-tight">{up ? "Crea tu cuenta" : <><span className="lg:hidden">Entra a Mi semestre</span><span className="max-lg:hidden">Entra a tu cuenta</span></>}</h1>
           <p className="mt-2 text-muted-foreground">
             {code ? "Un amigo te compartió un código. Entra y lo abrimos por ti." : up ? "Gratis. Tu horario, notas y faltas quedan guardados en todos tus dispositivos." : "Para ver cómo va tu semana."}
           </p>
@@ -305,5 +354,6 @@ export function SignInCard({ initialMode = "in", code }: { initialMode?: "in" | 
         </div>
       </section>
     </div>
+    </>
   )
 }

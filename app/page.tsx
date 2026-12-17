@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     // La app instalada y sus atajos (/?pwa=1, /?tab=…) van directo al acceso; el resto ve la presentación.
     const { tab, pwa, codigo } = await searchParams
     if (codigo && CODE_RE.test(codigo)) redirect(`/sign-in?codigo=${codigo}`) // el código del amigo no se pierde al entrar
-    if (tab || pwa) redirect("/sign-in")
+    if (tab || pwa) redirect(pwa ? "/sign-in?pwa=1" : "/sign-in") // pwa: la app de Android muestra la bienvenida la primera vez
     return <Landing />
   }
 

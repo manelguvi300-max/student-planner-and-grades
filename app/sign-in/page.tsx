@@ -12,16 +12,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 }
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ modo?: string; codigo?: string }> }) {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ modo?: string; codigo?: string; pwa?: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() })
-  const { modo, codigo } = await searchParams
+  const { modo, codigo, pwa } = await searchParams
   // con el código de un amigo, después de entrar se llega directo a él
   const code = codigo && CODE_RE.test(codigo) ? codigo : undefined
   if (session?.user) redirect(code ? `/?tab=amigos&codigo=${code}` : "/")
 
   return (
     <main>
-      <SignInCard initialMode={modo === "crear" || code ? "up" : "in"} code={code} />
+      <SignInCard initialMode={modo === "crear" || code ? "up" : "in"} code={code} intro={!!pwa} />
     </main>
   )
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { LayoutGrid, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -17,6 +17,8 @@ export function WidgetsAndroid() {
     // se tocó un widget sin conectar: la app abre con ?widgets=1 (lo anota app/layout.tsx). Se olvida al cerrar, no al leerlo: se puede montar dos veces
     return !!sessionStorage.getItem("ms.widgets") || (!localStorage.getItem(NO) && !widgetsConectados())
   })
+  // ya entró en este celular: si cierra sesión no vuelve a salir la bienvenida (components/bienvenida.tsx)
+  useEffect(() => { try { localStorage.setItem("ms.intro", "1") } catch {} }, [])
   const close = () => { sessionStorage.removeItem("ms.widgets"); localStorage.setItem(NO, "1"); setOpen(false) }
   async function go() {
     setBusy(true)

@@ -1,0 +1,199 @@
+"use client"
+
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { ArrowRight, BookOpen, CalendarDays, Check, ClipboardList, FileUp, LayoutGrid, Timer, type LucideIcon } from "lucide-react"
+import { LogoMark } from "@/app/components/logo-mark"
+import { COLORS_PALETTE, subjectVars } from "@/lib/horario-data"
+import { useThemeColor } from "@/lib/use-theme-color"
+import { cn } from "@/lib/utils"
+
+/* Bienvenida de la app de Android, antes del primer inicio de sesión. Cinco pantallas, una por día de la semana y cada una
+   del color de una materia. app/layout.tsx decide antes de pintar si se muestra (data-intro en <html>). */
+
+export const INTRO_KEY = "ms.intro" // ya la vio en este celular
+
+const tint = (i: number) => subjectVars(COLORS_PALETTE[i])
+const card = "rounded-2xl border border-foreground/10 bg-card text-card-foreground shadow-(--float-shadow)"
+/** Pieza del dibujo: al deslizar se mueve a su propio ritmo (--d, en px) y queda en su sitio al centrarse la pantalla */
+const pieza = (d: number, style?: CSSProperties) => ({ className: "intro-pieza", style: { "--d": `${d}px`, ...style } as CSSProperties })
+
+// [día, fila, alto, color, nombre]
+const BLOQUES: [number, number, number, number, string][] = [
+  [0, 0, 2, 0, "Lógica"], [0, 4, 2, 5, "Redes"], [1, 1, 2, 1, "Física"], [1, 4, 1, 4, "Inglés"],
+  [2, 0, 2, 5, "Redes"], [2, 3, 2, 6, "Dibujo"], [3, 1, 2, 0, "Lógica"], [3, 4, 2, 1, "Física"], [4, 0, 1, 4, "Inglés"], [4, 2, 2, 6, "Dibujo"],
+]
+
+function Horario() {
+  return (
+    <div className="relative pb-10">
+      <div {...pieza(30)}>
+        <div className={cn(card, "overflow-hidden")}>
+          <div className="grid grid-cols-5 border-b py-2 text-center text-xs font-semibold text-muted-foreground">{["Lun", "Mar", "Mié", "Jue", "Vie"].map((d) => <span key={d}>{d}</span>)}</div>
+          <div className="grid h-56 grid-cols-5 grid-rows-6 gap-1 p-1.5">
+            {BLOQUES.map(([d, f, h, c, n], i) => (
+              <span key={i} className="subject-fill animate-scale-in truncate rounded-md border px-1 pt-0.5 text-[12px] font-semibold" style={{ ...tint(c), gridColumn: d + 1, gridRow: `${f + 1} / span ${h}`, animationDelay: `${250 + i * 70}ms` }}>{n}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div {...pieza(90)} className="intro-pieza absolute bottom-0 left-3 tight:hidden"><p className={cn(card, "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold")}><FileUp className="size-4 text-brand" />Oferta.pdf</p></div>
+      <div {...pieza(140)} className="intro-pieza absolute bottom-0 right-3"><p className={cn(card, "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold")}><Check className="size-4 text-success" />Sin cruces</p></div>
+    </div>
+  )
+}
+
+function Notas() {
+  return (
+    <div className="space-y-3">
+      <div {...pieza(30)}>
+        <div className={cn(card, "p-4")}>
+          <p className="flex items-center gap-2 text-lg font-semibold"><span className="size-3 rounded-full border" style={{ background: COLORS_PALETTE[0].bg, borderColor: COLORS_PALETTE[0].border }} />Cálculo II</p>
+          {[["Parcial 1", "30 %", "3,0"], ["Parcial 2", "30 %", "2,6"]].map(([n, p, v]) => (
+            <p key={n} className="mt-3 flex items-baseline gap-2 border-t pt-3"><span className="flex-1 font-medium">{n}</span><span className="num text-xs text-muted-foreground">{p}</span><span className="num w-10 text-right font-semibold">{v}</span></p>
+          ))}
+        </div>
+      </div>
+      <div {...pieza(100)}>
+        <div className={cn(card, "flex items-center gap-4 p-4")}>
+          <span className="num text-5xl font-semibold text-brand">3,3</span>
+          <p className="leading-snug"><span className="font-semibold">en el final</span><span className="block text-muted-foreground">y pasas con 3,0</span></p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Agenda() {
+  return (
+    <div className="space-y-3">
+      {([["18", "Parcial de Física", "Mañana", 1, true], ["21", "Entrega de Redes", "En 4 días", 5, false]] as const).map(([d, n, t, c, hot], i) => (
+        <div key={n} {...pieza(30 + i * 45)}>
+          <div className={cn(card, "flex items-center gap-3 p-3")}>
+            <span className="subject-fill grid size-13 shrink-0 place-items-center rounded-xl border text-center leading-none" style={tint(c)}><span><span className="num block text-lg font-semibold">{d}</span><span className="mt-0.5 block text-xs">nov</span></span></span>
+            <p className="min-w-0 flex-1"><span className="block truncate font-semibold">{n}</span><span className={cn("text-xs", hot ? "font-semibold text-warning" : "text-muted-foreground")}>{t}</span></p>
+          </div>
+        </div>
+      ))}
+      <div {...pieza(130)}>
+        <div className={cn(card, "p-4")}>
+          <p className="flex items-baseline justify-between gap-2"><span className="font-semibold">Faltas en Inglés</span><span className="text-xs text-muted-foreground"><span className="num">2</span> de <span className="num">5</span></span></p>
+          <p className="mt-3 grid grid-cols-5 gap-1.5">{[0, 1, 2, 3, 4].map((i) => <span key={i} className={cn("h-3 rounded-sm border", i < 2 ? "subject-fill" : "bg-muted")} style={i < 2 ? tint(4) : undefined} />)}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Anillo que se llena: `p` de 0 a 1 */
+const Anillo = ({ p, className, grosor = 7 }: { p: number; className?: string; grosor?: number }) => (
+  <svg viewBox="0 0 100 100" className={cn("absolute inset-0 size-full -rotate-90", className)}>
+    <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" strokeWidth={grosor} opacity="0.18" />
+    <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" strokeWidth={grosor} strokeLinecap="round" pathLength={1} strokeDasharray={`${p} 1`} />
+  </svg>
+)
+
+function Estudio() {
+  return (
+    <div className="space-y-4">
+      <div {...pieza(30)}>
+        <div className={cn(card, "relative mx-auto grid size-44 place-items-center rounded-full")}>
+          <span className="absolute inset-3 text-brand"><Anillo p={0.68} /></span>
+          <p className="text-center"><span className="num block text-3xl font-semibold">24:10</span><span className="text-xs text-muted-foreground">Cálculo II</span></p>
+        </div>
+      </div>
+      <div {...pieza(110)}>
+        <div className={cn(card, "flex items-center gap-3 p-3.5")}>
+          <span className="flex -space-x-2">{([["A", 2], ["L", 7]] as const).map(([l, c]) => <span key={l} className="grid size-10 place-items-center rounded-full border-2 border-card font-semibold text-[oklch(0.19_0_0)]" style={{ background: COLORS_PALETTE[c].bg }}>{l}</span>)}</span>
+          <p className="min-w-0"><span className="block font-semibold">Ana y Leo están libres</span><span className="text-xs text-muted-foreground">Igual que tú, de <span className="num">12:00</span> a <span className="num">14:00</span></span></p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Widgets() {
+  return (
+    <div className="grid grid-cols-[6.5rem_1fr] gap-3">
+      <div className="space-y-3">
+        <div {...pieza(30)}>
+          <div className="relative grid aspect-square place-items-center rounded-3xl border-2 text-[oklch(0.19_0_0)] shadow-(--float-shadow)" style={{ background: COLORS_PALETTE[1].bg, borderColor: COLORS_PALETTE[1].border }}>
+            <span className="absolute inset-2.5" style={{ color: COLORS_PALETTE[1].border }}><Anillo p={0.7} /></span>
+            <span className="num text-lg font-semibold">35:00</span>
+          </div>
+        </div>
+        <div {...pieza(60)}><LogoMark className="mx-auto size-16" /><p className="mt-1.5 text-center text-xs font-medium">Mi semestre</p></div>
+      </div>
+      <div {...pieza(110)}>
+        <div className={cn(card, "h-full rounded-3xl p-3")}>
+          <p className="flex items-center gap-2"><span className="num text-3xl font-semibold text-brand">17</span><span className="text-xs leading-tight"><span className="block font-semibold">Jueves</span><span className="text-muted-foreground">3 clases</span></span></p>
+          <div className="mt-2 space-y-1.5">
+            {([["10:00", "Física", 1], ["14:00", "Redes", 5], ["18:00", "Dibujo", 6]] as const).map(([h, n, c]) => (
+              <p key={h} className="subject-fill flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs" style={tint(c)}><span className="num font-semibold">{h}</span><span className="truncate font-medium">{n}</span></p>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const PANTALLAS: { dia: string; color: number; title: string; text: string; Icon: LucideIcon; how: ReactNode; Dibujo: () => ReactNode }[] = [
+  { dia: "L", color: 0, title: "Arma tu horario sin cruces", text: "Sube el PDF o unas fotos de la oferta de tu universidad y elige la combinación que más te guste.", Icon: CalendarDays, how: <>En <b>Horario</b>, abre «Armar horario». O agrega tus clases a mano.</>, Dibujo: Horario },
+  { dia: "M", color: 1, title: "Sabe qué nota necesitas", text: "Tu acumulado y tu promedio al día, y cuánto te falta para pasar cada materia.", Icon: BookOpen, how: <>En <b>Materias</b>, entra a Notas y agrega cada una con su porcentaje.</>, Dibujo: Notas },
+  { dia: "X", color: 2, title: "Que nada se te pase", text: "Parciales, entregas y faltas en un solo lugar, con lo más cercano primero.", Icon: ClipboardList, how: <>En <b>Agenda</b>, toca el botón + para anotar un examen o una entrega.</>, Dibujo: Agenda },
+  { dia: "J", color: 5, title: "Estudia, solo o con amigos", text: "Un temporizador con descansos y racha, y las horas libres que tienes en común con tus amigos.", Icon: Timer, how: <>En <b>Enfoque</b>, elige la materia y empieza. A tus amigos los agregas con su código.</>, Dibujo: Estudio },
+  { dia: "V", color: 6, title: "Todo en tu pantalla de inicio", text: "Widgets con tu próxima clase, tu día, tu semana y tus notas, sin abrir la app.", Icon: LayoutGrid, how: <>Al entrar, toca <b>Activar widgets</b> y escoge los que quieras.</>, Dibujo: Widgets },
+]
+
+export function Bienvenida({ onDone }: { /** «up»: crear cuenta; «in»: ya tiene */ onDone: (mode: "in" | "up") => void }) {
+  const track = useRef<HTMLDivElement>(null)
+  const [i, setI] = useState(0)
+  const [color, setColor] = useState<string | null>(null)
+  const last = i === PANTALLAS.length - 1
+  useEffect(() => {
+    const t = track.current
+    if (t?.offsetParent) setColor(getComputedStyle(t.children[i]).backgroundColor) // oculta (ya la vio): la barra de estado no se toca
+  }, [i])
+  useThemeColor(color)
+
+  const go = (n: number) => track.current?.scrollTo({ left: n * track.current.clientWidth, behavior: document.documentElement.dataset.motion === "reduced" || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+  function done(mode: "in" | "up") {
+    try { localStorage.setItem(INTRO_KEY, "1") } catch {}
+    delete document.documentElement.dataset.intro
+    onDone(mode)
+  }
+
+  return (
+    <section aria-label="Bienvenida" className="relative hidden h-dvh overflow-hidden [[data-intro]_&]:block">
+      <div ref={track} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="no-scrollbar flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain">
+        {PANTALLAS.map(({ dia, color, title, text, Icon, how, Dibujo }, n) => (
+          <article key={dia} aria-hidden={n !== i} className="subject-fill intro-pantalla h-full w-full shrink-0 snap-center snap-always pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-[calc(4rem+env(safe-area-inset-top))]" style={tint(color)}>
+            {/* si la letra del teléfono es muy grande, se desplaza aquí dentro, sin pasar por detrás de los botones */}
+            <div className="no-scrollbar h-full overflow-y-auto overflow-x-clip"><div className="mx-auto flex min-h-full max-w-md flex-col px-6">
+              <div aria-hidden className="grid flex-1 place-items-center py-3"><div className="intro-dibujo w-full max-w-80"><Dibujo /></div></div>
+              <h2 className="mt-5 text-balance text-3xl short:mt-2 tiny:text-2xl font-semibold leading-[1.12] tracking-tight">{title}</h2>
+              <p className="mt-2.5 text-pretty short:mt-1.5 opacity-80">{text}</p>
+              <p className="mt-4 flex items-start gap-3 border-t border-current/20 pt-4 short:mt-3 short:pt-3 text-sm leading-snug"><Icon aria-hidden className="mt-0.5 size-5 shrink-0" /><span>{how}</span></p>
+            </div></div>
+          </article>
+        ))}
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto flex max-w-md items-center justify-between px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] text-(--subject-ink) *:pointer-events-auto">
+        <span className="flex items-center gap-2.5 font-semibold"><LogoMark className="size-9" />Mi semestre</span>
+        <button type="button" onClick={() => done("in")} className="-mr-2 h-11 rounded-lg px-2 font-medium">{last ? "Ya tengo cuenta" : "Saltar"}</button>
+      </div>
+
+      <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-md items-center justify-between gap-3 px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-(--subject-ink)">
+        <div role="group" aria-label="Pantallas" className="-ml-1.5 flex">
+          {PANTALLAS.map((p, n) => (
+            <button key={p.dia} type="button" onClick={() => go(n)} aria-label={`Pantalla ${n + 1} de ${PANTALLAS.length}: ${p.title}`} aria-current={n === i ? "step" : undefined} className="grid h-12 w-[clamp(28px,9vw,36px)] place-items-center">
+              <span className={cn("grid size-[32px] place-items-center rounded-full text-[14px] font-semibold transition-[background-color,color] duration-200", n === i ? "bg-primary text-primary-foreground" : "opacity-60")}>{p.dia}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={() => (last ? done("up") : go(i + 1))} className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 tight:px-3 font-semibold min-[400px]:px-5 text-primary-foreground">{last ? "Empezar" : "Siguiente"}<ArrowRight aria-hidden className="size-4 tight:hidden" /></button>
+      </div>
+    </section>
+  )
+}
