@@ -27,6 +27,15 @@ type Ctx = {
 
 const SettingsContext = createContext<Ctx | null>(null)
 
+/** El fondo de la página ya mezclado con el color de énfasis, en hexadecimal (la barra de estado no entiende color-mix). */
+function fondoHex() {
+  const g = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })
+  if (!g) return null
+  g.fillStyle = getComputedStyle(document.body).backgroundColor
+  g.fillRect(0, 0, 1, 1)
+  return "#" + [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n.toString(16).padStart(2, "0")).join("")
+}
+
 function applyToDocument(s: Settings) {
   const dark = s.theme === "dark" || (s.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)
   document.documentElement.dataset.theme = dark ? "dark" : "light"
@@ -34,7 +43,7 @@ function applyToDocument(s: Settings) {
   document.documentElement.dataset.hours = s.timeFormat
   document.documentElement.dataset.accent = s.accent
   // la barra de estado del teléfono sigue el tema de la app, no solo el del sistema
-  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = dark ? "#080808" : "#f2f2f2" })
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = fondoHex() ?? (dark ? "#080808" : "#f2f2f2") })
 }
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {

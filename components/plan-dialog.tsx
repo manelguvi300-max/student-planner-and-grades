@@ -185,7 +185,7 @@ function PlanForm({ base, api, mine, onClose, onToast }: { base: Plan; api: Soci
               const on = m ? !other && dur === m : other
               return (
                 <button key={text} type="button" aria-pressed={on} onClick={() => { setOther(!m); if (m) setDur(m) }}
-                  className={cn("h-9 min-w-11 shrink-0 whitespace-nowrap rounded-full border px-2 text-sm min-[22.5rem]:min-w-13 min-[22.5rem]:px-3.5 font-medium tabular-nums transition-colors pointer-coarse:h-11", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>{text}</button>
+                  className={cn("h-9 min-w-11 shrink-0 whitespace-nowrap rounded-full border px-2 text-sm min-[22.5rem]:min-w-13 min-[22.5rem]:px-3.5 font-medium tabular-nums transition-colors pointer-coarse:h-11", on ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>{text}</button>
               )
             })}
           </div>

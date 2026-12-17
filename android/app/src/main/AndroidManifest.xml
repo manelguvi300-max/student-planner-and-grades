@@ -217,5 +217,58 @@
             <meta-data android:name="t5x3" android:resource="@xml/w_accesos_5x3" />
             <meta-data android:name="t5x4" android:resource="@xml/w_accesos_5x4" />
         </receiver>
+        <receiver android:name=".Widget$Tareas" android:exported="false" android:label="@string/w_tareas">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_tareas" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_tareas_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_tareas_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_tareas_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_tareas_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_tareas_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_tareas_5x4" />
+        </receiver>
+        <receiver android:name=".Widget$Agregar" android:exported="false" android:label="@string/w_agregar">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_agregar" />
+            <meta-data android:name="t2x2" android:resource="@xml/w_agregar_2x2" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_agregar_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_agregar_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_agregar_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_agregar_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_agregar_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_agregar_5x4" />
+        </receiver>
+        <receiver android:name=".Widget$Linea" android:exported="false" android:label="@string/w_linea">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_linea" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_linea_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_linea_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_linea_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_linea_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_linea_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_linea_5x4" />
+        </receiver>
+        <receiver android:name=".Widget$Examenes" android:exported="false" android:label="@string/w_examenes">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_examenes" />
+            <meta-data android:name="t2x2" android:resource="@xml/w_examenes_2x2" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_examenes_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_examenes_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_examenes_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_examenes_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_examenes_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_examenes_5x4" />
+        </receiver>
+        <receiver android:name=".Widget$Constancia" android:exported="false" android:label="@string/w_constancia">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_constancia" />
+            <meta-data android:name="t2x2" android:resource="@xml/w_constancia_2x2" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_constancia_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_constancia_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_constancia_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_constancia_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_constancia_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_constancia_5x4" />
+        </receiver>
     </application>
 </manifest>

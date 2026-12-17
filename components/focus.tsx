@@ -265,7 +265,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                     <button type="button" onClick={() => setDraft(String(minutes))} aria-label={`${minutes} minutos. Toca para escribir otra duración`}
                       className="num w-full whitespace-nowrap text-6xl font-semibold leading-none tracking-tight transition active:scale-95 tight:text-5xl lg:text-7xl">{minutes}</button>
                   )}
-                  <p className="mt-1.5 text-xs text-muted-foreground">{draft !== null ? "escribe los minutos" : "minutos · toca para editar"}</p>
+                  <p className="mt-1.5 text-xs text-muted-foreground">{draft !== null ? "escribe los minutos" : "minutos"}</p>
                 </div>
                 <Button variant="outline" size="icon" onClick={() => setMinutes((m) => clampMin(m + 5))} aria-label="Sumar 5 minutos" disabled={minutes >= MAX_MIN} className="size-11 rounded-full border-transparent bg-brand/15 text-brand hover:bg-brand/25 hover:text-brand sm:size-11"><Plus className="size-5" /></Button>
               </div>
@@ -294,14 +294,14 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
               <Heading title="Hoy" note={stats.streak > 0 ? <span className="flex items-center gap-1 text-sm"><Flame aria-hidden className="size-4 text-warning" />{stats.streak} {stats.streak === 1 ? "día" : "días seguidos"}</span> : undefined} />
               <div className={card}>
                 <div className="flex items-center gap-4 p-4">
-                  <span className={reached ? "text-emerald-500" : "text-brand"}>
+                  <span className={reached ? "text-success" : "text-brand"}>
                     <Ring value={stats.today / goal} size={56} stroke={5} className="text-current">
-                      {reached ? <Check className="size-5 text-emerald-500" strokeWidth={3} /> : <span className="num text-xs font-semibold text-foreground">{Math.round((stats.today / goal) * 100)}%</span>}
+                      {reached ? <Check className="size-5 text-success" strokeWidth={3} /> : <span className="num text-xs font-semibold text-foreground">{Math.round((stats.today / goal) * 100)}%</span>}
                     </Ring>
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="num text-xl font-semibold leading-tight">{fmtMin(stats.today)}</p>
-                    <p className={cn("text-xs", reached ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{reached ? "¡Cumpliste tu meta diaria!" : `te faltan ${fmtMin(goal - stats.today)} para tu meta`}</p>
+                    <p className={cn("text-xs", reached ? "text-success" : "text-muted-foreground")}>{reached ? "¡Cumpliste tu meta diaria!" : `te faltan ${fmtMin(goal - stats.today)} para tu meta`}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-2 border-t px-4 py-2">
@@ -324,7 +324,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                     <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-foreground/20" style={{ bottom: `${(goal / peak) * 100}%` }} />
                     {stats.days.map((d, i) => (
                       <div key={d.key} className="flex h-full flex-1 flex-col justify-end">
-                        <div className={cn("bar-grow w-full rounded-md", d.min >= goal ? "bg-emerald-500" : i === 6 ? "bg-brand" : "bg-foreground/25")}
+                        <div className={cn("bar-grow w-full rounded-md", d.min >= goal ? "bg-brand" : i === 6 ? "bg-brand/60" : "bg-brand/30")}
                           style={{ height: `${Math.max(d.min ? 6 : 3, (d.min / peak) * 100)}%`, opacity: d.min ? 1 : 0.4, animationDelay: `${i * 40}ms` }} />
                       </div>
                     ))}
@@ -332,7 +332,7 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                   <div className="mt-1.5 flex gap-2">
                     {stats.days.map((d, i) => <span key={d.key} aria-hidden className={cn("flex-1 text-center text-xs uppercase", i === 6 ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.letter}</span>)}
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">La línea punteada es tu meta diaria; en verde, los días que la cumpliste.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">La línea punteada es tu meta diaria; a color lleno, los días que la cumpliste.</p>
                 </div>
                 {subjectsShown.length === 0 ? (
                   <p className="border-t px-4 py-3 text-sm text-muted-foreground">Cuando termines una sesión verás aquí a qué materia le dedicas más tiempo.</p>
@@ -515,7 +515,7 @@ export function FocusOverlay({ focus, subjects, subjectConfigs }: { focus: Focus
           </>
         ) : (
           <>
-            <span className="grid size-24 animate-pop place-items-center rounded-full bg-emerald-400/20 text-emerald-500"><Timer className="size-11" /></span>
+            <span className="grid size-24 animate-pop place-items-center rounded-full bg-success/15 text-success"><Timer className="size-11" /></span>
             <div className="space-y-1">
               <p className="text-3xl font-semibold tracking-tight">¿Seguimos?</p>
               <p className="text-muted-foreground">Terminó tu descanso.</p>

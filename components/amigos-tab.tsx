@@ -5,16 +5,17 @@ import { ArrowLeft, Bell, CalendarPlus, Check, ChevronRight, Eye, Copy, Ellipsis
 import { acceptFriend, answerPlan, dismissShare, leaveGroup, removeFriend, requestFriend, saveGroup, sendSchedule, type Result } from "@/app/actions/social"
 import { AddFriend, type CodeWindow, type ImportSchedule } from "@/components/codigos"
 import { CompararDia, CompararHorarios, type Row } from "@/components/comparar-horarios"
-import { DiaDeTodos, type Busy, type DayRow } from "@/components/amigos-hoy"
-import { ActionList, AvatarStack, PersonAvatar, PlanTag, colorsOf, firstName, myBlocks, useNow, type Action } from "@/components/amigos-parts"
+import { BarraDia, DiaDeTodos, franja, type Busy, type DayRow } from "@/components/amigos-hoy"
+import { ActionList, AvatarStack, PersonAvatar, colorsOf, firstName, myBlocks, useNow, type Action } from "@/components/amigos-parts"
 import type { PlanWindow } from "@/components/plan-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { IconTile } from "@/components/ui/icon-tile"
 import { Input } from "@/components/ui/input"
 import { Fab } from "@/components/fab"
 import { useToast } from "@/components/toast"
-import { DAYS, DAY_SHORT, minutesToLabel, visibleDays, type ClassSession, type SemestersMeta, type Subject } from "@/lib/horario-data"
-import { addDays, dateOf, freeSpans, mondayOf, occurrences, planPeople, planWith, statusNow, togetherCount, unanswered, weekdayOf, ymd, type Block, type Group, type Plan, type Social } from "@/lib/social"
+import { DAYS, DAY_SHORT, hourLabel, minutesToLabel, visibleDays, type ClassSession, type SemestersMeta, type Subject } from "@/lib/horario-data"
+import { addDays, dateOf, FREE_FROM, freeSpans, mondayOf, occurrences, planPeople, planWith, statusNow, togetherCount, unanswered, weekdayOf, ymd, type Block, type Group, type Plan, type Social } from "@/lib/social"
 import type { SocialApi } from "@/lib/use-social"
 import type { Avisos } from "@/lib/use-avisos"
 import { ROW_PX, useSettings } from "@/lib/settings"
@@ -120,7 +121,6 @@ export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, o
   const exists = (id: string | null) => !!id && (!!groupOf(id) || s.friends.includes(id))
   const current = exists(con) ? con! : null
   const overview = !current && roomy // sin nadie elegido y con espacio: el día de todos, uno debajo del otro
-  const waiting = s.incoming.length + s.received.length + s.outgoing.length + unanswered(s, today).length > 0
   // los que aún no respondes están en «Por responder»; a los que dijiste que no, ya no vas
   const next = upcomingOf(s.plans.filter((p) => p.by === s.me || p.answers[s.me] === "si"), today)
 
@@ -141,6 +141,24 @@ export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, o
     const span = freeSpans(busyToday, Math.max(now.min, 7 * 60))[0]
     return !busyToday.length ? "Hoy nadie tiene clases" : span ? `Libres hoy ${label(span.start)} – ${label(span.end)}` : "Hoy ya no coinciden libres"
   }
+
+  // El día que se muestra de todos: hoy o, si ya no queda ninguna clase, el próximo que tenga
+  const everyone = [s.me, ...s.friends]
+  const ahead = now ? [0, 1, 2, 3, 4, 5, 6].find((n) => everyone.some((id) => blocksOf(id).some((b) => b.day === (now.day + n) % 7 && (n > 0 || b.end > now.min)))) ?? 0 : 0
+  const date = addDays(today, ahead), wd = weekdayOf(date)
+  const going = occurrences(s.plans.filter((p) => p.answers[s.me] !== "no"), date, date).map((o) => o.plan)
+  const busyOf = (id: string): Busy[] => [
+    ...blocksOf(id).filter((b) => b.day === wd),
+    ...going.filter((p) => planPeople(p, s).includes(id) && p.answers[id] !== "no").map((p) => ({ start: p.start, end: p.end, name: p.title, plan: true })),
+  ].sort((a, b) => a.start - b.start)
+  const ready = !!now && !!schedules
+  // si se muestra otro día, la línea de cada uno habla de ese día y no de hoy
+  const laterText = (id: string) => {
+    const list = blocksOf(id).filter((b) => b.day === wd)
+    return !list.length ? { text: blocksOf(id).length ? "Sin clases" : "Aún no tiene horario", free: false } : { text: `${label(Math.min(...list.map((b) => b.start)))} – ${label(Math.max(...list.map((b) => b.end)))}`, free: false }
+  }
+  const eje = franja(ready ? everyone.flatMap(busyOf) : []), nowMin = ahead === 0 && now ? now.min : null
+  const dayName = ahead === 0 ? "Hoy" : ahead === 1 ? "Mañana" : DAYS[wd]
 
   const pick = (id: string) => (current === id ? back() : open(id)) // en PC, tocar a quien ya está abierto lo cierra
   const rowCls = (id: string) => cn("lift flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left", current === id && pc && "bg-brand/10 hover:bg-brand/10")
@@ -171,23 +189,33 @@ export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, o
   const list = (
     <div className="min-w-0 space-y-6">
       {inbox()}
-      {!beside && <AvisosInvite avisos={avisos} />}
-      {!beside && next.length > 0 && <PlanList title="Próximos planes" plans={next} social={s} label={label} onPlan={onPlan} who max={3} />}
-      {groupList(true)}
       <section aria-labelledby="h-amigos">
-        {/* sin grupos ni pendientes encima, el título de la página ya lo dice */}
-        {s.groups.length > 0 || waiting || (next.length > 0 && !beside) ? <ListHeading id="h-amigos" title="Amigos" /> : <h3 id="h-amigos" className="sr-only">Tus amigos</h3>}
+        {s.friends.length && !roomy ? <ListHeading id="h-amigos" title={dayName} sub={ahead ? fmtDate(dateOf(date)) : undefined} /> : <ListHeading id="h-amigos" title="Amigos" />}
         {s.friends.length ? (
           <ul className={cn(card, "divide-y")}>
+            {/* celular: el día de cada uno en una barra, con las mismas horas y la tuya primero, para ver de un vistazo cuándo coinciden */}
+            {!roomy && (
+              <li className="px-3 pb-3 pt-2.5">
+                <div aria-hidden className="relative ml-13 mr-7 h-5 text-xs text-muted-foreground">
+                  {[8, 12, 16, 20].map((h) => <span key={h} className={cn("num absolute whitespace-nowrap", h === 20 ? "-translate-x-full" : h > 8 && "-translate-x-1/2")} style={{ left: eje.left(h * 60) }}>{hourLabel(h, settings.timeFormat).split(" ").map((t, i) => <span key={t} className={i ? "tight:hidden" : undefined}>{i ? ` ${t}` : t}</span>)}</span>)}
+                </div>
+                <div className="flex items-center gap-3">
+                  <PersonAvatar person={s.people[s.me]} color={meColor} />
+                  <span className="min-w-0 flex-1"><span className="mb-1.5 block font-medium leading-tight">Tú</span><BarraDia busy={ready ? busyOf(s.me) : null} color={meColor} nowMin={nowMin} eje={eje} /></span>
+                  <span className="w-4 shrink-0" />
+                </div>
+              </li>
+            )}
             {s.friends.map((id) => {
-              const st = status(id)
+              const st = ahead && !roomy ? laterText(id) : status(id)
               return (
                 <li key={id}>
-                  <button type="button" onClick={() => pick(id)} aria-current={current === id ? "true" : undefined} className={rowCls(id)}>
+                  <button type="button" onClick={() => pick(id)} aria-current={current === id ? "true" : undefined} className={cn(rowCls(id), !roomy && "py-3")}>
                     <PersonAvatar person={s.people[id]} color={colors[id]} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{s.people[id].name}</span>
-                      <span className={cn("block min-h-4.5 truncate text-xs", st?.free ? "font-medium text-success" : "text-muted-foreground")}>{st?.text}</span>
+                      <span className="block truncate font-medium leading-tight">{s.people[id].name}</span>
+                      <span className={cn("block min-h-5 truncate text-sm", st?.free ? "font-medium text-success" : "text-muted-foreground")}>{st?.text}</span>
+                      {!roomy && <span className="mt-1.5 block"><BarraDia busy={ready ? busyOf(id) : null} color={colors[id]} nowMin={nowMin} eje={eje} /></span>}
                     </span>
                     <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground", current && "xl:hidden")} />
                   </button>
@@ -197,56 +225,44 @@ export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, o
           </ul>
         ) : <p className="rounded-xl border border-dashed px-4 py-5 text-muted-foreground">Agrega a un amigo para comparar los dos horarios.</p>}
       </section>
+      {groupList(true)}
+      {!beside && next.length > 0 && <PlanList title="Próximos planes" plans={next} social={s} label={label} onPlan={onPlan} who max={2} />}
+      {!beside && <AvisosInvite avisos={avisos} />}
       <Outgoing social={s} busy={busy} act={act} />
       {/* lo que se hace de vez en cuando va al final, junto */}
       <div className={cn(card, "divide-y")}>
           {!s.groups.length && (
             <button type="button" onClick={() => setGroup({ open: true })} className="lift flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left">
-              <Users aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              <IconTile Icon={Users} />
               <span className="min-w-0 flex-1"><span className="block font-medium">Crear un grupo</span><span className="block text-xs text-muted-foreground">Mira cuándo coinciden</span></span>
               <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             </button>
           )}
           <button type="button" onClick={() => onCode({ kind: "compartir" })} className="lift flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left font-medium">
-            <Share2 aria-hidden className="size-4 shrink-0 text-muted-foreground" /><span className="flex-1">Compartir mi horario</span><ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <IconTile Icon={Share2} /><span className="flex-1">Compartir mi horario</span><ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           </button>
       </div>
     </div>
   )
 
-  /* Con espacio y sin nadie elegido: el día de todos. Si ya no queda ninguna clase hoy, el próximo día que haya. */
+  /* Con espacio y sin nadie elegido: el día de todos, en grande. */
   function board() {
-    const everyone = [s!.me, ...s!.friends]
-    const ahead = now ? [0, 1, 2, 3, 4, 5, 6].find((n) => everyone.some((id) => blocksOf(id).some((b) => b.day === (now.day + n) % 7 && (n > 0 || b.end > now.min)))) ?? 0 : 0
-    const date = addDays(today, ahead), wd = weekdayOf(date)
-    const going = occurrences(s!.plans.filter((p) => p.answers[s!.me] !== "no"), date, date).map((o) => o.plan)
-    const busy = (id: string): Busy[] => [
-      ...blocksOf(id).filter((b) => b.day === wd),
-      ...going.filter((p) => planPeople(p, s!).includes(id) && p.answers[id] !== "no").map((p) => ({ start: p.start, end: p.end, name: p.title, plan: true })),
-    ].sort((a, b) => a.start - b.start)
-    const ready = !!now && !!schedules
-    // si se muestra otro día, la línea de cada uno habla de ese día y no de hoy
-    const laterText = (id: string) => {
-      const list = blocksOf(id).filter((b) => b.day === wd)
-      return !list.length ? { text: blocksOf(id).length ? "Sin clases" : "Aún no tiene horario", free: false } : { text: `${label(Math.min(...list.map((b) => b.start)))} – ${label(Math.max(...list.map((b) => b.end)))}`, free: false }
-    }
     const rows: DayRow[] = [
-      { id: s!.me, avatar: <PersonAvatar person={s!.people[s!.me]} color={meColor} />, name: "Tú", color: meColor, busy: ready ? busy(s!.me) : null },
+      { id: s!.me, avatar: <PersonAvatar person={s!.people[s!.me]} color={meColor} />, name: "Tú", color: meColor, busy: ready ? busyOf(s!.me) : null },
       ...s!.friends.map((id) => {
         const st = ahead ? laterText(id) : status(id)
-        return { id, avatar: <PersonAvatar person={s!.people[id]} color={colors[id]} />, name: s!.people[id].name, text: st?.text ?? "\u00a0", free: st?.free, color: colors[id], busy: ready ? busy(id) : null, onOpen: () => open(id) }
+        return { id, avatar: <PersonAvatar person={s!.people[id]} color={colors[id]} />, name: s!.people[id].name, text: st?.text ?? "\u00a0", free: st?.free, color: colors[id], busy: ready ? busyOf(id) : null, onOpen: () => open(id) }
       }),
     ]
-    const day = ahead === 0 ? "Hoy" : ahead === 1 ? "Mañana" : DAYS[wd]
     return (
       <section aria-labelledby="h-dia" className="min-w-0">
-        <ListHeading id="h-dia" title={day} sub={`${fmtDate(dateOf(date))}. Toca a alguien para ver la semana y agendar.`} />
-        <DiaDeTodos rows={rows} nowMin={ahead === 0 && now ? now.min : null} />
+        <ListHeading id="h-dia" title={dayName} sub={`${fmtDate(dateOf(date))}. Toca a alguien para ver la semana y agendar.`} />
+        <DiaDeTodos rows={rows} nowMin={nowMin} />
       </section>
     )
   }
   const aside = (
-    <div className="grid min-w-0 gap-6 max-xl:md:grid-cols-2 max-xl:items-start">
+    <div className="grid min-w-0 grid-cols-1 gap-6 max-xl:md:grid-cols-2 max-xl:items-start">
       {inbox(pc === true)}
       {groupList(false)}
       {next.length > 0 ? <PlanList title="Próximos planes" plans={next} social={s} label={label} onPlan={onPlan} who max={4} /> : pc && (
@@ -332,16 +348,16 @@ function PlanList({ title, plans, social: s, label, onPlan, who, max = 99 }: { t
         {(all ? plans : plans.slice(0, max)).map(({ p, next }) => (
           <li key={p.id}>
             <button type="button" onClick={() => onPlan({ plan: p })} className="lift flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left">
-              <span className="w-10 shrink-0 text-center leading-none">
+              <span className="w-11 shrink-0 rounded-lg bg-brand/10 py-1.5 text-center leading-none text-brand">
                 <span className="num block text-lg font-semibold">{dateOf(next).getDate()}</span>
-                <span className="block text-xs text-muted-foreground">{DAY_SHORT[weekdayOf(next)].toLowerCase()}</span>
+                <span className="mt-0.5 block text-xs">{DAY_SHORT[weekdayOf(next)].toLowerCase()}</span>
               </span>
               <span className="min-w-0 flex-1">
                 <span className={cn("block truncate font-medium", p.answers[s.me] === "no" && "text-muted-foreground")}>{p.title}</span>
-                <span className="block truncate text-xs text-muted-foreground">{label(p.start)} – {label(p.end)}{who ? ` · ${planWith(p, s)}` : p.place && ` · ${p.place}`}{p.answers[s.me] === "no" && " · No vas"}</span>
+                <span className="block truncate text-xs text-muted-foreground">{label(p.start)} – {label(p.end)}{who ? ` · ${planWith(p, s)}` : p.weekly ? " · Cada semana" : ""}{!who && p.place && ` · ${p.place}`}{p.answers[s.me] === "no" && " · No vas"}</span>
                 {cant(p) && <span className="block truncate text-xs text-muted-foreground">No puede: {cant(p)}</span>}
               </span>
-              {who ? p.weekly && <Repeat aria-label="Cada semana" className="size-4 shrink-0 text-brand" /> : <PlanTag plan={p} className="shrink-0 text-xs font-medium text-brand" />}
+              {who && p.weekly && <Repeat aria-label="Cada semana" className="size-4 shrink-0 text-brand" />}
             </button>
           </li>
         ))}
@@ -373,7 +389,7 @@ type Act = (action: () => Promise<Result>, ok?: string) => Promise<boolean>
 
 /**
  * Lo que espera una respuesta tuya: solicitudes, planes a los que te invitaron y horarios que te enviaron. Vacío, no ocupa
- * nada. Con más de dos se recoge en una sola fila que abre la lista, para que tus amigos sigan arriba; `all` las muestra
+ * nada. Con más de una se recoge en una sola fila que abre la lista, para que tus amigos sigan arriba; `all` las muestra
  * todas (PC, en su propia columna).
  */
 function Inbox({ api, all, today, busy, act, label, onSchedule, onPlan }: { api: SocialApi; all: boolean; today: string; busy: boolean; act: Act; label: (m: number) => string; onSchedule: (code: string) => void; onPlan: (p: Plan) => void }) {
@@ -416,7 +432,7 @@ function Inbox({ api, all, today, busy, act, label, onSchedule, onPlan }: { api:
   const from = [...new Set([...s.incoming, ...plans.map((p) => p.by), ...s.received.map((r) => r.from)])]
 
   return <>
-    {total > 0 && (all || total <= 2 ? (
+    {total > 0 && (all || total === 1 ? (
       <section aria-labelledby="h-responder">
         <ListHeading id="h-responder" title="Por responder" />
         <ul className={cn(card, "divide-y")}>{rows}</ul>
@@ -509,7 +525,7 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
     person: s.people[x], label: x === s.me ? "Tú" : firstName(s.people[x].name), color: colors[x], blocks: blocksOf(x),
   }))
   const all = rows.map((r) => r.blocks)
-  const freeOf = (d: number) => freeSpans([...all.flat().filter((b) => b.day === d), ...week.filter((o) => weekdayOf(o.date) === d).map((o) => o.plan)]).reduce((n, x) => n + x.end - x.start, 0)
+  const freeOf = (d: number, from = 0) => freeSpans([...all.flat().filter((b) => b.day === d), ...week.filter((o) => weekdayOf(o.date) === d).map((o) => o.plan)], Math.max(from, FREE_FROM)).reduce((n, x) => n + x.end - x.start, 0)
   const hours = (min: number) => fmt(min / 60, min % 60 ? 1 : 0)
   const common = togetherCount(all)
   const freeTotal = days.reduce((n, d) => n + freeOf(d), 0)
@@ -559,7 +575,7 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
           <div className="min-w-0 flex-1">
             <h2 id="h-detalle" className="truncate text-lg font-semibold leading-tight tracking-tight">{name}</h2>
             <p className="min-h-4.5 text-xs text-muted-foreground lg:text-sm">
-              {schedules && rows.length > 1 && <>{common > 0 && `${plural(common, "clase", "clases")} en común · `}{hours(freeTotal)}&nbsp;h libres<span className="max-sm:hidden"> a la vez</span></>}
+              {schedules && rows.length > 1 && <>{common > 0 && `${plural(common, "clase", "clases")} en común · `}{hours(freeTotal)}&nbsp;h libres a la vez<span className="sm:hidden"> por semana</span></>}
             </p>
           </div>
           <Button type="button" size="sm" className="hidden md:inline-flex" onClick={() => onPlan(target)}><CalendarPlus className="size-4" />Nuevo plan</Button>
@@ -607,13 +623,14 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
             <div className="space-y-3">
               <div role="group" aria-label="Día" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
                 {days.map((d) => {
-                  const isToday = addDays(monday, d) === today, free = freeOf(d)
+                  const date = addDays(monday, d), isToday = date === today, on = d === day
+                  const free = date < today ? 0 : freeOf(d, isToday && now ? now.min : 0) // lo que ya pasó no se puede aprovechar
                   return (
-                    <button key={d} type="button" aria-pressed={d === day} onClick={() => setChosen(d)} aria-label={`${DAYS[d]}${isToday ? " (hoy)" : ""}: ${hours(free)} horas libres a la vez`}
-                      className={cn("flex min-h-[4.25rem] select-none flex-col items-center justify-center gap-0.5 rounded-lg border py-1 transition-colors", d === day ? "border-border bg-muted text-foreground" : "border-transparent text-muted-foreground")}>
-                      <span className="text-xs font-medium">{DAY_SHORT[d]}</span>
-                      <span className={cn("num grid size-7 place-items-center rounded-full font-semibold tight:size-auto tight:min-w-7 tight:px-1", isToday && "bg-brand text-brand-foreground")}>{dateOf(addDays(monday, d)).getDate()}</span>
-                      <span aria-hidden className={cn("text-xs tabular-nums", free > 0 && "font-medium text-brand")}>{free ? `${hours(free)} h` : "—"}</span>
+                    <button key={d} type="button" aria-pressed={on} onClick={() => setChosen(d)} aria-label={`${DAYS[d]}${isToday ? " (hoy)" : ""}: ${hours(free)} horas libres a la vez`}
+                      className="flex min-h-18 select-none flex-col items-center justify-center gap-1 rounded-lg py-1">
+                      <span className={cn("text-xs font-medium", on ? "text-foreground" : "text-muted-foreground")}>{DAY_SHORT[d]}</span>
+                      <span className={cn("num grid size-9 place-items-center rounded-full font-semibold transition-colors duration-200 tight:size-auto tight:min-w-7 tight:px-1", on ? "bg-brand text-brand-foreground" : isToday ? "bg-brand/12 text-brand" : "")}>{dateOf(date).getDate()}</span>
+                      <span aria-hidden className={cn("text-xs tabular-nums", free > 0 ? "font-medium text-brand" : "text-muted-foreground")}>{free ? `${hours(free)} h` : date < today ? "\u00a0" : "—"}</span>
                     </button>
                   )
                 })}
@@ -701,7 +718,7 @@ function GroupForm({ social: s, editing, onClose, onSave }: { social: Social; ed
         <label htmlFor="grupo-nombre" className="font-medium">Nombre</label>
         <Input id="grupo-nombre" value={name} onChange={(e) => { setName(e.target.value); setError("") }} maxLength={40} placeholder="Ej.: Proyecto de Física" aria-invalid={!!error && !name.trim()} />
       </div>
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="mb-1.5 font-medium">Personas</legend>
         <ul className="max-h-[45dvh] divide-y overflow-y-auto rounded-xl border">
           {options.map((id) => {

@@ -3,7 +3,7 @@ import { and, desc, eq, gt, inArray, like } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { user, verification } from "@/lib/db/schema"
 
-/* Claves de los widgets de Android: una por celular, solo de lectura y solo para /api/widget/datos.
+/* Claves de los widgets de Android: una por celular y solo para /api/widget: leer lo que muestran y marcar un evento como hecho.
  * Aquí queda su huella, nunca la clave. Viven en la tabla `verification` de Better Auth (identificador → valor con vencimiento),
  * que sirve tal cual y evita una tabla más. */
 const PRE = "widget:"

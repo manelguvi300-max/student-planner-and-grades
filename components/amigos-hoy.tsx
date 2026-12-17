@@ -14,14 +14,32 @@ export type DayRow = {
   onOpen?: () => void
 }
 
+/** Franja de horas que cubre a todos: con la misma para cada fila, los ratos libres se comparan de arriba abajo. */
+export function franja(all: Span[]) {
+  const from = Math.floor(Math.min(FREE_FROM, ...all.map((b) => b.start)) / 60) * 60, to = Math.ceil(Math.max(FREE_TO, ...all.map((b) => b.end)) / 60) * 60
+  return { from, to, left: (m: number) => `${((m - from) / (to - from)) * 100}%` }
+}
+
+/** Celular: el día de una persona en una barra. Lo lleno es clase o plan; lo vacío, rato libre. */
+export function BarraDia({ busy, color, nowMin, eje }: { busy: Busy[] | null; color: ColorSwatch; nowMin: number | null; eje: ReturnType<typeof franja> }) {
+  if (!busy) return <span className="skeleton block h-2.5 rounded-full" />
+  const now = nowMin !== null && nowMin >= eje.from && nowMin <= eje.to ? nowMin : null
+  return (
+    <span aria-hidden className="relative block h-2.5">
+      <span className="absolute inset-0 overflow-hidden rounded-full bg-foreground/[0.08]">
+        {busy.map((b, i) => <span key={i} className="absolute inset-y-0 border-x border-card" style={{ left: eje.left(b.start), width: `${((b.end - b.start) / (eje.to - eje.from)) * 100}%`, background: b.plan ? "var(--brand)" : color.border }} />)}
+      </span>
+      {now !== null && <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-now outline-2 outline-card" style={{ left: eje.left(now) }} />}
+    </span>
+  )
+}
+
 const cols = "grid grid-cols-[16rem_minmax(0,1fr)]"
 
 /** El día de todos, una persona por fila y con las mismas horas: quién está en clase y a qué hora coinciden, de un vistazo. */
 export function DiaDeTodos({ rows, nowMin }: { rows: DayRow[]; /** null si el día que se muestra no es hoy */ nowMin: number | null }) {
   const { settings } = useSettings()
-  const all = rows.flatMap((r) => r.busy ?? [])
-  const from = Math.floor(Math.min(FREE_FROM, ...all.map((b) => b.start)) / 60) * 60, to = Math.ceil(Math.max(FREE_TO, ...all.map((b) => b.end)) / 60) * 60
-  const left = (m: number) => `${((m - from) / (to - from)) * 100}%`
+  const { from, to, left } = franja(rows.flatMap((r) => r.busy ?? []))
   const hours = Array.from({ length: (to - from) / 60 - 1 }, (_, i) => from / 60 + i + 1).filter((h) => h % 2 === 0)
   const label = (m: number) => minutesToLabel(m, settings.timeFormat)
   const now = nowMin !== null && nowMin >= from && nowMin <= to ? nowMin : null

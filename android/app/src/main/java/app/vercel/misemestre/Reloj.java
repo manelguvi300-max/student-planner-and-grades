@@ -10,13 +10,20 @@ import android.os.Build;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
-/** Cambia los widgets justo cuando empieza o termina algo, tras reiniciar, y con el botón Actualizar. */
+/** Cambia los widgets justo cuando empieza o termina algo, tras reiniciar, con el botón Actualizar y al marcar una tarea. */
 public class Reloj extends BroadcastReceiver {
-    static final String ACTUALIZAR = "app.vercel.misemestre.ACTUALIZAR", TOCA = "app.vercel.misemestre.TOCA";
+    static final String ACTUALIZAR = "app.vercel.misemestre.ACTUALIZAR", TOCA = "app.vercel.misemestre.TOCA", MARCAR = "app.vercel.misemestre.MARCAR";
     static volatile boolean cargando;
 
     @Override
     public void onReceive(Context c, Intent i) {
+        if (MARCAR.equals(i.getAction()) && i.getData() != null) { // tocaste el círculo de una tarea
+            Datos.marcar(c, i.getData().getSchemeSpecificPart());
+            Widget.todos(c);
+            PendingResult p = goAsync();
+            new Thread(() -> { try { if (!Datos.enviar(c)) Sincroniza.pronto(c); } finally { p.finish(); } }).start();
+            return;
+        }
         if (!ACTUALIZAR.equals(i.getAction())) { Widget.todos(c); Sincroniza.cadaTanto(c); return; }
         if (cargando) return;
         cargando = true;
@@ -30,7 +37,7 @@ public class Reloj extends BroadcastReceiver {
         AlarmManager a = c.getSystemService(AlarmManager.class);
         PendingIntent p = PendingIntent.getBroadcast(c, 0, new Intent(c, Reloj.class).setAction(TOCA), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         if (m == null || !Widget.hay(c)) { a.cancel(p); return; }
-        long ms = m.cambio(LocalDateTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 500;
+        long ms = m.cambio(LocalDateTime.now(), Widget.hay(c, Widget.Linea.class)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 500;
         // RTC sin WAKEUP: con la pantalla apagada espera a que la enciendas, así no gasta batería
         if (Build.VERSION.SDK_INT < 31 || a.canScheduleExactAlarms()) a.setExact(AlarmManager.RTC, ms, p); else a.set(AlarmManager.RTC, ms, p);
     }

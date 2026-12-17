@@ -8,6 +8,7 @@ import { useToast } from "@/components/toast"
 import { APK, ARCHIVO, SIN_APK, VERSION, appVieja } from "@/lib/android"
 import { useAppVieja } from "@/lib/use-app-vieja"
 import { COLORS_PALETTE } from "@/lib/horario-data"
+import { IconTile } from "@/components/ui/icon-tile"
 import { cn } from "@/lib/utils"
 
 const NO = "ms.apk.no"
@@ -38,17 +39,17 @@ export function DescargarApp() {
   const toast = useToast()
   return (
     <a href={APK} download={ARCHIVO} onClick={() => toast(AYUDA)} className={cn("lift flex min-h-15 items-center gap-3 px-4 py-2.5", SIN_APK)}>
-      <Smartphone aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <IconTile Icon={Smartphone} />
       <span className="min-w-0 flex-1">
         <span className="block font-medium">App para Android</span>
-        <span className="block text-xs text-muted-foreground">Con widgets · 0,8 MB</span>
+        <span className="block text-xs text-muted-foreground">Con widgets · 1 MB</span>
       </span>
       <Download aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </a>
   )
 }
 
-const NOVEDAD = `Versión ${VERSION.nombre} · Avisos y widgets mejorados`
+const NOVEDAD = `Versión ${VERSION.nombre} · 5 widgets nuevos y más color`
 
 /** Los tres toques para actualizar, a la vista mientras se descarga. */
 function Pasos({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -67,7 +68,7 @@ function Pasos({ open, onClose }: { open: boolean; onClose: () => void }) {
         </ol>
         <p className="text-sm text-muted-foreground">Es normal que el celular te pregunte si confías: pasa con toda app que no viene de Play Store. Si Play Protect ofrece analizarla, acepta.</p>
         <a href={APK} download={ARCHIVO} onClick={() => setBaja(true)} className={cn(buttonVariants({ variant: baja ? "outline" : "default" }), "h-11 w-full")}>
-          <Download aria-hidden className="size-4" />{baja ? "Descargar otra vez" : "Descargar · 0,8 MB"}
+          <Download aria-hidden className="size-4" />{baja ? "Descargar otra vez" : "Descargar · 1 MB"}
         </a>
         <p role="status" className={baja ? "text-center text-sm" : "sr-only"}>{baja && "Descargando… Ábrela cuando termine."}</p>
       </DialogContent>
@@ -82,7 +83,7 @@ export function ActualizarApp() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="surface lift flex min-h-15 w-full items-center gap-3 rounded-xl border bg-card px-4 py-2.5 text-left">
-        <ArrowDownToLine aria-hidden className="size-5 shrink-0 text-brand" />
+        <IconTile Icon={ArrowDownToLine} />
         <span className="min-w-0 flex-1"><span className="block font-medium">Actualizar la app</span><span className="block text-xs text-muted-foreground">{NOVEDAD}</span></span>
         <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-brand" />
       </button>

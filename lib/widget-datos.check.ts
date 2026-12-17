@@ -27,5 +27,8 @@ assert.equal(d.promedio, 2) // (2·3 + 2·1) / 4
 assert.deepEqual(d.notas.map((x) => [x.m, x.e]), [["a", "open"], ["b", "lost"]])
 assert.equal(d.notas[0].x, 2) // le faltan 1 punto en el 50 %
 assert.deepEqual(d.faltas.map((x) => [x.m, x.u, x.max, x.e]), [["a", 2, 1, "perdida"], ["b", 0, 1, "riesgo"], ["gym", 1, null, "sin"]])
-assert.deepEqual(d.estudio, { hoy: 25, meta: 90, racha: 2, dias: [0, 0, 0, 0, 0, 30, 25] })
+const { mapa, ...estudio } = d.estudio
+assert.deepEqual([mapa.length, ...mapa.slice(-3)], [140, 0, 30, 25]) // termina hoy
+assert.deepEqual(d.agenda.map((e) => "tarea" in e), [true, false])
+assert.deepEqual(estudio, { hoy: 25, meta: 90, racha: 2, dias: [0, 0, 0, 0, 0, 30, 25] })
 console.log("widget-datos: ok")

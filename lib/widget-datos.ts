@@ -1,13 +1,14 @@
 // Lo que leen los widgets de Android (carpeta android/): una foto compacta del semestre activo. Cálculo puro: lib/widget-datos.check.ts
 import type { PlannerState } from "@/app/actions/planner"
 import {
-  NO_HIDDEN, PASSING_GRADE, SETTINGS_ACCOUNT_KEY, absenceStatus, accumulatedPoints, averageOf, coveredWeight, dailyGoalOf, findKind, focusStats, generalRule,
+  NO_HIDDEN, PASSING_GRADE, TODO_KINDS, SETTINGS_ACCOUNT_KEY, absenceStatus, accumulatedPoints, averageOf, coveredWeight, dailyGoalOf, findKind, focusStats, generalRule,
   getSubject, goalPlan, gradedAverage, isSideActivity, kindsFromConfigs, resolveDone, semestersFromConfigs, studyFromConfigs, vividColors, withTimes, minutesToTime,
 } from "@/lib/horario-data"
 import { normalizeSettings, type Accent } from "@/lib/settings-data"
 import { addDays, occurrences, planWith, ymd, type Social } from "@/lib/social"
 
 const DIAS = 60 // hasta dónde llega la agenda
+const MAPA = 20 * 7 // días del mapa de estudio
 /** Color de énfasis [claro, oscuro]: los mismos de app/globals.css ([data-accent]), en hexadecimal para Android. */
 const ACENTO: Record<Accent, [string, string]> = {
   indigo: ["#4b53c2", "#98a7fa"], blue: ["#1762b6", "#73b6fa"], teal: ["#007277", "#65d2d2"], green: ["#21763c", "#7cd591"],
@@ -31,7 +32,7 @@ export function datosWidget(p: PlannerState, social: Social | null, nombre: stri
       // ¿se da por hecho solo al pasar su hora? Entonces el widget lo quita él mismo, aunque no haya internet
       const auto = resolveDone([{ ...e, date: "2000-01-01" }], ajustes.eventDone, now)[0].done === true
       const tipo = findKind(kinds, e.kind)
-      return { id: e.id, t: e.title || getSubject(p.subjects, e.subjectId)?.name || tipo.name, m: e.subjectId, k: tipo.name, f: e.date, h: e.time ?? "", ...(auto && { auto }), ...(e.weight > 0 && { p: e.weight }) }
+      return { id: e.id, t: e.title || getSubject(p.subjects, e.subjectId)?.name || tipo.name, m: e.subjectId, k: tipo.name, f: e.date, h: e.time ?? "", ...(auto && { auto }), ...(TODO_KINDS.includes(e.kind) && { tarea: true }), ...(e.weight > 0 && { p: e.weight }) }
     })
   // Planes con amigos: los que no rechazaste, de aquí a dos semanas
   const planes = social ? occurrences(social.plans.filter((x) => x.answers[social.me] !== "no"), hoy, addDays(hoy, 13))
@@ -39,7 +40,9 @@ export function datosWidget(p: PlannerState, social: Social | null, nombre: stri
 
   const enNotas = p.subjects.filter((s) => ve(s.id, oculto.notas) && !isSideActivity(s))
   const prom = averageOf(p.subjects, p.grades, ajustes.average === "creditos", oculto.notas)
-  const est = focusStats(studyFromConfigs(c), now)
+  const estudio = studyFromConfigs(c), est = focusStats(estudio, now)
+  const porDia = new Map<string, number>()
+  for (const e of estudio) porDia.set(e.d, (porDia.get(e.d) ?? 0) + e.m)
   return {
     v: 1,
     fecha: hoy,
@@ -61,7 +64,7 @@ export function datosWidget(p: PlannerState, social: Social | null, nombre: stri
       const a = absenceStatus(c[s.id], generalRule(s, c), p.absences.filter((x) => x.subjectId === s.id))
       return { m: s.id, u: a.used, max: a.limit, hs: a.unit === "hours", e: a.cancelled ? "perdida" : a.atRisk ? "riesgo" : a.limit === null ? "sin" : "bien" }
     }),
-    estudio: { hoy: est.today, meta: dailyGoalOf(c), racha: est.streak, dias: est.days.map((x) => x.min) },
+    estudio: { hoy: est.today, meta: dailyGoalOf(c), racha: est.streak, dias: est.days.map((x) => x.min), mapa: Array.from({ length: MAPA }, (_, i) => porDia.get(addDays(hoy, i + 1 - MAPA)) ?? 0) },
   }
 }
 export type DatosWidget = ReturnType<typeof datosWidget>

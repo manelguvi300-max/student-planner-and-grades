@@ -234,11 +234,11 @@ function KindPicker({ value, onChange, api }: { value: string; onChange: (id: st
   )
 }
 
-function ExamForm({ subjects, kindsApi, initial, defaultDate, onSave, onCancel, onDelete, calendarUrl }: {
+function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind = "examen", onSave, onCancel, onDelete, calendarUrl }: {
   subjects: Subject[]
   kindsApi: KindsApi
   initial?: Exam
-  defaultDate?: string
+  defaultDate?: string; defaultKind?: string
   onSave: (e: Omit<Exam, "id" | "done"> & { id?: string }) => void
   onCancel: () => void
   onDelete?: () => void
@@ -250,7 +250,7 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, onSave, onCancel, 
   const [title, setTitle] = useState(initial?.title ?? "")
   const [date, setDate] = useState(initial?.date ?? defaultDate ?? ymd(new Date()))
   const [time, setTime] = useState(initial?.time ?? "")
-  const [kind, setKind] = useState<string>(initial?.kind ?? "examen")
+  const [kind, setKind] = useState<string>(initial?.kind ?? defaultKind)
   const [group, setGroup] = useState<Exam["group"]>(initial?.group ?? "individual")
   const [weight, setWeight] = useState(initial?.weight ? String(initial.weight) : "")
   const [notes, setNotes] = useState(initial?.notes ?? "")
@@ -424,7 +424,7 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
 }
 
 /** Los próximos 7 días de un vistazo: cuántos eventos hay cada día. Tocar un día salta a él en la lista. */
-type StripDay = { date: string; label: string; num: number; today: boolean; count: number }
+type StripDay = { date: string; label: string; num: number; today: boolean; count: number; /** un punto por evento, del color de su materia (o de su tipo) */ dots: string[] }
 function WeekStrip({ days, active, onPick }: { days: StripDay[]; active: string | null; onPick: (date: string) => void }) {
   return (
     <nav aria-label="Próximos 7 días"
@@ -434,11 +434,10 @@ function WeekStrip({ days, active, onPick }: { days: StripDay[]; active: string 
         {days.map((d) => (
           <button key={d.date} type="button" disabled={d.count === 0} onClick={() => onPick(d.date)} aria-current={d.today ? "date" : undefined}
             aria-label={`${d.today ? "Hoy, " : ""}${d.label} ${d.num}: ${d.count === 0 ? "sin eventos" : d.count === 1 ? "1 evento" : `${d.count} eventos`}`}
-            className={cn("flex flex-col items-center gap-0.5 rounded-lg py-1 transition-colors disabled:cursor-default",
-              d.date === active ? "bg-foreground/[0.08]" : "enabled:hover:bg-muted", d.count === 0 && "text-muted-foreground")}>
+            className={cn("flex flex-col items-center gap-1 rounded-lg py-1 transition-colors enabled:hover:bg-muted disabled:cursor-default", d.count === 0 && "text-muted-foreground")}>
             <span className="text-xs font-medium">{d.label}</span>
-            <span className={cn("num grid size-7 place-items-center rounded-full font-semibold", d.today && "bg-brand text-brand-foreground")}>{d.num}</span>
-            <span aria-hidden className="h-4 text-xs tabular-nums text-muted-foreground">{d.count || ""}</span>
+            <span className={cn("num grid size-9 place-items-center rounded-full font-semibold transition-colors duration-200", d.date === active || (d.today && !active) ? "bg-brand text-brand-foreground" : d.today && "bg-brand/12 text-brand")}>{d.num}</span>
+            <span aria-hidden className="flex h-2 items-center gap-0.5">{d.dots.slice(0, 4).map((c, i) => <span key={i} className="size-1.5 rounded-full" style={{ background: c }} />)}</span>
           </button>
         ))}
       </div>
@@ -683,7 +682,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
   useEffect(() => { try { setOverdueFolded(localStorage.getItem("planner.agenda.atrasados") === "plegado") } catch {} }, [])
   const toggleOverdue = () => { const next = !overdueFolded; setOverdueFolded(next); try { localStorage.setItem("planner.agenda.atrasados", next ? "plegado" : "") } catch {} }
   const [activeDay, setActiveDay] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<{ open: boolean; editing?: Exam; date?: string }>({ open: false })
+  const [dialog, setDialog] = useState<{ open: boolean; editing?: Exam; date?: string; kind?: string }>({ open: false })
 
   const closeDialog = () => setDialog((d) => ({ ...d, open: false }))
   useSheetBack(dialog.open, closeDialog)
@@ -759,7 +758,8 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
   const stripDays: StripDay[] = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i)
     const date = ymd(d)
-    return { date, label: DAY_NAMES[d.getDay()], num: d.getDate(), today: i === 0, count: shown.filter((e) => e.date === date).length }
+    const list = shown.filter((e) => e.date === date)
+    return { date, label: DAY_NAMES[d.getDay()], num: d.getDate(), today: i === 0, count: list.length, dots: list.map((e) => e.plan ? "var(--brand)" : getSubject(subjects, e.subjectId)?.border ?? KIND_COLORS[findKind(kinds, e.kind).color]) }
   })
 
   // Al abrir desde Hoy (?ver=<evento>): despliega donde esté y lo resalta. Una sola vez (en desarrollo React repite los efectos).
@@ -847,8 +847,8 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
     <div className="flex w-full flex-col gap-4 pb-20 animate-fade-in md:pb-0 lg:mx-auto lg:max-w-4xl lg:gap-5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-xl font-semibold tracking-tight max-lg:sr-only lg:text-2xl">Agenda</h2>
-        <div className="flex shrink-0 items-center gap-2 tight:shrink tight:flex-wrap">
-          <div className="flex items-center gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver la agenda">
+        <div className="flex shrink-0 items-center gap-2 max-sm:w-full tight:shrink tight:flex-wrap">
+          <div className="flex items-center gap-1 rounded-lg bg-muted p-1 max-sm:mr-auto" role="group" aria-label="Cómo ver la agenda">
             {([["list", "Lista"], ["calendar", "Calendario"]] as const).map(([v, label]) => (
               <button key={v} type="button" onClick={() => setViewMode(v)} aria-pressed={viewMode === v}
                 className={cn("flex h-9 items-center rounded-md px-3 text-sm font-medium transition-colors", viewMode === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
@@ -996,13 +996,13 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
             <DialogTitle>{dialog.editing ? "Editar evento" : "Nuevo evento"}</DialogTitle>
             <DialogDescription>{dialog.editing ? "Cambia lo que necesites y guarda." : "Lo único obligatorio es la fecha."}</DialogDescription>
           </DialogHeader>
-          <ExamForm key={dialog.editing?.id ?? `new-${dialog.date ?? ""}`} subjects={subjects} kindsApi={kindsApi} initial={dialog.editing} defaultDate={dialog.date} onSave={save} onCancel={closeDialog}
+          <ExamForm key={dialog.editing?.id ?? `new-${dialog.date ?? ""}-${dialog.kind ?? ""}`} subjects={subjects} kindsApi={kindsApi} initial={dialog.editing} defaultDate={dialog.date} defaultKind={dialog.kind} onSave={save} onCancel={closeDialog}
             calendarUrl={dialog.editing && !dialog.editing.done ? googleCalendarUrl(toEvent(dialog.editing)) : undefined}
             onDelete={dialog.editing ? () => remove(dialog.editing!) : undefined} />
         </DialogContent>
       </Dialog>
     </div>
-      <Fab label="Nuevo evento" onClick={() => openNew()} />
+      <Fab label="Nuevo evento" onClick={(nuevo) => setDialog({ open: true, kind: nuevo === "tarea" ? nuevo : undefined })} />
     </>
   )
 }

@@ -194,7 +194,7 @@ function Editor({ course: c0, group: g0, crop, step, taken, timeLabel, onDirty, 
                       const on = r.days.includes(n)
                       return (
                         <button key={d} type="button" aria-pressed={on} aria-label={d} title={d} onClick={() => setRow(r.id, { days: on ? r.days.filter((x) => x !== n) : [...r.days, n].sort() })}
-                          className={cn("grid h-11 touch-manipulation place-items-center rounded-md border text-sm font-semibold transition-colors", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>{DAY_SHORT[n]}</button>
+                          className={cn("grid h-11 touch-manipulation place-items-center rounded-md border text-sm font-semibold transition-colors", on ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>{DAY_SHORT[n]}</button>
                       )
                     })}
                   </div>

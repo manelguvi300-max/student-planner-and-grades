@@ -515,7 +515,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
       </aside>
       )}</Rail>
 
-      <main ref={mainRef} className="pb-nav mx-auto w-full max-w-6xl px-4 sm:px-6 md:pl-28 lg:px-10 lg:pt-10">
+      <main ref={mainRef} className="pb-nav mx-auto w-full max-w-6xl overflow-x-clip px-4 sm:px-6 md:pl-28 lg:px-10 lg:pt-10">
         {/* Móvil y tablet: barra superior fija y compacta (sección · enfoque en curso · semestre · cuenta) */}
         <div className="sticky top-0 z-30 -mx-4 mb-4 border-b bg-background px-4 pt-[env(safe-area-inset-top)] sm:-mx-6 sm:px-6 lg:hidden">
           <div className="flex h-14 items-center gap-2">
@@ -540,7 +540,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
                 {userImage && !imgFailed
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={userImage} alt="" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} className="size-full object-cover" />
-                  : <span className="grid size-full place-items-center bg-foreground text-background">{initialLetter}</span>}
+                  : <span className="grid size-full place-items-center bg-brand text-brand-foreground">{initialLetter}</span>}
               </span>
             </button>
           </div>
@@ -628,6 +628,9 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               classes={classes}
               setClasses={setClasses}
               setGrades={setGrades}
+              exams={exams}
+              kinds={kinds}
+              onNavigate={(t, ver) => go(t, false, ver)}
               setExams={setExams}
               setAbsences={setAbsences}
               setSubjectConfigs={setSubjectConfigs}

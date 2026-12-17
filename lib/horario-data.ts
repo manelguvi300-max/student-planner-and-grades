@@ -188,7 +188,8 @@ export const findKind = (custom: EventKind[], id: string): EventKind =>
 export const PLAN_KIND: EventKind = { id: "__plan", name: "Plan con amigos", color: "indigo" }
 
 /** Tipos que son algo por hacer o entregar: con "eventos" no se dan por hechos solos (que pase la fecha no significa que se entregó). */
-const TODO_KINDS = ["tarea", "entrega"]
+/** Lo que se hace y se entrega: lo marcas tú, no se da por hecho solo. */
+export const TODO_KINDS = ["tarea", "entrega"]
 
 /**
  * Un evento sin marcar cuenta como hecho cuando ya pasó su hora (o su día, si no tiene hora):

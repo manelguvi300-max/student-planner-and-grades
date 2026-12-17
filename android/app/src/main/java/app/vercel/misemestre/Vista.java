@@ -4,6 +4,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Paint;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
@@ -46,7 +47,7 @@ final class Vista {
     boolean lista() { return tipo.equals("Hoy") || tipo.equals("Agenda") || tipo.equals("Notas") || tipo.equals("Faltas"); }
 
     RemoteViews de(int w, int h) {
-        if (tipo.equals("Accesos")) return accesos(w, h); // no necesita datos
+        if (tipo.equals("Accesos") || tipo.equals("Agregar")) return accesos(w, h); // no necesitan datos
         if (m == null) return aviso(w, h);
         switch (tipo) {
             case "Termina": case "Ahora": return clase(w, h);
@@ -56,6 +57,10 @@ final class Vista {
             case "Promedio": return promedio(w, h);
             case "Enfoque": return enfoque(w, h);
             case "Resumen": return resumen(w, h);
+            case "Tareas": return tareas(w, h);
+            case "Linea": return linea(w, h);
+            case "Examenes": return examenes(w, h);
+            case "Constancia": return constancia(w, h);
             default: return listado(w, h);
         }
     }
@@ -125,7 +130,7 @@ final class Vista {
     private void cabecera(RemoteViews v, int w, String titulo, String nota) {
         poner(v, R.id.titulo, titulo);
         if (!tipo.equals("Hoy")) {
-            v.setImageViewResource(R.id.icono_cab, tipo.equals("Notas") ? R.drawable.ic_notas : tipo.equals("Faltas") ? R.drawable.ic_faltas : tipo.equals("Agenda") || tipo.equals("Mes") ? R.drawable.ic_agenda : R.drawable.ic_horario);
+            v.setImageViewResource(R.id.icono_cab, tipo.equals("Notas") ? R.drawable.ic_notas : tipo.equals("Faltas") ? R.drawable.ic_faltas : tipo.equals("Agenda") || tipo.equals("Mes") || tipo.equals("Tareas") ? R.drawable.ic_agenda : tipo.equals("Constancia") ? R.drawable.ic_racha : R.drawable.ic_horario);
             color(v, R.id.icono_cab, "setColorFilter", m.acento[0], m.acento[1]);
         }
         long dias = (System.currentTimeMillis() - Datos.bajado(c)) / 86_400_000;
@@ -534,14 +539,15 @@ final class Vista {
     private static Modelo.Materia tinte(int fondo, int borde) { Modelo.Materia x = new Modelo.Materia(); x.fondo = fondo; x.borde = borde; return x; }
 
     private RemoteViews accesos(int w, int h) {
-        int[] iconos = {R.drawable.ic_horario, R.drawable.ic_agenda, R.drawable.ic_notas, R.drawable.ic_faltas, R.drawable.ic_enfoque};
-        int[] textos = {R.string.horario, R.string.agenda, R.string.notas, R.string.faltas, R.string.enfoque};
-        String[] ir = {"horario", "examenes", "notas", "faltas", "enfoque"};
+        boolean mas = tipo.equals("Agregar");
+        int[] iconos = mas ? new int[]{R.drawable.ic_agenda, R.drawable.ic_notas, R.drawable.ic_faltas, R.drawable.ic_horario} : new int[]{R.drawable.ic_horario, R.drawable.ic_agenda, R.drawable.ic_notas, R.drawable.ic_faltas, R.drawable.ic_enfoque};
+        int[] textos = mas ? new int[]{R.string.mas_tarea, R.string.mas_nota, R.string.mas_falta, R.string.mas_clase} : new int[]{R.string.horario, R.string.agenda, R.string.notas, R.string.faltas, R.string.enfoque};
+        String[] ir = mas ? new String[]{"examenes&nuevo=tarea", "notas&nuevo=1", "faltas&nuevo=1", "horario&nuevo=1"} : new String[]{"horario", "examenes", "notas", "faltas", "enfoque"};
+        int[] tinte = mas ? new int[]{1, 2, 3, 0} : new int[]{0, 1, 2, 3, 4}; // cada sección conserva su color
         RemoteViews v = rv(R.layout.w_caja);
         v.removeAllViews(android.R.id.background);
         boolean con = h >= 62 * letra && w >= 80 * letra; // sin espacio para el nombre, solo el icono
-        int caben = Math.max(1, (int) ((w - 16) / (con ? 60 * letra : 48))), filas = Math.max(1, (h - 16) / 58), n = Math.min(5, caben * filas);
-        if (n == 5 && caben < 5 && caben == 2 && filas == 2) n = 4;
+        int caben = Math.max(1, (int) ((w - 16) / (con ? 60 * letra : 48))), filas = Math.max(1, (h - 16) / 58), n = Math.min(ir.length, caben * filas);
         int cols = (int) Math.ceil(n / (double) Math.min(filas, n));
         for (int i = 0; i < n; i += cols) {
             RemoteViews f = rv(R.layout.accesos_fila);
@@ -551,14 +557,110 @@ final class Vista {
                 a.setImageViewResource(R.id.icono, iconos[k]);
                 a.setTextViewText(R.id.titulo, c.getText(textos[k]));
                 ver(a, R.id.titulo, con);
-                a.setContentDescription(R.id.acceso, c.getText(textos[k]));
-                pieza(a, COLORES[k]);
+                a.setContentDescription(R.id.acceso, (mas ? "Agregar " : "") + c.getText(textos[k]));
+                pieza(a, COLORES[tinte[k]]);
+                ver(a, R.id.mas, mas);
                 toque(a, R.id.acceso, ir[k]);
                 f.addView(R.id.caja, a);
             }
             v.addView(android.R.id.background, f);
         }
         return v;
+    }
+
+    /** Tareas por hacer: el círculo la marca como hecha (y otro toque lo deshace); el texto la abre. */
+    private RemoteViews tareas(int w, int h) {
+        RemoteViews v = rv(R.layout.w_tareas);
+        List<Modelo.Evento> l = m.tareas();
+        int faltan = 0;
+        for (Modelo.Evento e : l) if (!m.hechas.contains(e.id)) faltan++;
+        cabecera(v, w, "Tareas", l.isEmpty() ? "" : faltan == 0 ? "Todo listo" : cuantos(faltan, "pendiente", "pendientes"));
+        ver(v, R.id.refrescar, w >= 200);
+        toque(v, R.id.nueva, "examenes&nuevo=tarea");
+        toque(v, android.R.id.background, "examenes");
+        v.removeAllViews(R.id.caja);
+        poner(v, R.id.vacio, l.isEmpty() ? "Sin tareas pendientes" : null);
+        float alto = Math.max(48, 12 + 38 * letra); // de una fila
+        int caben = Math.max(1, (int) ((h - 48) / alto));
+        if (l.size() > caben && caben > 1) caben = (int) Math.max(1, (h - 48 - 22 * letra) / alto); // sitio para «y 3 más»
+        for (int i = 0; i < Math.min(caben, l.size()); i++) {
+            Modelo.Evento e = l.get(i);
+            boolean ya = m.hechas.contains(e.id);
+            long n = ChronoUnit.DAYS.between(hoy, e.fecha);
+            RemoteViews f = rv(R.layout.tarea);
+            f.setImageViewResource(R.id.circulo, ya ? R.drawable.ic_hecha : R.drawable.ic_circulo);
+            color(f, R.id.circulo, "setColorFilter", e.m == null ? m.acento[0] : e.m.borde, e.m == null ? m.acento[1] : e.m.borde);
+            poner(f, R.id.titulo, e.titulo);
+            f.setInt(R.id.titulo, "setPaintFlags", Paint.ANTI_ALIAS_FLAG | (ya ? Paint.STRIKE_THRU_TEXT_FLAG : 0));
+            if (ya) tono(f, R.id.titulo, R.color.suave);
+            poner(f, R.id.sub, ya ? "Hecha" : unir(n < 0 ? "Atrasada" : dia(e.fecha), e.hora >= 0 && w >= 200 ? m.hora(e.hora) : null, w < 250 ? null : materia(e)));
+            if (!ya && n <= 1) tono(f, R.id.sub, n < 0 ? R.color.mal : R.color.cuidado);
+            f.setContentDescription(R.id.marcar, (ya ? "Volver a dejar pendiente: " : "Marcar como hecha: ") + e.titulo);
+            f.setOnClickPendingIntent(R.id.marcar, PendingIntent.getBroadcast(c, 0, new Intent(c, Reloj.class).setAction(Reloj.MARCAR).setData(Uri.fromParts("tarea", e.id, null)), PendingIntent.FLAG_IMMUTABLE));
+            toque(f, R.id.abrir, "examenes&ver=" + Uri.encode(e.id));
+            v.addView(R.id.caja, f);
+        }
+        poner(v, R.id.mas, l.size() > caben && caben > 1 ? "y " + (l.size() - caben) + " más" : null);
+        return v;
+    }
+
+    /** El día en una barra: cada clase en su sitio, los ratos libres vacíos y una marca en la hora de ahora. */
+    private RemoteViews linea(int w, int h) {
+        RemoteViews v = rv(R.layout.w_linea);
+        Modelo.Cuando en = m.actual(ahora), x = en != null ? en : m.siguiente(ahora);
+        LocalDate d = x == null ? hoy : x.f;
+        boolean es = d.equals(hoy);
+        toque(v, android.R.id.background, "horario");
+        String cuando = x == null ? "Toca para agregarlas" : en != null ? "Hasta las " + m.hora(x.c.fin) : dia(x.f) + " a las " + m.hora(x.c.ini);
+        poner(v, R.id.titulo, x == null ? "Aún no tienes clases" : x.c.m.nombre);
+        boolean dos = h >= 92 * letra, horas = h >= 84 * letra;
+        poner(v, R.id.sub, dos ? (x == null || w < 220 ? cuando : unir(cuando, x.c.salon)) : null);
+        float a = w - 28, al = h - 22 - (dos ? 39 : 19) * letra - 6;
+        imagen(v, R.id.dibujo, n -> new Dibujo(c, m, a, Math.max(14, al), n).linea(m, d, es ? Modelo.min(ahora) : -1, horas));
+        int n = 0;
+        for (Modelo.Clase k : m.clases) if (k.dia == Modelo.dia(d)) n++;
+        v.setContentDescription(android.R.id.background, x == null ? "Aún no tienes clases" : x.c.m.nombre + ", " + cuando + ". " + cuantos(n, "clase", "clases") + " ese día");
+        return v;
+    }
+
+    /** Los próximos parciales, cada uno en su cuadro con los días que faltan. */
+    private RemoteViews examenes(int w, int h) {
+        List<Modelo.Evento> l = m.examenes(ahora);
+        if (l.isEmpty()) return cifra(w, h, null, "Exámenes", w < 110 ? "0" : "Al día", w < 110 ? "exámenes" : "No tienes exámenes a la vista.", "examenes");
+        RemoteViews v = rv(R.layout.w_caja);
+        v.removeAllViews(android.R.id.background);
+        int cols = Math.max(1, Math.min(4, (int) ((w - 12) / (78 * Math.min(letra, 1.2f))))), filas = Math.max(1, (int) ((h - 12) / (98 * letra)));
+        int n = Math.min(l.size(), cols * filas), usa = (n + cols - 1) / cols;
+        while (usa < filas && usa < n && w / (float) ((n + usa - 1) / usa) < h / (float) usa * .8f) usa++; // ni columnas flacas…
+        cols = (n + usa - 1) / usa; // …ni filas disparejas: 3 y 2, no 4 y 1
+        boolean bajo = h < 88 * letra;
+        for (int i = 0; i < n; i += cols) {
+            RemoteViews f = rv(R.layout.accesos_fila);
+            f.removeAllViews(R.id.caja);
+            for (int k = i; k < Math.min(n, i + cols); k++) {
+                Modelo.Evento e = l.get(k);
+                long q = ChronoUnit.DAYS.between(hoy, e.fecha);
+                RemoteViews a = rv(R.layout.examen);
+                pieza(a, e.m != null ? e.m : COLORES[0]);
+                poner(a, R.id.cifra, q == 0 ? "Hoy" : String.valueOf(q));
+                tam(a, R.id.cifra, q == 0 ? 22 : 30);
+                poner(a, R.id.dias, q == 0 ? (e.hora >= 0 ? m.hora(e.hora) : null) : q == 1 ? "día" : "días");
+                poner(a, R.id.titulo, bajo ? null : e.titulo);
+                a.setContentDescription(R.id.examen, e.titulo + ", " + (q == 0 ? "hoy" : "en " + cuantos(q, "día", "días")));
+                toque(a, R.id.examen, "examenes&ver=" + Uri.encode(e.id));
+                f.addView(R.id.caja, a);
+            }
+            v.addView(android.R.id.background, f);
+        }
+        return v;
+    }
+
+    /** Un cuadrito por día, más fuerte cuanto más estudiaste: se ve la costumbre. */
+    private RemoteViews constancia(int w, int h) {
+        int racha = m.racha(hoy), s = 0;
+        for (int x : m.semana(hoy)) s += x;
+        String titulo = racha > 0 ? (w < 200 ? "" : "Racha de ") + cuantos(racha, "día", "días") : "Estudio", t = s < 60 ? s + " min" : corto(Math.round(s / 6.0) / 10.0) + " h";
+        return dibujo(w, h, titulo, w < 250 ? "" : t + " en 7 días", "enfoque", "Tus días de estudio. " + titulo, (a, b) -> n -> new Dibujo(c, m, a, b, n).constancia(m, hoy));
     }
 
     private RemoteViews resumen(int w, int h) {

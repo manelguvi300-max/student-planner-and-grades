@@ -42,7 +42,7 @@ public class Muestra extends Activity {
         List<String> ns = new ArrayList<>();
         String sufijo = getIntent().getStringExtra("s");
         for (String s : getIntent().getStringExtra("w").split(",")) {
-            String[] p = s.split("[:x]");
+            String[] p = s.split(":|(?<=\\d)x");
             int w = Integer.parseInt(p[1]), h = Integer.parseInt(p[2]), id = host.allocateAppWidgetId();
             ComponentName n = new ComponentName(this, getPackageName() + ".Widget$" + p[0]);
             Bundle o = new Bundle();

@@ -10,7 +10,7 @@
 @custom-variant h12 (html[data-hours="12h"] &);
 
 /*
- * Mi semestre · gris y negro neutros (como la versión original), acento índigo para lo activo y Enfoque,
+ * Mi semestre · grises con una pizca del color de énfasis, que pinta lo activo, la acción principal y Enfoque;
  * rojo solo para "ahora", lo vencido y lo perdido.
  * Escala de letra: 13 / 16 / 20 / 24 / 32 (+48 para la cifra protagonista). Cuerpo de 16 px.
  */
@@ -95,24 +95,25 @@
 
 :root {
   color-scheme: light;
-  /* gris claro neutro, tinta casi negra; el índigo es solo acento (Enfoque, foco, lo activo) */
-  --background: oklch(0.962 0 0);
+  /* Los grises llevan una pizca del color de énfasis elegido: la app se siente de ese color sin dejar de ser gris.
+     Con cualquiera de los ocho, el texto conserva el contraste AA. */
+  --background: color-mix(in oklab, var(--brand) 4%, oklch(0.978 0 0));
   --foreground: oklch(0.17 0 0);
-  --card: oklch(0.992 0 0);
+  --card: color-mix(in oklab, var(--brand) 0.8%, oklch(0.996 0 0));
   --card-foreground: oklch(0.17 0 0);
-  --popover: oklch(0.992 0 0);
+  --popover: color-mix(in oklab, var(--brand) 0.8%, oklch(0.996 0 0));
   --popover-foreground: oklch(0.17 0 0);
   /* acento de Mi semestre (Mi Espacio = rosa, Mis finanzas = latón) */
   --brand: oklch(0.5 0.17 275);
   --brand-foreground: oklch(0.99 0 0);
-  /* acción principal: tinta negra, como en la versión original */
-  --primary: oklch(0.19 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.94 0 0);
+  /* acción principal: el color de énfasis (una por pantalla) */
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-foreground);
+  --secondary: color-mix(in oklab, var(--brand) 7%, oklch(0.965 0 0));
   --secondary-foreground: oklch(0.19 0 0);
-  --muted: oklch(0.94 0 0);
+  --muted: color-mix(in oklab, var(--brand) 7%, oklch(0.965 0 0));
   --muted-foreground: oklch(0.46 0 0);
-  --accent: oklch(0.93 0 0);
+  --accent: color-mix(in oklab, var(--brand) 9%, oklch(0.965 0 0));
   --accent-foreground: oklch(0.19 0 0);
   /* rojo: borrar, errores, la hora actual y lo vencido. Rojo y ámbar van apagados (poca saturación) para no
      cansar la vista cuando hay varios avisos; siguen con contraste AA sobre la tarjeta y el fondo */
@@ -121,7 +122,7 @@
   --success: oklch(0.5 0.13 150);
   --warning: oklch(0.52 0.09 62);
   /* borde de superficie (decorativo) y borde de campo (≥3:1) */
-  --border: oklch(0.895 0 0);
+  --border: color-mix(in oklab, var(--brand) 11%, oklch(0.935 0 0));
   --input: oklch(0.6 0 0);
   --ring: oklch(0.5 0.17 275);
   --chart-1: oklch(0.5 0.17 275);
@@ -130,13 +131,13 @@
   --chart-4: oklch(0.84 0.05 275);
   --chart-5: oklch(0.92 0.025 275);
   --radius: 0.75rem;
-  --sidebar: oklch(0.975 0 0);
+  --sidebar: color-mix(in oklab, var(--brand) 2.5%, oklch(0.985 0 0));
   --sidebar-foreground: oklch(0.17 0 0);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.925 0 0);
+  --sidebar-accent: color-mix(in oklab, var(--brand) 9%, oklch(0.965 0 0));
   --sidebar-accent-foreground: oklch(0.17 0 0);
-  --sidebar-border: oklch(0.895 0 0);
+  --sidebar-border: color-mix(in oklab, var(--brand) 11%, oklch(0.935 0 0));
   --sidebar-ring: oklch(0.5 0.17 275);
   /* colores de categoría de la agenda (texto y puntos legibles sobre fondo claro) */
   --k-rose: #be123c;
@@ -158,28 +159,28 @@
 /* El tema (sistema/claro/oscuro) lo resuelve lib/settings.tsx y lo deja en <html data-theme> */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  /* negro y gris neutros (sin tinte azul) */
-  --background: oklch(0.135 0 0);
+  /* casi negro, con la misma pizca de color */
+  --background: color-mix(in oklab, var(--brand) 2.5%, oklch(0.12 0 0));
   --foreground: oklch(0.96 0 0);
-  --card: oklch(0.18 0 0);
+  --card: color-mix(in oklab, var(--brand) 5%, oklch(0.152 0 0));
   --card-foreground: oklch(0.96 0 0);
-  --popover: oklch(0.21 0 0);
+  --popover: color-mix(in oklab, var(--brand) 6%, oklch(0.18 0 0));
   --popover-foreground: oklch(0.96 0 0);
   --brand: oklch(0.75 0.12 275);
   --brand-foreground: oklch(0.15 0 0);
-  --primary: oklch(0.96 0 0);
-  --primary-foreground: oklch(0.15 0 0);
-  --secondary: oklch(0.235 0 0);
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-foreground);
+  --secondary: color-mix(in oklab, var(--brand) 9%, oklch(0.185 0 0));
   --secondary-foreground: oklch(0.96 0 0);
-  --muted: oklch(0.235 0 0);
+  --muted: color-mix(in oklab, var(--brand) 9%, oklch(0.185 0 0));
   --muted-foreground: oklch(0.72 0 0);
-  --accent: oklch(0.26 0 0);
+  --accent: color-mix(in oklab, var(--brand) 12%, oklch(0.195 0 0));
   --accent-foreground: oklch(0.96 0 0);
   --destructive: oklch(0.75 0.11 24);
   --now: oklch(0.72 0.16 25);
   --success: oklch(0.78 0.13 150);
   --warning: oklch(0.8 0.085 75);
-  --border: oklch(1 0 0 / 10%);
+  --border: color-mix(in oklab, color-mix(in oklab, var(--brand) 45%, white) 13%, transparent);
   --input: oklch(0.52 0 0);
   --ring: oklch(0.75 0.12 275);
   --chart-1: oklch(0.75 0.12 275);
@@ -187,11 +188,11 @@
   --chart-3: oklch(0.5 0.08 275);
   --chart-4: oklch(0.4 0.05 275);
   --chart-5: oklch(0.32 0.03 275);
-  --sidebar: oklch(0.155 0 0);
+  --sidebar: color-mix(in oklab, var(--brand) 3.5%, oklch(0.135 0 0));
   --sidebar-foreground: oklch(0.96 0 0);
-  --sidebar-accent: oklch(0.25 0 0);
+  --sidebar-accent: color-mix(in oklab, var(--brand) 12%, oklch(0.195 0 0));
   --sidebar-accent-foreground: oklch(0.96 0 0);
-  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-border: color-mix(in oklab, color-mix(in oklab, var(--brand) 45%, white) 12%, transparent);
   --sidebar-ring: oklch(0.75 0.12 275);
   --k-rose: #fb7185;
   --k-orange: #fb923c;
@@ -261,6 +262,10 @@
      del color y texto claro. Uso: style={subjectVars(materia)} + clase "subject-fill" (ver lib/horario-data.ts) */
   .subject-fill { background: var(--sbg); border-color: var(--sb); color: var(--subject-ink); }
   [data-theme="dark"] .subject-fill { background: color-mix(in oklab, var(--sbg) 24%, var(--card)); }
+  /* Clase que comparten varios amigos (Amigos → comparar): una franja diagonal del color de cada uno y borde del color de énfasis.
+     En oscuro, el tono fuerte de cada color: los pasteles ahí se apagan y no se distinguen */
+  .shared-fill { --pastel: 100%; --tono: 100%; background: linear-gradient(115deg, var(--shared)); border-color: var(--brand); color: var(--subject-ink); }
+  [data-theme="dark"] .shared-fill { --pastel: 0%; --tono: 50%; }
   /* Elemento al que se llegó desde un aviso o un enlace (?ver=): se resalta un momento */
   [data-reveal] { background-color: color-mix(in oklab, var(--brand) 12%, var(--card)) !important; transition: background-color 0.6s ease; }
   /* Profundidad: tarjeta (apenas separada del fondo) y elemento flotante (hojas, menús, botón +) */

@@ -117,7 +117,7 @@ export function Landing() {
             </div>
             <a href={APK} download={ARCHIVO} className={cn("mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline max-lg:hidden", SIN_APK)}>
               <Smartphone aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-              <span>Descargar la app para Android <span className="font-normal text-muted-foreground">· 0,8 MB</span></span>
+              <span>Descargar la app para Android <span className="font-normal text-muted-foreground">· 1 MB</span></span>
             </a>
             <p className="mt-4 text-xs text-muted-foreground max-lg:hidden">Sin publicidad · No vendemos tus datos · Entra con Google o con tu correo</p>
           </div>

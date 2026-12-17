@@ -1,9 +1,10 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { migrateFromLocal, savePlannerData, type PlannerState } from "@/app/actions/planner"
+import { getPlannerData, migrateFromLocal, savePlannerData, type PlannerState } from "@/app/actions/planner"
 import { DEFAULT_CLASSES, NO_HIDDEN, normalizeHidden, migrateTeachers, teachersFromConfigs, withDirectory, kindsFromConfigs, withKinds, semestersFromConfigs, withSemesters, vividColors, withTimes, SEMESTERS_KEY, TEACHERS_KEY, PLAN_KEY, type SemesterData, type Teacher, type EventKind, type ClassSession, type Exam, type Grade, type Absence, type SubjectConfig, type HiddenMap } from "@/lib/horario-data"
 import type { Subject } from "@/lib/horario-data"
+import { enAndroid } from "@/lib/android"
 import { staleVersion } from "@/lib/nueva-version"
 
 const LOCAL_KEYS = {
@@ -232,6 +233,25 @@ export function usePlanner(initial: PlannerState, owner: string) {
       document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", now)
       window.removeEventListener("online", now); window.removeEventListener("offline", onOffline); now()
     }
+  }, [])
+
+  // App de Android: con ella en segundo plano se pudo marcar una tarea desde un widget. Al volver se trae lo último; si no,
+  // el próximo guardado (que va completo) desharía esa marca.
+  useEffect(() => {
+    if (!enAndroid()) return
+    const onShow = async () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine || dirty.current || inFlight.current) return
+      const antes = latest.current, d = await getPlannerData().catch(() => null)
+      // si se editó algo mientras llegaba, manda lo de aquí
+      if (!d || dirty.current || inFlight.current || latest.current !== antes) return
+      const h = hashOf(d)
+      if (h === serverHash.current) return
+      serverHash.current = h
+      setSubjects(d.subjects); setClasses(d.classes); setGrades(d.grades); setExams(d.exams)
+      setAbsences(d.absences ?? []); setSubjectConfigs(d.subjectConfigs); setHidden(normalizeHidden(d.hidden))
+    }
+    document.addEventListener("visibilitychange", onShow)
+    return () => document.removeEventListener("visibilitychange", onShow)
   }, [])
 
   // directorio de profesores (vive dentro de subjectConfigs, sin cambiar la base de datos)

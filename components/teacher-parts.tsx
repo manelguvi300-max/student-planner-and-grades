@@ -146,7 +146,7 @@ function OfficeHoursEditor({ slots, setSlots, note, setNote, timeLabel, pendingR
               return (
                 <button key={name} type="button" aria-pressed={on} aria-label={name} title={name}
                   onClick={() => setDays((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))}
-                  className={cn("grid h-10 place-items-center rounded-md border text-sm font-semibold transition-colors pointer-coarse:h-11", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
+                  className={cn("grid h-10 place-items-center rounded-md border text-sm font-semibold transition-colors pointer-coarse:h-11", on ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
                   {DAY_SHORT[i]}
                 </button>
               )

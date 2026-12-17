@@ -28,8 +28,14 @@ public class Widget extends AppWidgetProvider {
     public static class Enfoque extends Widget {}
     public static class Resumen extends Widget {}
     public static class Accesos extends Widget {}
+    public static class Tareas extends Widget {}
+    public static class Agregar extends Widget {}
+    public static class Linea extends Widget {}
+    public static class Examenes extends Widget {}
+    public static class Constancia extends Widget {}
 
-    static final Class<?>[] TODOS = {Termina.class, Hoy.class, Semana.class, Ahora.class, Resumen.class, Agenda.class, Cuenta.class, Mes.class, Promedio.class, Notas.class, Faltas.class, Enfoque.class, Accesos.class};
+    static final Class<?>[] TODOS = {Termina.class, Hoy.class, Semana.class, Ahora.class, Linea.class, Resumen.class, Tareas.class, Agenda.class, Examenes.class, Cuenta.class, Mes.class, Agregar.class,
+        Promedio.class, Notas.class, Faltas.class, Enfoque.class, Constancia.class, Accesos.class};
 
     static String nombre(Class<?> k) { return k.getName().substring(k.getName().lastIndexOf('$') + 1); }
     private static int[] ids(Context c, Class<?> k) { return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, k)); }
@@ -38,6 +44,8 @@ public class Widget extends AppWidgetProvider {
         for (Class<?> k : TODOS) if (ids(c, k).length > 0) return true;
         return false;
     }
+
+    static boolean hay(Context c, Class<?> k) { return ids(c, k).length > 0; }
 
     static void todos(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);

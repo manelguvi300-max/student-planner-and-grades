@@ -5,6 +5,7 @@ import { ArrowUpRight, Check, ChevronRight, Coffee, Copy, QrCode } from "lucide-
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { IconTile } from "@/components/ui/icon-tile"
 import { cn } from "@/lib/utils"
 
 // Formas de apoyar al autor. public/nequi-qr.png y public/breb-qr.png son los QR que dan sus apps para cada llave,
@@ -75,7 +76,7 @@ export function InvitameCafe() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="lift flex min-h-15 w-full items-center gap-3 px-4 py-2.5 text-left">
-        <Coffee aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        <IconTile Icon={Coffee} />
         <span className="min-w-0 flex-1">
           <span className="block font-medium">Invítame un café</span>
           <span className="block text-xs text-muted-foreground">Si la app te sirve y quieres apoyarla</span>

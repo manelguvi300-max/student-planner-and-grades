@@ -34,4 +34,19 @@
     <string name="d_resumen">Clase, promedio, faltas y lo próximo de la agenda, todo junto.</string>
     <string name="w_accesos">Accesos rápidos</string>
     <string name="d_accesos">Abre Horario, Agenda, Notas, Faltas o Enfoque con un toque.</string>
+    <string name="mas_tarea">Tarea</string>
+    <string name="mas_nota">Nota</string>
+    <string name="mas_falta">Falta</string>
+    <string name="mas_clase">Clase</string>
+    <string name="nueva_tarea">Nueva tarea</string>
+    <string name="w_tareas">Tareas</string>
+    <string name="d_tareas">Márcalas como hechas sin abrir la app. Las atrasadas van primero.</string>
+    <string name="w_agregar">Agregar rápido</string>
+    <string name="d_agregar">Anota una tarea, una nota, una falta o una clase con un toque.</string>
+    <string name="w_linea">Línea del día</string>
+    <string name="d_linea">Tu día en una barra: clases, ratos libres y la hora de ahora.</string>
+    <string name="w_examenes">Cuenta regresiva de exámenes</string>
+    <string name="d_examenes">Los días que faltan para cada uno de tus próximos exámenes.</string>
+    <string name="w_constancia">Constancia de estudio</string>
+    <string name="d_constancia">Un cuadrito por cada día que estudiaste y tu racha.</string>
 </resources>

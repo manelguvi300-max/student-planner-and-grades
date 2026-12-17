@@ -1,5 +1,6 @@
 "use client"
 
+import { IconTile } from "@/components/ui/icon-tile"
 import { ArrowUpRight, ShoppingBag, Wallet } from "lucide-react"
 
 const url = process.env.NODE_ENV === "development" ? "http://localhost:5173" : "https://mis-finanzas-mankx.vercel.app"
@@ -12,7 +13,7 @@ const OTHERS = [
 export function OtherApps() {
   return OTHERS.map(({ name, what, href, Icon }) => (
     <a key={name} href={href} target="_blank" rel="noopener" className="lift flex min-h-15 items-center gap-3 px-4 py-2.5">
-      <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <IconTile Icon={Icon} />
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{name}</span>
         <span className="block text-xs text-muted-foreground">{what}</span>

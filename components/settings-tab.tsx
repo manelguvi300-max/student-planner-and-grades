@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ArrowLeft, Bell, CalendarDays, Check, ChevronRight, LayoutGrid, LogOut, ListChecks, Monitor, Moon, Loader2, Palette, ShieldCheck, Sun, type LucideIcon } from "lucide-react"
+import { ArrowLeft, Bell, CalendarDays, Check, ChevronRight, LayoutGrid, LogOut, ListChecks, Loader2, Palette, ShieldCheck, type LucideIcon } from "lucide-react"
 import { ACCENTS, DEFAULT_SETTINGS, useSettings, type Settings } from "@/lib/settings"
 import { minutesToLabel } from "@/lib/horario-data"
 import { cn } from "@/lib/utils"
@@ -12,6 +12,7 @@ import { clearOfflineCache } from "@/components/sw-register"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { IconTile } from "@/components/ui/icon-tile"
 import { Seg } from "@/components/ui/seg"
 import { SwitchRow } from "@/components/ui/switch"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -223,22 +224,36 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
       now: `${{ system: "Automático", light: "Claro", dark: "Oscuro" }[settings.theme]} · ${ACCENTS.find((a) => a.value === settings.accent)?.label ?? "Índigo"}`,
       body: (
         <Group>
-          <Row title="Tema" note={settings.theme === "system" ? "Sigue el de tu dispositivo." : undefined}>
-            <Seg label="Tema" value={settings.theme} onChange={(v) => set("theme", v)} options={[{ value: "system", label: "Auto", icon: Monitor }, { value: "light", label: "Claro", icon: Sun }, { value: "dark", label: "Oscuro", icon: Moon }]} />
-          </Row>
+          <div className={cn(rowPad, "space-y-3")}>
+            <p className="font-medium">Tema</p>
+            <div role="radiogroup" aria-label="Tema" className="grid grid-cols-3 gap-3 @xl:max-w-md">
+              {([["system", "Automático"], ["light", "Claro"], ["dark", "Oscuro"]] as const).map(([v, label]) => {
+                const on = settings.theme === v
+                return (
+                  <button key={v} type="button" role="radio" aria-checked={on} onClick={() => set("theme", v)} className={cn("flex flex-col items-center gap-2 rounded-xl text-sm", on ? "font-medium text-foreground" : "text-muted-foreground")}>
+                    <span aria-hidden className={cn("relative block h-20 w-full overflow-hidden rounded-xl border transition-shadow", on && "border-brand ring-2 ring-brand")}>
+                      <MiniApp dark={v === "dark"} />
+                      {v === "system" && <span className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]"><MiniApp dark /></span>}
+                    </span>
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
           <div className={cn(rowPad, "space-y-3")}>
             <div>
-              <p className="font-medium">Color de énfasis</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">Lo que está activo, el día de hoy y Enfoque. Los colores de tus materias no cambian.</p>
+              <p className="font-medium">Color de la app</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">Pinta los botones, los fondos y tus widgets. Tus materias conservan el suyo.</p>
             </div>
-            <div role="radiogroup" aria-label="Color de énfasis" className="grid grid-cols-4 gap-y-2 @xl:grid-cols-8">
+            <div role="radiogroup" aria-label="Color de la app" className="grid grid-cols-4 gap-y-2 @xl:grid-cols-8">
               {ACCENTS.map((a) => {
                 const on = settings.accent === a.value
                 return (
                   // cada muestra se pinta con su propio color (data-accent cambia --brand dentro de ella)
                   <button key={a.value} type="button" role="radio" aria-checked={on} data-accent={a.value} onClick={() => set("accent", a.value)}
                     className={cn("group/color flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg text-xs transition-colors", on ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
-                    <span aria-hidden className={cn("grid size-9 place-items-center rounded-full bg-brand text-brand-foreground", on && "ring-2 ring-foreground ring-offset-2 ring-offset-card")}>{on && <Check className="size-4.5 animate-pop" strokeWidth={3} />}</span>
+                    <span aria-hidden className={cn("grid size-10 place-items-center rounded-full bg-brand text-brand-foreground", on && "ring-2 ring-foreground ring-offset-2 ring-offset-card")}>{on && <Check className="size-4.5 animate-pop" strokeWidth={3} />}</span>
                     {a.label}
                   </button>
                 )
@@ -345,7 +360,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
   return (
     <div className="lg:grid lg:grid-cols-[18rem_minmax(0,42rem)] lg:items-start lg:gap-10">
       {(pc || !current) && (
-        <div className="space-y-4 max-lg:mx-auto max-lg:max-w-xl max-lg:animate-fade-in">
+        <div className="space-y-5 max-lg:mx-auto max-lg:max-w-xl max-lg:animate-fade-in">
           <div className="flex items-center gap-3.5 px-1 py-1">
             {userImage && !imgFailed ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -361,15 +376,18 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
 
           <ActualizarApp />
 
-          <nav aria-label="Secciones de Ajustes">
+          <nav aria-label="Secciones de Ajustes" className="space-y-5">
+            {[{ title: "Personalizar", ids: ["apariencia", "horario", "agenda"] }, { title: "Avisos y datos", ids: ["avisos", "widgets", "datos"] }].map((g) => (
+            <section key={g.title}>
+            <h3 className="mb-2 px-1 font-semibold">{g.title}</h3>
             <ul className={cardList}>
-              {sections.map(({ id, title, Icon, now }) => {
+              {sections.filter((s) => g.ids.includes(s.id)).map(({ id, title, Icon, now }) => {
                 const on = pc && current?.id === id
                 return (
                   <li key={id}>
                     <button type="button" onClick={() => select(id, pc === true)} aria-current={on ? "true" : undefined}
                       className={cn("lift flex min-h-15 w-full items-center gap-3 px-4 py-2.5 text-left", on && "bg-brand/10 hover:bg-brand/10")}>
-                      <Icon aria-hidden className={cn("size-5 shrink-0", on ? "text-brand" : "text-muted-foreground")} />
+                      <IconTile Icon={Icon} />
                       <span className="min-w-0 flex-1">
                         <span className={cn("block font-medium", on && "text-brand")}>{title}</span>
                         <span className="block truncate text-xs text-muted-foreground">{now}</span>
@@ -380,13 +398,18 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
                 )
               })}
             </ul>
+            </section>
+            ))}
           </nav>
 
-          <div className={cardList}>
-            <DescargarApp />
-            <InvitameCafe />
-            <OtherApps />
-          </div>
+          <section>
+            <h3 className="mb-2 px-1 font-semibold">Más</h3>
+            <div className={cardList}>
+              <DescargarApp />
+              <InvitameCafe />
+              <OtherApps />
+            </div>
+          </section>
 
           <Button type="button" variant="outline" onClick={logout} disabled={leaving} className="h-11 w-full">
             {leaving ? <Loader2 aria-hidden className="animate-spin" /> : <LogOut aria-hidden />}{leaving ? "Saliendo…" : "Cerrar sesión"}
@@ -410,6 +433,16 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
     </div>
   )
 }
+
+/** La app en miniatura, para elegir el tema viéndolo. Colores fijos: muestra un tema aunque esté puesto el otro. */
+const MiniApp = ({ dark }: { dark?: boolean }) => (
+  <span className={cn("absolute inset-0 flex flex-col gap-1.5 p-2.5", dark ? "bg-[#0b0b0e]" : "bg-[#f3f3f6]")}>
+    <span className={cn("h-2 w-1/2 rounded-full", dark ? "bg-white/70" : "bg-black/70")} />
+    <span className={cn("flex flex-1 flex-col justify-center gap-1.5 rounded-md px-2", dark ? "bg-[#1c1c21]" : "bg-white")}>
+      <span className="h-1.5 w-4/5 rounded-full bg-brand" /><span className={cn("h-1.5 w-3/5 rounded-full", dark ? "bg-white/25" : "bg-black/20")} />
+    </span>
+  </span>
+)
 
 type Section = { id: string; title: string; Icon: LucideIcon; /** Cómo está ahora, para saberlo sin entrar */ now: string; body: React.ReactNode }
 const cardList = "surface divide-y overflow-hidden rounded-xl border bg-card"

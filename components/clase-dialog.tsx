@@ -198,7 +198,7 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
             const on = days.includes(i)
             return (
               <button key={name} type="button" onClick={() => toggleDay(i)} aria-pressed={on} aria-label={name} title={name}
-                className={cn("grid h-11 place-items-center rounded-md border text-sm font-semibold transition-colors", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
+                className={cn("grid h-11 place-items-center rounded-md border text-sm font-semibold transition-colors", on ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
                 {DAY_SHORT[i]}
               </button>
             )
@@ -225,13 +225,13 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
               const on = !customEnd && dur === m
               return (
                 <button key={m} type="button" onClick={() => { setDur(m); setCustomEnd(false) }} aria-pressed={on}
-                  className={cn("h-10 rounded-full border px-4 text-sm font-medium tabular-nums transition-colors pointer-coarse:h-11", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
+                  className={cn("h-10 rounded-full border px-4 text-sm font-medium tabular-nums transition-colors pointer-coarse:h-11", on ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
                   {durLabel(m)}
                 </button>
               )
             })}
             <button type="button" onClick={() => setCustomEnd(true)} aria-pressed={customEnd}
-              className={cn("h-10 rounded-full border px-4 text-sm font-medium transition-colors pointer-coarse:h-11", customEnd ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
+              className={cn("h-10 rounded-full border px-4 text-sm font-medium transition-colors pointer-coarse:h-11", customEnd ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
               Otra hora
             </button>
           </div>
@@ -252,7 +252,7 @@ function ClaseForm({ state, onClose, teachers: directory, subjects, setSubjects,
             const on = teacherId === t.id
             return (
               <button key={t.id ?? "none"} type="button" onClick={() => setTeacherId(t.id)} aria-pressed={on}
-                className={cn("min-h-10 rounded-full border px-4 text-sm font-medium transition-colors pointer-coarse:min-h-11", on ? "border-foreground bg-foreground text-background" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
+                className={cn("min-h-10 rounded-full border px-4 text-sm font-medium transition-colors pointer-coarse:min-h-11", on ? "border-brand bg-brand text-brand-foreground" : "border-input bg-card text-muted-foreground hover:text-foreground")}>
                 {t.name || "Profesor"}
               </button>
             )

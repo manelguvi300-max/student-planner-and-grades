@@ -309,7 +309,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
       {/* Teléfono: una tarjeta con tres filas (aguantan el texto grande sin partirse en columnas) */}
       <section aria-label="Resumen" className={cn(card, "divide-y md:hidden")}>
         <button type="button" onClick={() => onNavigate("notas")} className={cn(row, "min-h-16")}>
-          <BookCheck aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          <BookCheck aria-hidden className="size-5 shrink-0 text-brand" />
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Promedio</span>
             <span className={cn("block text-sm", gradeRisk ? "font-medium text-warning" : "text-muted-foreground")}>
@@ -322,7 +322,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
         <button type="button" onClick={() => onNavigate("faltas")} className={cn(row, "min-h-16")}>
-          <UserX aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          <UserX aria-hidden className="size-5 shrink-0 text-brand" />
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Faltas</span>
             <span className={cn("block text-sm", faltasTone !== "ok" ? cn("font-medium", faltasInk) : "text-muted-foreground")}>{faltasText}</span>
@@ -332,7 +332,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
         </button>
         <div className="flex items-center">
           <button type="button" onClick={onFocus} className={cn(row, "min-h-16 flex-1 pr-2")}>
-            <Timer aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            <Timer aria-hidden className="size-5 shrink-0 text-brand" />
             <span className="min-w-0 flex-1">
               <span className="block font-medium">Estudio de hoy</span>
               <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
@@ -354,7 +354,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
       {/* Tablet y PC: tres mosaicos */}
       <div className="hidden grid-cols-3 gap-3 md:grid">
         <button type="button" onClick={() => onNavigate("notas")} className={tile}>
-          <span className="flex items-center justify-between text-sm text-muted-foreground">Promedio <BookCheck aria-hidden className="size-4" /></span>
+          <span className="flex items-center justify-between text-sm text-muted-foreground">Promedio <BookCheck aria-hidden className="size-4 text-brand" /></span>
           {notas.avg === null
             ? <span className="mt-1 block text-2xl font-semibold">—</span>
             : <CountUp value={notas.avg} decimals={2} className="mt-1 block text-2xl font-semibold" />}
@@ -364,7 +364,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           {gradeRisk > 0 && <span className="mt-1 flex items-center gap-1 text-xs font-medium text-warning"><AlertTriangle aria-hidden className="size-3.5" />{gradeRisk} {gradeRisk === 1 ? "materia" : "materias"} en riesgo</span>}
         </button>
         <button type="button" onClick={onFocus} aria-label={`Estudio de hoy: ${fmtMin(studied)} de ${fmtMin(studyGoal)}. Abrir Enfoque`} className={tile}>
-          <span className="flex items-center justify-between text-sm text-muted-foreground">Estudio de hoy <Timer aria-hidden className="size-4" /></span>
+          <span className="flex items-center justify-between text-sm text-muted-foreground">Estudio de hoy <Timer aria-hidden className="size-4 text-brand" /></span>
           <span className="mt-1 flex items-center gap-2.5">
             <Ring value={studied / studyGoal} size={30} stroke={4} className={goalMet ? "text-success" : "text-brand"} />
             <span className="whitespace-nowrap text-2xl font-semibold">{fmtMin(studied)}</span>
@@ -375,7 +375,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           </span>
         </button>
         <button type="button" onClick={() => onNavigate("faltas")} className={tile}>
-          <span className="flex items-center justify-between text-sm text-muted-foreground">Faltas <UserX aria-hidden className="size-4" /></span>
+          <span className="flex items-center justify-between text-sm text-muted-foreground">Faltas <UserX aria-hidden className="size-4 text-brand" /></span>
           <span className="mt-1 block text-2xl font-semibold"><CountUp value={absences.length} /></span>
           <span className={cn("flex items-center gap-1 text-xs", faltasTone !== "ok" ? cn("font-medium", faltasInk) : "text-muted-foreground")}>
             {(faltasTone !== "ok" || absLimit) && <FaltasIcon aria-hidden className={cn("size-3.5 shrink-0", faltasTone === "ok" && "text-success")} />}{faltasText}

@@ -3,7 +3,10 @@
     <ImageView android:id="@+id/pieza" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@null" android:src="@drawable/pieza" />
     <ImageView android:id="@+id/pieza_borde" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@null" android:src="@drawable/pieza_borde" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/toque" android:gravity="center" android:orientation="vertical">
-        <ImageView android:id="@+id/icono" android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/mas" android:layout_width="15dp" android:layout_height="15dp" android:layout_marginEnd="1dp" android:src="@drawable/ic_mas" android:visibility="gone" android:contentDescription="@null" />
+            <ImageView android:id="@+id/icono" android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null" />
+        </LinearLayout>
         <TextView android:id="@+id/titulo" style="@style/T.Sub" android:layout_marginTop="3dp" android:fontFamily="sans-serif-medium" android:textColor="@color/tinta" />
     </LinearLayout>
 </RelativeLayout>

@@ -161,6 +161,66 @@ final class Dibujo {
         g.drawText(salon.substring(0, tx.breakText(salon, true, an, null)), x, y + renglon * n - tx.getFontMetrics().ascent, tx);
     }
 
+    /** El día acostado: las clases en su sitio y la hora de ahora. `min` < 0: es otro día. */
+    Dibujo linea(Modelo m, LocalDate d, int min, boolean horas) {
+        int ini = 24 * 60, fin = 0;
+        List<Modelo.Clase> l = new ArrayList<>();
+        for (Modelo.Clase c : m.clases) if (c.dia == Modelo.dia(d)) { l.add(c); ini = Math.min(ini, c.ini); fin = Math.max(fin, c.fin); }
+        if (l.isEmpty()) { ini = 7 * 60; fin = 18 * 60; }
+        if (min >= 0 && min < ini) ini = Math.max(min, ini - 120); // antes de la primera se ve cuánto falta
+        ini = ini / 60 * 60;
+        fin = (fin + 59) / 60 * 60;
+        float y1 = h - (horas ? 17 * letra : 0) - 2, y0 = Math.max(3, y1 - 46), alto = y1 - y0, esc = w / (fin - ini);
+        caja(0, y0, w, y1, 7, relleno);
+        for (Modelo.Clase c : l) {
+            float x0 = (c.ini - ini) * esc + .75f, x1 = (c.fin - ini) * esc - .75f;
+            boolean ya = min >= c.fin;
+            caja(x0, y0, x1, y1, 7, ya ? mezcla(bloque(c.m, noche), relleno, .45f) : min >= c.ini ? lleno(c.m, noche) : bloque(c.m, noche));
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.2f);
+            p.setColor(ya ? mezcla(c.m.borde, relleno, .4f) : c.m.borde);
+            g.drawRoundRect(new RectF(x0 + .6f, y0 + .6f, x1 - .6f, y1 - .6f), 6.4f, 6.4f, p);
+            p.setStyle(Paint.Style.FILL);
+            if (alto >= 18 * letra && x1 - x0 >= 34) texto(abreviar(c.m.nombre, 12 * letra, x1 - x0 - 10), (x0 + x1) / 2, (y0 + y1) / 2, 12, ya ? suave : tinta, false, Paint.Align.CENTER);
+        }
+        int paso = 60;
+        while (paso * esc < 40 * letra) paso += 60;
+        for (int t = ini; horas && t <= fin; t += paso) {
+            int hh = t / 60 % 24;
+            float x = (t - ini) * esc;
+            texto(m.h12 ? (hh % 12 == 0 ? 12 : hh % 12) + (hh < 12 ? " AM" : " PM") : String.valueOf(hh), x < 16 ? 0 : x > w - 16 ? w : x, h - 7 * letra, 11, suave, false, x < 16 ? Paint.Align.LEFT : x > w - 16 ? Paint.Align.RIGHT : Paint.Align.CENTER);
+        }
+        if (min >= ini && min <= fin) {
+            float x = Math.max(3, Math.min(w - 3, (min - ini) * esc));
+            caja(x - 2.6f, y0 - 3, x + 2.6f, y1 + 2, 2.6f, tarjeta); // un filo claro la separa del bloque
+            caja(x - 1.3f, y0 - 3, x + 1.3f, y1 + 2, 1.3f, noche ? 0xFFF87171 : 0xFFC62828);
+        }
+        return this;
+    }
+
+    /** Semanas en columnas (la de hoy, al final) y días en filas. */
+    Dibujo constancia(Modelo m, LocalDate hoy) {
+        float lado = h / 7, izq = w >= 200 && lado >= 11 ? 16 * letra : 0;
+        int sem = Math.max(4, Math.min(20, (int) ((w - izq) / Math.min(lado, 22))));
+        float col = (w - izq) / sem, cuadro = Math.min(Math.min(col, lado), 24) * .84f;
+        LocalDate lunes = hoy.minusDays(Modelo.dia(hoy));
+        if (izq > 0) for (int d = 0; d < 7; d += 2) texto(DIAS[d].substring(0, 1), 1, lado * (d + .5f), 11, suave, false, Paint.Align.LEFT);
+        for (int s = 0; s < sem; s++) for (int d = 0; d < 7; d++) {
+            LocalDate f = lunes.minusDays(7L * (sem - 1 - s)).plusDays(d);
+            if (f.isAfter(hoy)) continue;
+            float q = m.estudio(f) / (float) Math.max(1, m.metaEstudio), x = izq + col * (s + .5f), y = lado * (d + .5f), b = cuadro / 2, a = Math.max(b, Math.min(col * .84f, cuadro * 1.6f) / 2), r = cuadro * .24f;
+            // cuatro tonos; el más fuerte es el día en que cumpliste la meta
+            caja(x - a, y - b, x + a, y + b, r, q <= 0 ? relleno : q >= 1 ? acento : mezcla(acento, relleno, q < .34f ? .3f : q < .67f ? .5f : .7f));
+            if (!f.equals(hoy)) continue;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.4f);
+            p.setColor(tinta);
+            g.drawRoundRect(new RectF(x - a + .7f, y - b + .7f, x + a - .7f, y + b - .7f), r, r, p);
+            p.setStyle(Paint.Style.FILL);
+        }
+        return this;
+    }
+
     Dibujo mes(List<Modelo.Evento> eventos, LocalDate hoy) {
         LocalDate uno = hoy.withDayOfMonth(1);
         int hueco = Modelo.dia(uno), n = hoy.lengthOfMonth(), filas = (hueco + n + 6) / 7;

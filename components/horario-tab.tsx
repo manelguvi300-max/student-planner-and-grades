@@ -21,6 +21,9 @@ import {
   DEFAULT_START_HOUR,
   DEFAULT_END_HOUR,
   getSubject,
+  findKind,
+  resolveDone,
+  type EventKind,
   teachersOf,
   hourLabel,
   minutesToLabel,
@@ -41,6 +44,7 @@ import { ROW_PX, useSettings } from "@/lib/settings"
 import { Fab } from "@/components/fab"
 import { cn, fmt, revealFromUrl } from "@/lib/utils"
 import { useToast } from "@/components/toast"
+import { HorarioDia } from "./horario-dia"
 import { HorarioPrint } from "./horario-print"
 import { PlanTag, planTagText } from "@/components/amigos-parts"
 import type { CodeWindow } from "@/components/codigos"
@@ -58,6 +62,9 @@ type Props = {
   classes: ClassSession[]
   setClasses: React.Dispatch<React.SetStateAction<ClassSession[]>>
   setGrades: React.Dispatch<React.SetStateAction<Record<string, Grade[]>>>
+  exams: Exam[]
+  kinds: EventKind[]
+  onNavigate: (tab: string, ver?: string) => void
   setExams: React.Dispatch<React.SetStateAction<Exam[]>>
   setAbsences: React.Dispatch<React.SetStateAction<Absence[]>>
   setSubjectConfigs: React.Dispatch<React.SetStateAction<Record<string, SubjectConfig>>>
@@ -97,7 +104,7 @@ function useNowMinutes() {
   return now
 }
 
-export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, setExams, setAbsences, setSubjectConfigs, semesters, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, onCompare, hidden, onToggleHidden, onPromedio }: Props) {
+export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, exams, kinds, onNavigate, setExams, setAbsences, setSubjectConfigs, semesters, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, onCompare, hidden, onToggleHidden, onPromedio }: Props) {
   const { settings } = useSettings()
   const toast = useToast()
   const PX_PER_HOUR = ROW_PX[settings.rowHeight]
@@ -112,6 +119,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const clearRequest = useCallback(() => setRequest(null), [])
   const clearTeacherRequest = useCallback(() => setTeacherRequest(null), [])
   const [selectedMobileDay, setSelectedMobileDay] = useState(0)
+  const [slide, setSlide] = useState(0) // hacia dónde entra el día nuevo: 1 desde la derecha, -1 desde la izquierda
   const touchStartX = useRef<number | null>(null)
   const touchStartY = useRef<number | null>(null)
 
@@ -126,8 +134,15 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   type PlanBlock = NonNullable<typeof week>["plans"][number]
   const plansOn = (d: number) => week?.plans.filter((p) => p.day === d) ?? []
   // Sábado y domingo aparecen solo si tienen clases o planes
+  // Lo de la agenda de esa semana sale en su día (sin las materias ocultas en Agenda)
+  const eventsOn = (d: number) => {
+    if (!week) return []
+    const date = addDays(week.monday, d)
+    return resolveDone(exams.filter((e) => e.date === date && !hidden.examenes.includes(e.subjectId)), settings.eventDone, new Date())
+  }
   const days = useMemo(() => visibleDays([...classes, ...(week?.plans ?? [])].map((c) => c.day)), [classes, week])
   const day = days.includes(selectedMobileDay) ? selectedMobileDay : 0
+  const pickDay = (d: number) => { setSlide(Math.sign(d - day)); setSelectedMobileDay(d) }
   const clashes = useMemo(() => clashesOf(classes), [classes])
   const clashCount = [...clashes.values()].reduce((n, l) => n + l.length, 0) / 2
 
@@ -156,7 +171,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     const diffY = touchStartY.current - e.changedTouches[0].clientY
     if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 40) {
       const i = days.indexOf(day)
-      setSelectedMobileDay(days[Math.max(0, Math.min(days.length - 1, i + (diffX > 0 ? 1 : -1)))])
+      pickDay(days[Math.max(0, Math.min(days.length - 1, i + (diffX > 0 ? 1 : -1)))])
     }
     touchStartX.current = null
     touchStartY.current = null
@@ -397,20 +412,6 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     </div>
   )
 
-  const dayList = classesForDay(day)
-  // Las clases del día que se cruzan van juntas (una sola fila avisa del cruce, no una por clase)
-  const dayPlans = plansOn(day)
-  const dayGroups: { list: ClassSession[]; start: number; end: number; plan?: PlanBlock }[] = []
-  for (const c of dayList) {
-    const g = dayGroups[dayGroups.length - 1]
-    if (g && c.startTime < g.end) { g.list.push(c); g.end = Math.max(g.end, c.endTime) }
-    else dayGroups.push({ list: [c], start: c.startTime, end: c.endTime })
-  }
-  // los planes van en su hora, cada uno en su fila
-  for (const p of dayPlans) dayGroups.push({ list: [], start: p.startTime, end: p.endTime, plan: p })
-  dayGroups.sort((a, b) => a.start - b.start)
-  const dayHours = dayList.reduce((n, c) => n + (c.endTime - c.startTime), 0) / 60
-
   return (
     <div className="space-y-5 pb-16 animate-fade-in md:pb-0">
       {mounted && <HorarioPrint subjects={subjects} classes={classes} format={settings.timeFormat} />}
@@ -584,136 +585,46 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       {classes.length > 0 && (
         <>
           {/* ───────── Móvil ───────── */}
-          <div className="space-y-3 sm:hidden">
-            {/* Días: fecha, cuántas clases hay y si alguna se cruza (en la vista Semana ya están en la cuadrícula) */}
-            {mobileView === "lista" && <div role="group" aria-label="Día" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
+          <div className="space-y-3 overflow-x-clip sm:hidden">
+            {/* Días: la fecha y un punto por clase, del color de su materia (en la vista Semana ya están en la cuadrícula) */}
+            {mobileView === "lista" ? <div role="group" aria-label="Día" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
               {days.map((d) => {
-                const n = classesForDay(d).length, np = plansOn(d).length
-                const clash = classes.some((c) => c.day === d && clashes.has(c.id))
+                const list = classesForDay(d), np = plansOn(d).length, ne = eventsOn(d).filter((e) => !e.done).length
+                const clash = list.some((c) => clashes.has(c.id))
                 const on = d === day
                 return (
                   <button
                     key={d}
                     type="button"
-                    onClick={() => setSelectedMobileDay(d)}
+                    onClick={() => pickDay(d)}
                     aria-pressed={on}
-                    aria-label={`${DAYS[d]}${d === todayIdx ? " (hoy)" : ""}: ${n === 0 ? "sin clases" : plural(n, "clase", "clases")}${np ? `, ${plural(np, "plan", "planes")}` : ""}${clash ? ", con un cruce" : ""}`}
-                    className={cn("flex min-h-[4.25rem] select-none flex-col items-center justify-center gap-0.5 rounded-lg border py-1 transition-colors",
-                      on ? "border-border bg-muted text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/60")}
+                    aria-label={`${DAYS[d]}${d === todayIdx ? " (hoy)" : ""}: ${list.length === 0 ? "sin clases" : plural(list.length, "clase", "clases")}${np ? `, ${plural(np, "plan", "planes")}` : ""}${ne ? `, ${ne} en la agenda` : ""}${clash ? ", con un cruce" : ""}`}
+                    className="flex min-h-18 select-none flex-col items-center justify-center gap-1 rounded-lg py-1"
                   >
-                    <span className="text-xs font-medium">{DAY_SHORT[d]}</span>
-                    <span className={cn("num grid size-7 place-items-center rounded-full font-semibold tight:size-auto tight:min-w-7 tight:px-1", d === todayIdx && "bg-brand text-brand-foreground")}>
+                    <span className={cn("text-xs font-medium", on ? "text-foreground" : "text-muted-foreground")}>{DAY_SHORT[d]}</span>
+                    <span className={cn("num grid size-9 place-items-center rounded-full font-semibold transition-colors duration-200 tight:size-auto tight:min-w-7 tight:px-1",
+                      on ? "bg-brand text-brand-foreground" : d === todayIdx ? "bg-brand/12 text-brand" : "")}>
                       {weekDates?.[d] ?? ""}
                     </span>
-                    <span aria-hidden className={cn("flex h-4 items-center gap-0.5 text-xs tabular-nums tight:h-auto", !on && "text-muted-foreground")}>
-                      {n || ""}{np > 0 && <span className="ml-0.5 size-1.5 rounded-full bg-brand" />}{clash && <span className="ml-0.5 size-1.5 rounded-full bg-warning" />}
+                    <span aria-hidden className="flex h-2 items-center gap-0.5">
+                      {list.slice(0, 4).map((c) => <span key={c.id} className="size-1.5 rounded-full" style={{ background: getSubject(subjects, c.subjectId)?.border }} />)}
+                      {np > 0 && <span className="size-1.5 rounded-full bg-brand" />}
+                      {clash && <AlertTriangle className="ml-0.5 size-3 text-warning" />}
                     </span>
                   </button>
                 )
               })}
-            </div>}
+            </div> : (
+              <p className="tabular-nums text-muted-foreground" aria-live="polite">{plural(classes.length, "clase", "clases")} · {hoursText(totalHours)}{" "}h por semana</p>
+            )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="whitespace-nowrap tabular-nums text-muted-foreground tight:whitespace-normal" aria-live="polite">
-                {mobileView === "semana" ? <>{plural(classes.length, "clase", "clases")} · {hoursText(totalHours)}{" "}h por semana</> : <>
-                <b className="font-semibold text-foreground">{DAYS[day]}</b>
-                {` · ${dayList.length === 0 ? "sin clases" : plural(dayList.length, "clase", "clases").replace(" ", "\u00a0")}${dayList.length ? ` · ${hoursText(dayHours)}\u00a0h` : ""}${dayPlans.length ? ` · ${plural(dayPlans.length, "plan", "planes").replace(" ", "\u00a0")}` : ""}`}
-              </>}
-              </p>
-            </div>
-
-            <div key={mobileView === "semana" ? "semana" : day} className="animate-fade-in touch-pan-y"
+            <div key={mobileView === "semana" ? "semana" : day} className={cn("touch-pan-y", mobileView === "semana" ? "animate-fade-in" : "animate-push pt-2")} style={{ "--push": `${slide * 24}px` } as React.CSSProperties}
               onTouchStart={mobileView === "lista" ? handleTouchStart : undefined} onTouchEnd={mobileView === "lista" ? handleTouchEnd : undefined}>
               {mobileView === "lista" ? (
-                dayGroups.length === 0 ? (
-                  <div className="rounded-lg border border-dashed px-4 py-8 text-center text-muted-foreground">
-                    Sin clases el {DAYS[day].toLowerCase()}.
-                    <Button variant="outline" onClick={() => openNew()} className="mx-auto mt-3 flex"><Plus className="mr-1.5 size-4" />Agregar una clase</Button>
-                  </div>
-                ) : (
-                  <ol className="stagger rows">
-                    {dayGroups.map((g, gi) => {
-                      const gap = gi ? g.start - Math.max(...dayGroups.slice(0, gi).map((x) => x.end)) : 0
-                      const together = g.list.length > 1
-                      const p = g.plan
-                      const over = p && dayList.find((c) => c.startTime < p.endTime && p.startTime < c.endTime)
-                      return (
-                        <li key={p?.id ?? g.list[0].id}>
-                          {gap >= 30 && (
-                            <p className="border-b border-border/70 bg-muted/40 py-1.5 pl-24 h12:pl-30 text-sm tabular-nums text-muted-foreground">Libre · {durText(gap)}</p>
-                          )}
-                          {together && (
-                            <p className="flex items-center gap-2 border-b border-border/70 bg-muted/40 py-1.5 pl-24 h12:pl-30 pr-3 text-sm text-muted-foreground">
-                              <span aria-hidden className="-ml-4 size-2 shrink-0 rounded-full bg-warning" />
-                              {g.list.length === 2 ? `Se cruzan durante ${durText(Math.min(g.list[0].endTime, g.list[1].endTime) - g.list[1].startTime)}` : `${g.list.length} clases se cruzan`}
-                            </p>
-                          )}
-                          {p && (
-                            <button type="button" onClick={() => onOpenPlan(p.plan)}
-                              className={cn("lift relative flex w-full items-stretch gap-3 p-3 text-left tight:flex-wrap tight:gap-y-1", day === todayIdx && nowMin !== null && p.endTime <= nowMin && "opacity-70")}>
-                              <span className="num flex w-14 shrink-0 flex-col whitespace-nowrap text-sm h12:w-20 tight:w-full tight:flex-row tight:gap-1.5">
-                                <b className="font-semibold">{timeLabel(p.startTime)}</b>
-                                <span aria-hidden className="hidden text-muted-foreground tight:inline">–</span>
-                                <span className="text-muted-foreground">{timeLabel(p.endTime)}</span>
-                              </span>
-                              <span aria-hidden className="w-1 shrink-0 rounded-full bg-brand" />
-                              <span className="min-w-0 flex-1">
-                                <span className="line-clamp-2 font-semibold">{p.title}</span>
-                                <span className="mt-0.5 block text-muted-foreground">{[`Con ${p.plan.who}`, p.place].filter(Boolean).join(" · ")}</span>
-                                <PlanTag plan={p} className="mt-1 font-medium text-brand" />
-                                {over && <span className="mt-1 flex items-center gap-1 font-medium text-warning"><AlertTriangle aria-hidden className="size-3.5 shrink-0" />Se cruza con {getSubject(subjects, over.subjectId)?.name ?? "una clase"}</span>}
-                              </span>
-                            </button>
-                          )}
-                          <div className={cn(together && "divide-y divide-border/70")}>
-                          {g.list.map((c) => {
-                            const subject = getSubject(subjects, c.subjectId)
-                            if (!subject) return null
-                            const st = stateOf(c)
-                            const pct = st === "live" && nowMin !== null ? Math.round(((nowMin - c.startTime) / (c.endTime - c.startTime)) * 100) : 0
-                            return (
-                              <button
-                                key={c.id}
-                                type="button"
-                                data-ver={c.id}
-                                onClick={() => openEdit(c)}
-                                className={cn(
-                                  "lift relative flex w-full items-stretch gap-3 p-3 text-left tight:flex-wrap tight:gap-y-1",
-                                  st === "done" && "opacity-70",
-                                )}
-                              >
-                                {/* con letra muy grande, la hora va en su propia línea («10:00 – 12:00») y el nombre usa todo el ancho */}
-                                <span className="num flex w-14 shrink-0 flex-col whitespace-nowrap text-sm h12:w-20 tight:w-full tight:flex-row tight:gap-1.5">
-                                  <b className="font-semibold">{timeLabel(c.startTime)}</b>
-                                  <span aria-hidden className="hidden text-muted-foreground tight:inline">–</span>
-                                  <span className="text-muted-foreground">{timeLabel(c.endTime)}</span>
-                                </span>
-                                <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: subject.border }} />
-                                <span className="min-w-0 flex-1">
-                                  <span className="line-clamp-2 font-semibold">{subject.name}</span>
-                                  <span className="mt-0.5 block text-muted-foreground">
-                                    {[c.room, teacherOf(c), durText(c.endTime - c.startTime)].filter(Boolean).join(" · ")}
-                                  </span>
-                                  {st === "live" && (
-                                    <span role="progressbar" aria-label="Avance de la clase" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted">
-                                      <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: subject.border }} />
-                                    </span>
-                                  )}
-                                </span>
-                                {st === "live" && (
-                                  <span className="flex shrink-0 items-center gap-1.5 self-start text-sm font-medium text-now">
-                                    <span aria-hidden className="size-2 animate-glow rounded-full bg-now" />Ahora
-                                  </span>
-                                )}
-                              </button>
-                            )
-                          })}
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ol>
-                )
+                <HorarioDia day={day} date={weekDates?.[day]} now={day === todayIdx ? nowMin : null} classes={classesForDay(day)} plans={plansOn(day)} events={eventsOn(day)}
+                  subjects={subjects} kindName={(id) => findKind(kinds, id).name} clashes={clashes} teacherOf={teacherOf} timeLabel={timeLabel} durText={durText}
+                  next={[1, 2, 3, 4, 5, 6].flatMap((n) => classesForDay((day + n) % 7))[0]}
+                  onClass={openEdit} onPlan={onOpenPlan} onEvent={(e) => onNavigate("examenes", e.id)} onNew={() => openNew()} onDay={pickDay} />
               ) : (
                 // La semana entera en pequeño: mismos bloques y la misma línea de «ahora» que en PC
                 <div className="overflow-hidden rounded-xl border bg-card">

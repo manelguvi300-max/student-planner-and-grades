@@ -22,9 +22,14 @@ type Common = {
 const PAD = 12
 const names = (list: string[]) => list.join(", ").replace(/, ([^,]*)$/, " y $1")
 const clamp = (lines: number): React.CSSProperties => ({ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, lines), overflow: "hidden" })
-/** La clase en común va en tinta: es lo único que no es el color de una sola persona. Los planes, en índigo, como en Horario. */
-const fill = (p: Placed) => (p.plan ? "border-brand bg-brand text-brand-foreground" : p.who.length > 1 ? "border-foreground bg-foreground text-background" : "subject-fill")
-const fillVars = (p: Placed, rows: Row[]) => (p.block && p.who.length < 2 ? subjectVars(rows[p.who[0]].color) : undefined)
+/** La clase en común lleva los colores de quienes la comparten, cortados en diagonal. Los planes, en el de énfasis, como en Horario. */
+const fill = (p: Placed) => (p.plan ? "border-brand bg-brand text-brand-foreground" : p.who.length > 1 ? "shared-fill" : "subject-fill")
+function fillVars(p: Placed, rows: Row[]): React.CSSProperties | undefined {
+  if (!p.block) return
+  if (p.who.length < 2) return subjectVars(rows[p.who[0]].color)
+  const n = p.who.length // cortes secos, no un degradado: una franja por persona
+  return { "--shared": p.who.map((x, i) => `color-mix(in oklab, color-mix(in oklab, ${rows[x].color.bg} var(--pastel), ${rows[x].color.border}) var(--tono), var(--card)) ${(i / n) * 100}% ${((i + 1) / n) * 100}%`).join(", ") } as React.CSSProperties
+}
 /** Sin AM/PM, donde la hora de al lado ya lo dice */
 const bare = (t: string) => t.replace(/ [AP]M$/, "")
 /** «8:00–10:00 AM»: si los dos son AM (o PM), se dice una vez */
@@ -165,81 +170,80 @@ export function CompararHorarios({ rows, days, only, monday, plans, now, px, onF
   )
 }
 
-const HOUR = 56 // celular: alto de una hora. Una clase de 1 h alcanza a mostrar nombre y hora
 /**
- * Celular: un día sobre una cuadrícula de una hora por fila, siempre la misma haya pocas o muchas clases. Cada clase es una
- * tarjeta a escala con la cara de quien la tiene; lo que se cruza va lado a lado y, al tocarlo, se abre completo.
+ * Celular: el día en orden, como en tu Horario. Lo que se busca aquí es cuándo coinciden, así que los ratos libres llevan el
+ * color de énfasis y se agendan de un toque; cada clase va en el color de quien la tiene, entera, y lo que ya pasó se encoge.
  */
-export function CompararDia({ rows, day, monday, plans, onFree, onPlan }: Omit<Common, "now"> & { day: number }) {
+export function CompararDia({ rows, day, monday, plans, now, onFree, onPlan }: Common & { day: number }) {
   const { settings } = useSettings()
   const label = (m: number) => minutesToLabel(m, settings.timeFormat)
-  const [picked, setPicked] = useState<string | null>(null)
-  const dayPlans = plans.filter((o) => weekdayOf(o.date) === day).map((o) => o.plan)
-  const placed = placeDay(rows.map((r) => r.blocks), day, dayPlans)
-  const { from, to, hours } = axis(placed)
-  const top = (m: number) => ((m - from) / 60) * HOUR + PAD
-  const people = Object.fromEntries(rows.map((r) => [r.person.id, r.color]))
+  const date = addDays(monday, day), past = !!now && date < now.date
+  const min = now?.date === date ? now.min : past ? 24 * 60 : null // minutos de ahora; un día pasado ya terminó entero
+  const dayPlans = plans.filter((o) => o.date === date).map((o) => o.plan)
+  const colors = Object.fromEntries(rows.map((r) => [r.person.id, r.color]))
+  const free = isFree(rows, day, dayPlans).flatMap((s) => (min === null || s.start >= min ? [{ ...s, live: false }] : s.end - min >= 15 ? [{ start: min, end: s.end, live: true }] : []))
+  const line = [...placeDay(rows.map((r) => r.blocks), day, dayPlans), ...free].sort((a, b) => a.start - b.start)
 
-  return (
-    <div className="relative" style={{ height: top(to) + PAD }}>
-      {hours.map((h) => (
-        <div key={h} aria-hidden className="absolute inset-x-0 flex h-4 -translate-y-1/2 items-center" style={{ top: top(h * 60) }}>
-          <span className="num w-12 shrink-0 text-xs text-muted-foreground">{hourLabel(h, settings.timeFormat)}</span>
-          <span className="flex-1 border-t border-border" />
-        </div>
-      ))}
-      <div className="absolute inset-y-0 left-12 right-0">
-        {/* libre: apenas un tinte, para que la cuadrícula se siga viendo */}
-        {isFree(rows, day, dayPlans).map((s) => (
-          <button key={s.start} type="button" onClick={() => onFree(addDays(monday, day), s.start, s.end)} aria-label={`Libres de ${label(s.start)} a ${label(s.end)}. Agendar algo`}
-            className="absolute inset-x-0 flex items-start justify-between gap-2 rounded-xl bg-brand/[0.05] px-3 pt-3 text-left text-sm leading-tight text-brand transition-colors active:bg-brand/[0.14]"
-            style={{ top: top(s.start) + 2, height: ((s.end - s.start) / 60) * HOUR - 3 }}>
-            <span className="min-w-0 truncate font-medium">{s.end - s.start >= FREE_TO - FREE_FROM ? "Libres todo el día" : `${durText(s.end - s.start)} libres`}</span>
-            <span className="flex shrink-0 items-center gap-1 font-medium"><Plus aria-hidden className="size-4" />Agendar</span>
-          </button>
-        ))}
+  /** La hora en el margen; si empieza a la par que lo anterior, no se repite. */
+  const at = (i: number, cls?: string) => {
+    const [h, ap] = label(line[i].start).split(" "), same = i > 0 && line[i - 1].start === line[i].start
+    return (
+      <span className={cn("w-12 shrink-0 pt-2.5 text-right tight:w-auto tight:pt-0 tight:text-left", cls)}>
+        {!same && <><span className="num block text-sm font-semibold leading-5">{h}</span>{ap && <span className="block text-xs">{ap}</span>}</>}
+      </span>
+    )
+  }
 
-        {placed.map((p) => {
-          const { block: b, plan } = p
-          const key = plan?.id ?? `${p.who[0]}-${p.start}`
-          const who = p.who.map((i) => rows[i])
-          const open = picked === key, narrow = p.cols > 1 && !open
-          const h = Math.max(((p.end - p.start) / 60) * HOUR - 3, 22)
-          const name = plan?.title ?? b?.name ?? "Ocupado"
-          const whoText = names(who.map((r) => r.label))
-          const time = narrow ? `${bare(label(p.start))} – ${bare(label(p.end))}` : range(label(p.start), label(p.end), " – ")
-          const about = [plan ? planTagText(plan) : whoText, b?.room ?? plan?.place].filter(Boolean).join(" · ")
-          // qué cabe, de lo más importante a lo menos: nombre, hora, cara y quién/dónde
-          const pad = h < 45 ? 2 : h < 80 ? 6 : 8
-          const face = open || (narrow ? p.cols < 3 && h > 80 : h > 45)
-          const showTime = open || h > 45, showAbout = open || (!narrow && h > 80)
-          const lines = Math.max(1, Math.floor((h - 2 - pad * 2 - (showTime ? (narrow && face ? 22 : 18) : 0) - (showAbout ? 18 : 0)) / 20))
-          return (
-            <button key={key} type="button" aria-expanded={plan ? undefined : open} onClick={() => (plan ? onPlan(plan) : setPicked(open ? null : key))}
-              aria-label={[plan ? `Plan: ${name}` : name, whoText && (who.length > 1 ? `en común: ${whoText}` : whoText), `de ${label(p.start)} a ${label(p.end)}`, plan ? planTagText(plan) : b?.room].filter(Boolean).join(", ")}
-              className={cn("absolute flex overflow-hidden rounded-xl border text-left transition-[filter] active:brightness-95", fill(p),
-                narrow ? "items-start hyphens-auto px-2 [overflow-wrap:anywhere]" : "items-start gap-2.5 px-2.5", open && "float z-10 animate-fade-in")}
-              style={{
-                ...fillVars(p, rows), top: top(p.start) + 2, ...(open ? { minHeight: h, paddingBlock: 8 } : { height: h, paddingBlock: pad }),
-                left: open ? 0 : `${(p.col / p.cols) * 100}%`, width: open ? "100%" : `calc(${(p.span / p.cols) * 100}% - ${p.col + p.span < p.cols ? 3 : 0}px)`,
-              }}>
-              {face && !narrow && (plan ? <Users aria-hidden className="m-2 size-5 shrink-0" />
-                : who.length > 1 ? <AvatarStack people={who.map((r) => r.person)} colors={people} />
-                : <PersonAvatar person={who[0].person} color={who[0].color} className="size-9 bg-card! text-foreground!" />)}
-              <span className="min-w-0 max-w-full flex-1">
-                <span className={cn(h < 45 && !open ? "text-xs" : "text-sm", "font-semibold leading-tight")} style={open ? { display: "block" } : clamp(lines)}>{name}</span>
-                {showTime && (
-                  <span className="mt-0.5 flex items-center gap-1 text-xs leading-tight tabular-nums">
-                    {narrow && face && who.length === 1 && <PersonAvatar person={who[0].person} color={who[0].color} className="size-5 border bg-card! text-[0.5rem] text-foreground!" />}
-                    <span className="min-w-0 truncate opacity-80">{narrow && p.cols > 2 ? whoText : time}</span>
-                  </span>
-                )}
-                {showAbout && <span className={cn("mt-0.5 block text-xs leading-tight opacity-80", !open && "truncate")}>{about}</span>}
+  return <>
+    {!past && !free.length && <p className="mb-3 rounded-xl bg-muted px-4 py-3 text-sm">{line.length || min === null ? "No coinciden libres este día. Prueba con otro." : "Hoy ya no coinciden libres. Prueba con otro día."}</p>}
+    <ol className="space-y-2">
+      {line.map((p, i) => {
+        if ("live" in p) return (
+          <li key={`l${p.start}`} className="flex gap-3 tight:flex-col tight:gap-1">
+            {at(i, p.live ? "text-now" : "text-brand")}
+            <button type="button" onClick={() => onFree(date, p.start, p.end)} aria-label={`Libres de ${label(p.start)} a ${label(p.end)}. Agendar algo`}
+              className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl bg-brand/10 px-3.5 py-2.5 text-left transition-colors active:bg-brand/20">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-brand">{!p.live && p.end - p.start >= FREE_TO - FREE_FROM ? "Libres todo el día" : p.live ? `Libres ahora, ${durText(p.end - p.start)} más` : `${durText(p.end - p.start)} ${p.end - p.start === 60 ? "libre" : "libres"}`}</span>
+                <span className="block text-sm text-muted-foreground">Hasta las {label(p.end)}</span>
               </span>
+              <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-brand"><Plus aria-hidden className="size-4" />Agendar</span>
             </button>
-          )
-        })}
-      </div>
-    </div>
-  )
+          </li>
+        )
+        const { block: b, plan } = p, who = p.who.map((x) => rows[x]), together = who.length > 1
+        const done = min !== null && p.end <= min, live = min !== null && !done && p.start <= min
+        const name = plan?.title ?? b?.name ?? "Ocupado", whoText = names(who.map((r) => r.label))
+        const key = plan?.id ?? `${p.who[0]}-${p.start}`
+        if (done) return (
+          <li key={key} className="flex gap-3 text-muted-foreground tight:flex-col tight:gap-1">
+            {at(i)}
+            <p className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-3">
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: plan ? "var(--brand)" : who[0].color.border }} />
+              <span className="min-w-0 flex-1 truncate">{name}</span>
+              <span className="max-w-[45%] shrink-0 truncate text-sm">{plan ? "Plan" : whoText}</span>
+            </p>
+          </li>
+        )
+        const Box = plan ? "button" : "div"
+        return (
+          <li key={key} className="flex gap-3 tight:flex-col tight:gap-1">
+            {at(i, "text-foreground")}
+            <Box {...(plan && { type: "button", onClick: () => onPlan(plan) })}
+              className={cn("flex min-w-0 flex-1 items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left", plan ? "border-brand/40 bg-brand/10" : fill(p))}
+              style={{ ...fillVars(p, rows), minHeight: Math.min(104, 44 + (p.end - p.start) * 0.3) }}>
+              {plan ? <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground"><Users className="size-4" /></span>
+                : together ? <AvatarStack people={who.map((r) => r.person)} colors={colors} />
+                : <PersonAvatar person={who[0].person} color={who[0].color} className="size-9 bg-card! text-foreground!" />}
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 font-semibold leading-snug">{name}</span>
+                <span className="mt-0.5 block text-sm leading-snug opacity-85">{[plan ? planTagText(plan) : together ? `${whoText}, en común` : whoText, b?.room ?? plan?.place].filter(Boolean).join(" · ")}</span>
+                <span className="block text-sm leading-snug opacity-85">{live ? "Ahora, hasta" : "Hasta"} las {label(p.end)}</span>
+              </span>
+            </Box>
+          </li>
+        )
+      })}
+    </ol>
+  </>
 }

@@ -11,12 +11,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Lo que envía /api/widget/datos (lib/widget-datos.ts) y las cuentas que dependen de la hora: así los widgets siguen bien sin internet. */
 final class Modelo {
     static final class Materia { String nombre; int fondo, borde; }
     static final class Clase { int dia, ini, fin; Materia m; String salon; }
-    static final class Evento { String id, titulo, tipo; Materia m; LocalDate fecha; int hora = -1, fin = -1; boolean solo; }
+    static final class Evento { String id, titulo, tipo; Materia m; LocalDate fecha; int hora = -1, fin = -1; boolean solo, tarea; }
     static final class Nota { String id, estado; Materia m; boolean vacia; double acumulado, cubierto, meta, falta; }
     static final class Falta { String id, estado; Materia m; double usadas, max; boolean horas; }
     /** Una clase en un día concreto. */
@@ -40,6 +41,10 @@ final class Modelo {
     private final List<Evento> agenda = new ArrayList<>();
     private final LocalDate fecha;
     private final int[] dias = new int[7];
+    /** Minutos de estudio de cada día; el último es el de `fecha`. Vacío si la copia es de antes de este widget. */
+    private final int[] mapa;
+    /** Lo que marcaste como hecho desde el widget Tareas y la copia todavía trae (Datos.marcar). */
+    Set<String> hechas = Set.of();
     private final int racha;
 
     Modelo(String texto) throws JSONException {
@@ -66,7 +71,7 @@ final class Modelo {
         for (JSONObject o : lista(j, "agenda")) {
             Evento e = new Evento();
             e.id = o.optString("id"); e.titulo = o.getString("t"); e.tipo = o.optString("k"); e.m = materias.get(o.optString("m"));
-            e.fecha = LocalDate.parse(o.getString("f")); e.solo = o.optBoolean("auto"); e.fin = o.optInt("fin", -1);
+            e.fecha = LocalDate.parse(o.getString("f")); e.solo = o.optBoolean("auto"); e.tarea = o.optBoolean("tarea"); e.fin = o.optInt("fin", -1);
             String h = o.optString("h");
             if (h.length() >= 5) e.hora = Integer.parseInt(h.substring(0, 2)) * 60 + Integer.parseInt(h.substring(3, 5));
             agenda.add(e);
@@ -89,6 +94,9 @@ final class Modelo {
         racha = e.optInt("racha");
         JSONArray d = e.optJSONArray("dias");
         for (int i = 0; i < 7 && d != null; i++) dias[i] = d.optInt(i);
+        JSONArray q = e.optJSONArray("mapa");
+        mapa = new int[q == null ? 0 : q.length()];
+        for (int i = 0; i < mapa.length; i++) mapa[i] = q.optInt(i);
     }
 
     private static int color(String s, int si) {
@@ -129,8 +137,28 @@ final class Modelo {
 
     List<Evento> pendientes(LocalDateTime t) {
         List<Evento> r = new ArrayList<>();
-        for (Evento e : agenda) if (!paso(e, t)) r.add(e);
+        for (Evento e : agenda) if (!paso(e, t) && !hechas.contains(e.id)) r.add(e);
         return r;
+    }
+
+    /** Lo que hay que hacer y entregar. Lo recién marcado se queda, tachado, hasta la próxima actualización: por si fue sin querer. */
+    List<Evento> tareas() {
+        List<Evento> r = new ArrayList<>();
+        for (Evento e : agenda) if (e.tarea) r.add(e);
+        return r;
+    }
+
+    /** Lo que tiene fecha y no es una tarea ni un plan: parciales, exposiciones… */
+    List<Evento> examenes(LocalDateTime t) {
+        List<Evento> r = new ArrayList<>();
+        for (Evento e : pendientes(t)) if (!e.tarea && !e.id.isEmpty() && !e.fecha.isBefore(t.toLocalDate())) r.add(e);
+        return r;
+    }
+
+    /** Minutos estudiados ese día (0 si no hay dato). */
+    int estudio(LocalDate f) {
+        long i = mapa.length - 1 - ChronoUnit.DAYS.between(f, fecha);
+        return i < 0 || i >= mapa.length ? 0 : mapa[(int) i];
     }
 
     /** El próximo con fecha por venir (lo atrasado no tiene cuenta regresiva). Los planes con amigos no entran. */
@@ -154,12 +182,13 @@ final class Modelo {
     }
 
     /** Cuándo cambia lo que muestran los widgets: empieza o termina algo, o es otro día. En clase, cada minuto: lo que queda y cuánto se ha llenado. */
-    LocalDateTime cambio(LocalDateTime t) {
+    LocalDateTime cambio(LocalDateTime t, boolean linea) {
         LocalDate hoy = t.toLocalDate();
         List<Integer> en = new ArrayList<>();
         for (Clase c : clases) if (c.dia == dia(hoy)) { en.add(c.ini - 60); en.add(c.ini); en.add(c.fin - 60); en.add(c.fin); }
         for (Evento e : agenda) if (e.fecha.equals(hoy)) en.add(Math.max(e.hora, e.fin));
         if (actual(t) != null) en.add(min(t) + 1);
+        else if (linea) en.add(min(t) + 10); // la marca de la hora en la línea del día
         int r = 24 * 60;
         for (int x : en) if (x > min(t)) r = Math.min(r, x);
         return hoy.atStartOfDay().plusMinutes(r);
