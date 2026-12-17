@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { CalendarDays, Loader2, Repeat, Minus, Plus } from "lucide-react"
+import { CalendarDays, Info, Loader2, Repeat, Minus, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FieldGroup, FieldRow } from "@/components/ui/field-group"
@@ -76,6 +76,8 @@ export function CalendarioDialog({ semester, onClose, onFile }: { semester: stri
             <Fecha id="cal-hasta" value={r.hasta} min={r.desde} max={addDays(r.desde, MAX * 7 - 1)} onChange={(hasta) => setR({ ...r, hasta })} />
           </FieldRow>
         </FieldGroup>
+        {/* Google Calendar pide permiso la primera vez que ve la cuenta «Mi semestre» que crea la app (Cuenta.java) */}
+        {native && <p className="flex gap-2 text-sm text-muted-foreground"><Info aria-hidden className="mt-0.5 size-4 shrink-0" />Si Google Calendar te pide activar o dar permisos a la cuenta «Mi semestre», acéptalo: es la de la app y así se ven tus clases.</p>}
         <Button type="button" className="h-11 w-full" onClick={go} disabled={busy}>
           {busy && <Loader2 aria-hidden className="animate-spin" />}{native ? "Poner en mi calendario" : "Descargar archivo"}
         </Button>
