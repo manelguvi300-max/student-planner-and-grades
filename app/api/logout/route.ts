@@ -18,5 +18,7 @@ export async function POST(req: Request) {
   for (const c of jar.getAll()) {
     if (c.name.includes("better-auth")) jar.set(c.name, "", { path: "/", maxAge: 0, secure: true, httpOnly: true, sameSite: "lax" })
   }
-  return Response.json({ ok: true }, { headers: { "Clear-Site-Data": '"cookies", "cache"', "Cache-Control": "no-store" } })
+  // Sin Clear-Site-Data: con "cache", Chrome retiene la respuesta hasta vaciar todo su disco (en Android, hasta un minuto
+  // en «Saliendo…»). No hace falta: las páginas con sesión no se guardan y clearOfflineCache borra las copias de la app.
+  return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } })
 }

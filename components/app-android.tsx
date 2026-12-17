@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Download, Smartphone, X } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useToast } from "@/components/toast"
-import { APK, SIN_APK, enAndroid } from "@/lib/android"
+import { APK, SIN_APK } from "@/lib/android"
 import { cn } from "@/lib/utils"
 
 const NO = "ms.apk.no"
@@ -29,7 +29,7 @@ export function DescargarApp() {
 export function SugerirApp() {
   const toast = useToast()
   const [show, setShow] = useState(false)
-  useEffect(() => { try { setShow(/Android/.test(navigator.userAgent) && !enAndroid() && !localStorage.getItem(NO)) } catch {} }, [])
+  useEffect(() => { try { setShow(/Android/.test(navigator.userAgent) && document.documentElement.dataset.sinApk === undefined && !localStorage.getItem(NO)) } catch {} }, [])
   if (!show) return null
   const close = (text: string) => { setShow(false); try { localStorage.setItem(NO, "1") } catch {} toast(text) }
   return (
