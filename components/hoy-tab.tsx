@@ -7,6 +7,7 @@ import { CountUp } from "@/components/ui/count-up"
 import { fmtMin } from "@/components/focus"
 import { cn, fmt } from "@/lib/utils"
 import { useSettings } from "@/lib/settings"
+import { SugerirApp } from "@/components/app-android"
 import { PlanTag } from "@/components/amigos-parts"
 import { addDays, occurrences, ymd, type Plan } from "@/lib/social"
 import type { PlanView } from "@/lib/use-social"
@@ -555,6 +556,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           <div className="max-lg:hidden">{agendaList}</div>
         </div>
       </div>
+      <SugerirApp />
     </div>
   )
 }

@@ -2,6 +2,10 @@ import { conectarWidgets, desconectarWidgets } from "@/app/actions/widgets"
 
 /* La app de Android (carpeta android/) abre esta misma web a pantalla completa y le suma widgets. Aquí, lo que la web le dice. */
 export const ANDROID_ID = "app.vercel.misemestre"
+/** El instalador que se descarga de la web: copia de android/app/build/outputs/apk/release/app-release.apk */
+export const APK = "/mi-semestre.apk"
+/** Clase que esconde la descarga dentro de la app y en iPhone; la marca la pone app/layout.tsx antes de pintar */
+export const SIN_APK = "[[data-sin-apk]_&]:hidden"
 const KEY = "ms.widgets" // id de la clave de este celular, para quitarla al cerrar sesión
 
 /** ¿Está abierta dentro de la app de Android? Lo anota el script de app/layout.tsx al entrar (la dirección cambia al iniciar sesión). */

@@ -5,6 +5,7 @@ import { ArrowLeft, Bell, CalendarDays, Check, ChevronRight, LayoutGrid, LogOut,
 import { ACCENTS, DEFAULT_SETTINGS, useSettings, type Settings } from "@/lib/settings"
 import { minutesToLabel } from "@/lib/horario-data"
 import { cn } from "@/lib/utils"
+import { DescargarApp } from "@/components/app-android"
 import { OtherApps } from "@/components/other-apps"
 import { InvitameCafe } from "@/components/invitame-cafe"
 import { clearOfflineCache } from "@/components/sw-register"
@@ -375,6 +376,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
           </nav>
 
           <div className={cardList}>
+            <DescargarApp />
             <InvitameCafe />
             <OtherApps />
           </div>

@@ -85,7 +85,7 @@ const railFade = "transition-opacity duration-200 rail:opacity-0"
 // Filas del menú de PC. Contraído, cada una es un ícono solo, un blanco chico: al presionarlo se hunde más (90 % en vez
 // del 98 % de toda la app). El color del texto cambia sin transición: una de color la corre el hilo de la app, y al
 // cambiar de vista ese hilo se ocupa dibujándola, así que se congelaría a medias y saltaría.
-const rowBtn = "group relative flex h-11 w-full short:h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-[scale] duration-150 rail:w-11 rail:active:scale-90"
+const rowBtn = "group relative flex h-11 min-h-7 w-full short:h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-[scale] duration-150 rail:w-11 rail:active:scale-90"
 // Fondos de la fila: con el menú abierto, la barra entera; contraído, un cuadro alrededor del ícono. Hay uno gris (puntero
 // encima) y otro índigo (sección activa), y cada cambio (pasar el puntero, elegir sección, contraer) es solo opacidad o
 // escala: el navegador lo anima aparte del hilo de la app, fluido aunque la vista nueva tarde en dibujarse y también sin
@@ -477,20 +477,21 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
       <Rail main={mainRef}>{(rail, toggleButton) => (
       <aside className="sticky top-0 z-20 hidden h-dvh w-64 shrink-0 rail:w-21 lg:block">
         <div className="absolute inset-y-0 left-0 w-64 overflow-hidden bg-sidebar shadow-[inset_-1px_0_0_var(--border)] transition-[translate] duration-240 ease-out-soft rail:-translate-x-43">
-          <div className="relative isolate flex h-full w-64 flex-col gap-2 p-5 transition-[translate] duration-240 ease-out-soft rail:translate-x-43">
-            <div className="mb-4 flex items-center gap-3 px-0.5">
+          <div className="relative isolate flex h-full w-64 flex-col gap-2 p-5 short:py-3 transition-[translate] duration-240 ease-out-soft rail:translate-x-43">
+            <div className="mb-4 flex items-center gap-3 px-0.5 short:mb-1 tiny:hidden">
               <LogoMark />
               <div className={railFade}>
                 <p className="font-semibold leading-tight">Mi semestre</p>
                 <p className="text-xs text-muted-foreground">Tu agenda de la universidad</p>
               </div>
             </div>
-            <div className="-mt-1 mb-2">{semesterSwitcher(true)}</div>
-            <nav aria-label="Secciones" className="-m-1 flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden p-1 *:shrink-0 short:gap-0">
+            <div className="-mt-1 mb-2 short:mb-0 tiny:mt-0">{semesterSwitcher(true)}</div>
+            {/* Con poca altura las filas se encogen (hasta min-h-7) para que todo quepa; solo se desplaza con un zoom extremo */}
+            <nav aria-label="Secciones" className="-m-1 flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden p-1 short:gap-0">
               {NAV_ITEMS.filter((n) => !MATERIAS_GROUP.includes(n.value) && n.value !== "ajustes").map((item) => navButton(item, false, rail))}
-              <p className={cn("mt-3 mb-0.5 px-3 text-xs font-semibold text-muted-foreground", railFade)}>Materias</p>
+              <p className={cn("mt-3 mb-0.5 shrink-0 px-3 text-xs short:mt-1.5 font-semibold text-muted-foreground", railFade)}>Materias</p>
               {NAV_ITEMS.filter((n) => MATERIAS_GROUP.includes(n.value)).map((item) => navButton(item, false, rail))}
-              <span className="mt-3" />
+              <span className="mt-3 short:mt-1.5" />
               {navButton(nav("ajustes"), false, rail)}
             </nav>
             <div className="mt-auto"><SaveLine status={status} offline={offline} onRetry={retry} rail={rail} /></div>

@@ -351,6 +351,7 @@
 @custom-variant tight (@media (width < 18rem));
 /* Pantalla baja (portátil con zoom): el menú lateral se compacta para que quepan todas las secciones */
 @custom-variant short (@media (height < 46rem));
+@custom-variant tiny (@media (height < 35rem));
 @media (width < 18rem) {
   :root { --spacing: 4px; --appbar-h: calc(56px + env(safe-area-inset-top)); }
   body { overflow-wrap: break-word; hyphens: auto; }

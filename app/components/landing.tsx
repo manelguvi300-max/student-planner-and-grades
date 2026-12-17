@@ -1,7 +1,8 @@
 import Link from "next/link"
-import { ClipboardList, Download, FileUp, House, Target, Timer, UserX, Users, WifiOff, type LucideIcon } from "lucide-react"
+import { ClipboardList, Download, FileUp, House, Smartphone, Target, Timer, UserX, Users, WifiOff, type LucideIcon } from "lucide-react"
 import { Brand, Week } from "@/app/components/sign-in-card"
-import { SITE_URL } from "@/lib/utils"
+import { APK, SIN_APK } from "@/lib/android"
+import { cn, SITE_URL } from "@/lib/utils"
 
 /* Página pública de "/" para quien no ha iniciado sesión: es lo que leen Google y quien llega por un enlace. */
 
@@ -23,7 +24,7 @@ const FAQ: [string, string][] = [
   ["¿Cómo sé qué nota necesito para pasar una materia?", "Registra cada evaluación con su porcentaje. Mi semestre calcula tu acumulado y te dice qué nota necesitas en lo que falta para alcanzar la meta que te pongas."],
   ["¿Puedo pasar mi horario a Google Calendar?", "Sí. Exporta el horario y la agenda en formato .ics, compatible con Google Calendar, Apple Calendar y Outlook. El horario también se puede descargar en PDF."],
   ["¿Cómo se cuentan las faltas?", "Por materia. Puedes usar un límite calculado a partir de las horas de clase, poner un límite a mano o solo llevar la cuenta, en clases o en horas."],
-  ["¿Funciona en el celular?", "Sí. Funciona en el navegador del celular y del computador, y la puedes instalar como app en Android, iPhone, Windows o Mac."],
+  ["¿Funciona en el celular?", "Sí. Funciona en el navegador del celular y del computador, y la puedes instalar como app en Android, iPhone, Windows o Mac. Para Android hay además una app con widgets: descárgala desde esta página, ábrela al terminar y, si te lo pide, permite instalar apps desde tu navegador."],
   ["¿Puedo llevar varios semestres?", "Sí. Crea, cambia y archiva semestres; cada uno guarda aparte sus materias, horario, notas, agenda, faltas y profesores."],
   ["¿Qué pasa con mis datos?", "Tus datos académicos se guardan asociados a tu cuenta. No los vendemos, no hay publicidad y puedes exportarlos o eliminar tu cuenta cuando quieras."],
 ]
@@ -82,7 +83,11 @@ export function Landing() {
               <Link href="/sign-in?modo=crear" className={primary}>Crear cuenta gratis</Link>
               <Link href="/sign-in" className={secondary}>Ya tengo cuenta</Link>
             </div>
-            <p className="mt-6 text-xs text-muted-foreground">Sin publicidad · No vendemos tus datos · Entra con Google o con tu correo</p>
+            <a href={APK} download className={cn("mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline", SIN_APK)}>
+              <Smartphone aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              <span>Descargar la app para Android <span className="font-normal text-muted-foreground">· 0,8 MB</span></span>
+            </a>
+            <p className="mt-4 text-xs text-muted-foreground">Sin publicidad · No vendemos tus datos · Entra con Google o con tu correo</p>
           </div>
           <div aria-hidden className="hidden min-w-0 sm:block"><Week /></div>
         </section>
