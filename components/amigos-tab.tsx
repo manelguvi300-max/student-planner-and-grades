@@ -145,33 +145,35 @@ export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, o
   const pick = (id: string) => (current === id ? back() : open(id)) // en PC, tocar a quien ya está abierto lo cierra
   const rowCls = (id: string) => cn("lift flex min-h-16 w-full items-center gap-3 px-3 py-2.5 text-left", current === id && pc && "bg-brand/10 hover:bg-brand/10")
   const beside = !!current && pc === true // la lista acompaña a la comparación
+  /** Los grupos, aparte de las personas. Sin «Nuevo» cuando ya está arriba en el encabezado. */
+  const groupList = (canAdd: boolean) => s.groups.length > 0 && (
+    <section aria-labelledby="h-grupos">
+      <ListHeading id="h-grupos" title="Grupos" action={canAdd && s.friends.length ? "Nuevo" : undefined} actionLabel="Nuevo grupo" onAction={() => setGroup({ open: true })} />
+      <ul className={cn(card, "divide-y")}>
+        {s.groups.map((g) => {
+          const others = g.memberIds.filter((id) => id !== s.me)
+          return (
+            <li key={g.id}>
+              <button type="button" onClick={() => pick(g.id)} aria-current={current === g.id ? "true" : undefined} className={rowCls(g.id)}>
+                <AvatarStack people={others.map((id) => s.people[id])} colors={colorsOf(g.memberIds)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{g.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{nextTogether(g) || plural(g.memberIds.length, "persona", "personas")}</span>
+                </span>
+                <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground", current && "xl:hidden")} />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
   const list = (
     <div className="min-w-0 space-y-6">
       {inbox()}
       {!beside && <AvisosInvite avisos={avisos} />}
       {!beside && next.length > 0 && <PlanList title="Próximos planes" plans={next} social={s} label={label} onPlan={onPlan} who max={3} />}
-      {s.groups.length > 0 && (
-        <section aria-labelledby="h-grupos">
-          <ListHeading id="h-grupos" title="Grupos" action={s.friends.length ? "Nuevo" : undefined} actionLabel="Nuevo grupo" onAction={() => setGroup({ open: true })} />
-          <ul className={cn(card, "divide-y")}>
-            {s.groups.map((g) => {
-              const others = g.memberIds.filter((id) => id !== s.me)
-              return (
-                <li key={g.id}>
-                  <button type="button" onClick={() => pick(g.id)} aria-current={current === g.id ? "true" : undefined} className={rowCls(g.id)}>
-                    <AvatarStack people={others.map((id) => s.people[id])} colors={colorsOf(g.memberIds)} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{g.name}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{nextTogether(g) || plural(g.memberIds.length, "persona", "personas")}</span>
-                    </span>
-                    <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground", current && "xl:hidden")} />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      )}
+      {groupList(true)}
       <section aria-labelledby="h-amigos">
         {/* sin grupos ni pendientes encima, el título de la página ya lo dice */}
         {s.groups.length > 0 || waiting || (next.length > 0 && !beside) ? <ListHeading id="h-amigos" title="Amigos" /> : <h3 id="h-amigos" className="sr-only">Tus amigos</h3>}
@@ -228,22 +230,11 @@ export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, o
       const list = blocksOf(id).filter((b) => b.day === wd)
       return !list.length ? { text: blocksOf(id).length ? "Sin clases" : "Aún no tiene horario", free: false } : { text: `${label(Math.min(...list.map((b) => b.start)))} – ${label(Math.max(...list.map((b) => b.end)))}`, free: false }
     }
-    const freeText = (joined: Busy[]) => { const f = freeSpans(joined)[0]; return !ready ? "" : f ? `Libres ${label(f.start)} – ${label(f.end)}` : "No coinciden libres" }
     const rows: DayRow[] = [
       { id: s!.me, avatar: <PersonAvatar person={s!.people[s!.me]} color={meColor} />, name: "Tú", color: meColor, busy: ready ? busy(s!.me) : null },
       ...s!.friends.map((id) => {
         const st = ahead ? laterText(id) : status(id)
         return { id, avatar: <PersonAvatar person={s!.people[id]} color={colors[id]} />, name: s!.people[id].name, text: st?.text ?? "\u00a0", free: st?.free, color: colors[id], busy: ready ? busy(id) : null, onOpen: () => open(id) }
-      }),
-      ...s!.groups.map((g) => {
-        const others = g.memberIds.filter((id) => id !== s!.me)
-        // lo ocupado de cualquiera, junto: lo que queda en blanco es cuando pueden todos
-        const joined = g.memberIds.flatMap(busy).sort((a, b) => a.start - b.start).reduce<Busy[]>((out, b) => {
-          const last = out[out.length - 1]
-          if (last && b.start <= last.end) last.end = Math.max(last.end, b.end); else out.push({ start: b.start, end: b.end })
-          return out
-        }, [])
-        return { id: g.id, avatar: <AvatarStack people={others.map((id) => s!.people[id])} colors={colorsOf(g.memberIds)} />, name: g.name, text: (ahead ? freeText(joined) : nextTogether(g)) || plural(g.memberIds.length, "persona", "personas"), busy: ready ? joined : null, onOpen: () => open(g.id) }
       }),
     ]
     const day = ahead === 0 ? "Hoy" : ahead === 1 ? "Mañana" : DAYS[wd]
@@ -257,6 +248,7 @@ export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, o
   const aside = (
     <div className="grid min-w-0 gap-6 max-xl:md:grid-cols-2 max-xl:items-start">
       {inbox(pc === true)}
+      {groupList(false)}
       {next.length > 0 ? <PlanList title="Próximos planes" plans={next} social={s} label={label} onPlan={onPlan} who max={4} /> : pc && (
         <section aria-labelledby="h-sin-planes">
           <ListHeading id="h-sin-planes" title="Próximos planes" />

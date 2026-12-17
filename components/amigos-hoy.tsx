@@ -8,8 +8,7 @@ import { cn } from "@/lib/utils"
 export type Busy = Span & { name?: string; /** Plan con amigos: en el color de √©nfasis, como en Horario */ plan?: boolean }
 export type DayRow = {
   id: string; avatar: React.ReactNode; name: string; text?: string; free?: boolean
-  /** Sin color, un grupo: lo ocupado de todos a la vez */
-  color?: ColorSwatch
+  color: ColorSwatch
   /** null mientras cargan los horarios */
   busy: Busy[] | null
   onOpen?: () => void
@@ -52,8 +51,8 @@ export function DiaDeTodos({ rows, nowMin }: { rows: DayRow[]; /** null si el d√
               {!r.busy ? <span className="skeleton absolute inset-x-0 inset-y-2.5 rounded-md" />
                 : r.busy.map((b, i) => (
                   <span key={i} title={`${b.name ?? "Ocupado"}, ${label(b.start)} a ${label(b.end)}`}
-                    className={cn("absolute inset-y-2.5 flex items-center overflow-hidden rounded-md border px-1.5 text-xs font-medium", b.plan ? "border-brand bg-brand text-brand-foreground" : r.color ? "subject-fill" : "border-input bg-muted text-muted-foreground")}
-                    style={{ left: left(b.start), width: `calc(${((b.end - b.start) / (to - from)) * 100}% - 2px)`, ...(r.color && !b.plan ? subjectVars(r.color) : undefined) }}>
+                    className={cn("absolute inset-y-2.5 flex items-center overflow-hidden rounded-md border px-1.5 text-xs font-medium", b.plan ? "border-brand bg-brand text-brand-foreground" : "subject-fill")}
+                    style={{ left: left(b.start), width: `calc(${((b.end - b.start) / (to - from)) * 100}% - 2px)`, ...(!b.plan ? subjectVars(r.color) : undefined) }}>
                     {b.end - b.start >= 60 && <span className="truncate">{b.name}</span>}
                   </span>
                 ))}
