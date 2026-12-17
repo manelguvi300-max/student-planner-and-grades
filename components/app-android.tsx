@@ -49,7 +49,7 @@ export function DescargarApp() {
   )
 }
 
-const NOVEDAD = `Versión ${VERSION.nombre} · Tu horario en el calendario del celular`
+const NOVEDAD = `Versión ${VERSION.nombre} · El día de tus amigos en un widget, y el calendario ya se ve en Google Calendar`
 
 /** Los tres toques para actualizar, a la vista mientras se descarga. */
 function Pasos({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -108,7 +108,7 @@ export function SugerirApp() {
   const close = (text: string) => { setShow(null); try { localStorage.setItem(nueva ? VISTA : NO, nueva ? VERSION.nombre : "1") } catch {} toast(text) }
   return (
     <section aria-label={nueva ? "Versión nueva de la app" : "App para Android"} className="surface flex items-center gap-3 rounded-xl border bg-card py-2.5 pl-4 pr-1.5 lg:max-w-xl">
-      <p className="min-w-0 flex-1"><span className="block font-medium leading-tight">{nueva ? "Versión nueva" : "App para Android"}</span><span className="mt-0.5 block text-xs text-muted-foreground">{nueva ? "Con calendario del celular" : "Tu horario en widgets"}</span></p>
+      <p className="min-w-0 flex-1"><span className="block font-medium leading-tight">{nueva ? "Versión nueva" : "App para Android"}</span><span className="mt-0.5 block text-xs text-muted-foreground">{nueva ? "Con el widget de tus amigos" : "Tu horario en widgets"}</span></p>
       <div className="flex shrink-0 items-center">
         {nueva
           ? <Button type="button" size="sm" variant="outline" aria-haspopup="dialog" onClick={() => setOpen(true)}>Actualizar</Button>

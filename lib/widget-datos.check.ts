@@ -31,4 +31,19 @@ const { mapa, ...estudio } = d.estudio
 assert.deepEqual([mapa.length, ...mapa.slice(-3)], [140, 0, 30, 25]) // termina hoy
 assert.deepEqual(d.agenda.map((e) => "tarea" in e), [true, false])
 assert.deepEqual(estudio, { hoy: 25, meta: 90, racha: 2, dias: [0, 0, 0, 0, 0, 30, 25] })
+assert.equal(d.amigos, null) // sin datos de Amigos
+
+// Amigos: tú primero, tus clases con su nombre, y los planes de la semana con quien no dijo que no
+const plan = (id: string, more = {}) => ({ id, title: id, place: "", date: "2026-12-18", start: 600, end: 660, weekly: false, by: "yo", withId: "lu", answers: {}, ...more })
+const social = {
+  me: "yo", friends: ["lu"], incoming: [], outgoing: [], groups: [], received: [],
+  people: { yo: { id: "yo", name: "Ana", image: "https://x/a.png" }, lu: { id: "lu", name: "Lu Pérez" } },
+  plans: [plan("cine", { answers: { lu: "no" } }), plan("rechazado", { by: "lu", withId: "yo", answers: { yo: "no" } }), plan("lejos", { date: "2027-01-10" })],
+}
+const g = datosWidget(p, social, "Ana", now, { lu: [{ day: 4, start: 540, end: 660, name: "Física" }], otro: [] }).amigos!
+assert.deepEqual(g.gente.map((x) => [x.id, x.n, "img" in x]), [["yo", "Tú", true], ["lu", "Lu Pérez", false]])
+assert.deepEqual(g.gente[0].c, [[0, 480, 600, "b"], [1, 480, 600, "a"]])
+assert.deepEqual(g.gente[1].c, [[4, 540, 660, "Física"]])
+assert.notEqual(g.gente[0].b, g.gente[1].b) // cada uno con su color
+assert.deepEqual(g.planes, [{ f: "2026-12-18", i: 600, fin: 660, t: "cine", q: ["yo"] }])
 console.log("widget-datos: ok")

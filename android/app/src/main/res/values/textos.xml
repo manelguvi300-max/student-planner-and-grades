@@ -45,6 +45,8 @@
     <string name="d_agregar">Anota una tarea, una nota, una falta o una clase con un toque.</string>
     <string name="w_linea">Línea del día</string>
     <string name="d_linea">Tu día en una barra: clases, ratos libres y la hora de ahora.</string>
+    <string name="w_amigos">El día de tus amigos</string>
+    <string name="d_amigos">Tú y tus amigos, cada uno con su día en una barra: quién está libre y cuándo coinciden.</string>
     <string name="w_examenes">Cuenta regresiva de exámenes</string>
     <string name="d_examenes">Los días que faltan para cada uno de tus próximos exámenes.</string>
     <string name="w_constancia">Constancia de estudio</string>

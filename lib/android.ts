@@ -5,7 +5,7 @@ export const ANDROID_ID = "app.vercel.misemestre"
 /** El instalador que se descarga de la web: copia de android/app/build/outputs/apk/release/app-release.apk */
 export const APK = "/mi-semestre.apk"
 /** La versión de ese instalador: la misma de android/app/build.gradle (lo comprueba lib/android.check.ts) */
-export const VERSION = { codigo: 7, nombre: "1.6" }
+export const VERSION = { codigo: 8, nombre: "1.7" }
 /** Con la versión en el nombre, el celular no lo confunde con uno que ya había bajado */
 export const ARCHIVO = `mi-semestre-${VERSION.nombre}.apk`
 /** Clase que esconde la descarga dentro de la app y en iPhone; la marca la pone app/layout.tsx antes de pintar */

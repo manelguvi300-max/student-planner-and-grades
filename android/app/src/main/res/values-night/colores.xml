@@ -8,6 +8,7 @@
     <color name="acento">#98A7FA</color>
     <color name="sobre_acento">#0B0B0B</color>
     <color name="relleno">#242424</color>
+    <color name="bien">#7CD591</color>
     <color name="mal">#EC928C</color>
     <color name="cuidado">#DEB67F</color>
 </resources>

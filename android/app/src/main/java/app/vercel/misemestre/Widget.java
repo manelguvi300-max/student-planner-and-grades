@@ -33,8 +33,9 @@ public class Widget extends AppWidgetProvider {
     public static class Linea extends Widget {}
     public static class Examenes extends Widget {}
     public static class Constancia extends Widget {}
+    public static class Amigos extends Widget {}
 
-    static final Class<?>[] TODOS = {Termina.class, Hoy.class, Semana.class, Ahora.class, Linea.class, Resumen.class, Tareas.class, Agenda.class, Examenes.class, Cuenta.class, Mes.class, Agregar.class,
+    static final Class<?>[] TODOS = {Termina.class, Hoy.class, Semana.class, Ahora.class, Linea.class, Amigos.class, Resumen.class, Tareas.class, Agenda.class, Examenes.class, Cuenta.class, Mes.class, Agregar.class,
         Promedio.class, Notas.class, Faltas.class, Enfoque.class, Constancia.class, Accesos.class};
 
     static String nombre(Class<?> k) { return k.getName().substring(k.getName().lastIndexOf('$') + 1); }

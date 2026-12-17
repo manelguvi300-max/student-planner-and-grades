@@ -37,7 +37,7 @@ public class Reloj extends BroadcastReceiver {
         AlarmManager a = c.getSystemService(AlarmManager.class);
         PendingIntent p = PendingIntent.getBroadcast(c, 0, new Intent(c, Reloj.class).setAction(TOCA), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         if (m == null || !Widget.hay(c)) { a.cancel(p); return; }
-        long ms = m.cambio(LocalDateTime.now(), Widget.hay(c, Widget.Linea.class)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 500;
+        long ms = m.cambio(LocalDateTime.now(), Widget.hay(c, Widget.Linea.class), Widget.hay(c, Widget.Amigos.class)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 500;
         // RTC sin WAKEUP: con la pantalla apagada espera a que la enciendas, así no gasta batería
         if (Build.VERSION.SDK_INT < 31 || a.canScheduleExactAlarms()) a.setExact(AlarmManager.RTC, ms, p); else a.set(AlarmManager.RTC, ms, p);
     }

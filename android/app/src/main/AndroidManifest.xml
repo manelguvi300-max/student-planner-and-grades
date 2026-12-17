@@ -89,6 +89,13 @@
         </service>
 
         <service android:name=".Filas" android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <!-- La cuenta «Mi semestre» del celular: dueña del calendario, para que Google Calendar lo muestre (Cuenta.java) -->
+        <service android:name=".Cuenta" android:exported="true" tools:ignore="ExportedService">
+            <intent-filter><action android:name="android.accounts.AccountAuthenticator" /></intent-filter>
+            <intent-filter><action android:name="android.content.SyncAdapter" /></intent-filter>
+            <meta-data android:name="android.accounts.AccountAuthenticator" android:resource="@xml/cuenta" />
+            <meta-data android:name="android.content.SyncAdapter" android:resource="@xml/cuenta_calendario" />
+        </service>
         <service android:name=".Sincroniza" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
         <receiver android:name=".Reloj" android:exported="false">
             <intent-filter>
@@ -259,6 +266,17 @@
             <meta-data android:name="t5x2" android:resource="@xml/w_linea_5x2" />
             <meta-data android:name="t5x3" android:resource="@xml/w_linea_5x3" />
             <meta-data android:name="t5x4" android:resource="@xml/w_linea_5x4" />
+        </receiver>
+        <receiver android:name=".Widget$Amigos" android:exported="false" android:label="@string/w_amigos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_amigos" />
+            <meta-data android:name="t2x2" android:resource="@xml/w_amigos_2x2" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_amigos_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_amigos_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_amigos_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_amigos_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_amigos_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_amigos_5x4" />
         </receiver>
         <receiver android:name=".Widget$Examenes" android:exported="false" android:label="@string/w_examenes">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

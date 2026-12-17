@@ -198,6 +198,107 @@ final class Dibujo {
         return this;
     }
 
+    /* ───────────── Amigos ───────────── */
+
+    private static final int AHORA_CLARO = 0xFFC62828, AHORA_NOCHE = 0xFFF87171;
+
+    /** Las horas sobre las barras de Amigos, con la de ahora en rojo. `min` < 0: es otro día. */
+    Dibujo eje(Modelo m, int ini, int fin, int min) {
+        float esc = w / (fin - ini), y = h / 2;
+        tx.setTextSize(11 * letra);
+        tx.setTypeface(NORMAL);
+        boolean corto = m.h12 && tx.measureText("12 PM") + 10 > 2 * 60 * esc; // sin «AM»: no caben
+        float ancho = tx.measureText(m.h12 && !corto ? "12 PM" : "20") + 10;
+        int paso = 60;
+        while (paso * esc < ancho && paso < 360) paso += 60;
+        if (paso == 180 || paso == 300) paso += 60; // de 2 en 2 o de 4 en 4: se leen mejor
+        float x0 = -1, x1 = -1;
+        String ya = null;
+        if (min >= ini && min <= fin) { // la hora de ahora tapa las que le caigan encima
+            ya = m.hora(min);
+            if (corto) ya = ya.replace(" AM", "").replace(" PM", "");
+            float an = tx.measureText(ya) + 10 * letra, x = (min - ini) * esc;
+            x0 = Math.max(0, Math.min(w - an, x - an / 2)); x1 = x0 + an;
+        }
+        for (int t = (ini + paso - 1) / paso * paso; t <= fin; t += paso) {
+            if (t == ini || t == fin) continue; // en las puntas se cortaría
+            int hh = t / 60 % 24;
+            String s = m.h12 ? (hh % 12 == 0 ? 12 : hh % 12) + (corto ? "" : hh < 12 ? " AM" : " PM") : String.valueOf(hh);
+            float x = (t - ini) * esc, mitad = tx.measureText(s) / 2;
+            if (x - mitad < 0 || x + mitad > w || (ya != null && x + mitad + 8 > x0 && x - mitad - 8 < x1)) continue;
+            texto(s, x, y, 11, suave, false, Paint.Align.CENTER);
+        }
+        if (ya != null) {
+            caja(x0, y - 8.5f * letra, x1, y + 8.5f * letra, 6, noche ? AHORA_NOCHE : AHORA_CLARO);
+            texto(ya, (x0 + x1) / 2, y, 11, noche ? 0xFF140404 : 0xFFFFFFFF, true, Paint.Align.CENTER);
+        }
+        return this;
+    }
+
+    /**
+     * El día de una persona en una barra, con la misma escala que las demás: lo lleno es clase o plan; lo vacío, rato libre.
+     * Fina (como en el celular) o alta, con el nombre de cada clase si cabe (como en el PC). `min` < 0: es otro día.
+     */
+    Dibujo barra(List<Modelo.Rato> l, Modelo.Materia color, int ini, int fin, int min) {
+        float esc = w / (fin - ini), r = Math.min(h / 2, 7);
+        boolean alta = h >= 20 * letra;
+        caja(0, 0, w, h, r, relleno);
+        for (Modelo.Rato x : l) {
+            float x0 = Math.max(0, (x.ini - ini) * esc) + .75f, x1 = Math.min(w, (x.fin - ini) * esc) - .75f;
+            if (x1 - x0 < 1) continue;
+            boolean paso = min >= x.fin, va = min >= x.ini && !paso;
+            int borde = x.plan ? acento : color.borde;
+            if (!alta) { // fina: el color de la persona; lo que ya pasó, apagado
+                caja(x0, 0, x1, h, r, paso ? mezcla(borde, relleno, .35f) : borde);
+                continue;
+            }
+            int fondo = x.plan ? acento : va ? lleno(color, noche) : bloque(color, noche);
+            caja(x0, 0, x1, h, r, paso ? mezcla(fondo, relleno, .45f) : fondo);
+            if (!x.plan) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(1.2f);
+                p.setColor(paso ? mezcla(borde, relleno, .4f) : borde);
+                g.drawRoundRect(new RectF(x0 + .6f, .6f, x1 - .6f, h - .6f), r - .6f, r - .6f, p);
+                p.setStyle(Paint.Style.FILL);
+            }
+            if (x.nombre != null && !x.nombre.isEmpty() && x1 - x0 >= 30 * letra && h >= 22 * letra) {
+                String n = abreviar(x.nombre, 12 * letra, x1 - x0 - 10);
+                if (n.length() > 2) texto(n, (x0 + x1) / 2, h / 2, 12, x.plan ? sobre : paso ? suave : tinta, x.plan, Paint.Align.CENTER);
+            }
+        }
+        if (min >= ini && min <= fin) {
+            float x = Math.max(1.5f, Math.min(w - 1.5f, (min - ini) * esc));
+            caja(x - 2.4f, 0, x + 2.4f, h, 2.4f, tarjeta); // un filo claro la separa del bloque
+            caja(x - 1.2f, 0, x + 1.2f, h, 1.2f, noche ? AHORA_NOCHE : AHORA_CLARO);
+        }
+        return this;
+    }
+
+    /** Foto en círculo con un aro de su color; sin foto, sus iniciales sobre su color. Como PersonAvatar de la web. */
+    Dibujo cara(Bitmap foto, Modelo.Materia color, String nombre) {
+        float c = w / 2, aro = Math.max(1.5f, w * .06f);
+        p.setColor(color.borde);
+        g.drawCircle(c, c, c, p);
+        if (foto != null) {
+            android.graphics.BitmapShader sh = new android.graphics.BitmapShader(foto, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+            android.graphics.Matrix mx = new android.graphics.Matrix();
+            float q = (w - 2 * aro) / foto.getWidth();
+            mx.setScale(q, q);
+            mx.postTranslate(aro, aro);
+            sh.setLocalMatrix(mx);
+            Paint f = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            f.setShader(sh);
+            g.drawCircle(c, c, c - aro, f);
+            return this;
+        }
+        p.setColor(bloque(color, noche));
+        g.drawCircle(c, c, c - aro, p);
+        StringBuilder ini = new StringBuilder();
+        for (String s : nombre.trim().split("\\s+")) if (!s.isEmpty() && ini.length() < 2) ini.appendCodePoint(Character.toUpperCase(s.codePointAt(0)));
+        texto(ini.toString(), c, c, w * .36f / letra, tinta, true, Paint.Align.CENTER);
+        return this;
+    }
+
     /** Semanas en columnas (la de hoy, al final) y días en filas. */
     Dibujo constancia(Modelo m, LocalDate hoy) {
         float lado = h / 7, izq = w >= 200 && lado >= 11 ? 16 * letra : 0;

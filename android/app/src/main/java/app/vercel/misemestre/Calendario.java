@@ -1,6 +1,8 @@
 package app.vercel.misemestre;
 
 import android.Manifest;
+import android.accounts.Account;
+import android.accounts.AccountManager;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentProviderOperation;
@@ -28,17 +30,19 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Las clases y los pendientes en el calendario del celular. Van en un calendario propio, «Mi semestre», que solo vive en este
+ * Las clases y los pendientes en el calendario del celular. Van en un calendario propio, «Mi semestre», de una cuenta que solo vive en este
  * celular y es de solo lectura: se cambia en la app y aquí se rehace. Solo se pide permiso de escribir, así que los demás
  * calendarios ni se leen ni se tocan. La pantalla es una ventanita sobre la app; la abre la web con las fechas elegidas
  * (components/calendario-dialog.tsx).
  */
 public class Calendario extends Activity {
-    private static final String CUENTA = "Mi semestre", PERMISO = Manifest.permission.WRITE_CALENDAR;
+    private static final String CUENTA = "Mi semestre", TIPO = "app.vercel.misemestre", PERMISO = Manifest.permission.WRITE_CALENDAR;
+    private static final Account YO = new Account(CUENTA, TIPO);
     private long pedido;
 
     /* ───────────── Escribir ───────────── */
@@ -50,18 +54,32 @@ public class Calendario extends Activity {
     /** Un calendario local solo lo puede crear y borrar quien se presenta como su sincronizador. */
     private static Uri mio(Uri u) {
         return u.buildUpon().appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
-            .appendQueryParameter(Calendars.ACCOUNT_NAME, CUENTA).appendQueryParameter(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL).build();
+            .appendQueryParameter(Calendars.ACCOUNT_NAME, CUENTA).appendQueryParameter(Calendars.ACCOUNT_TYPE, TIPO).build();
     }
 
+    /** El nuestro y el local de la 1.6, que Google Calendar no mostraba. */
     private static void borrar(Context c) {
-        c.getContentResolver().delete(mio(Calendars.CONTENT_URI), Calendars.ACCOUNT_NAME + "=? AND " + Calendars.ACCOUNT_TYPE + "=?",
-            new String[]{CUENTA, CalendarContract.ACCOUNT_TYPE_LOCAL});
+        for (String tipo : new String[]{TIPO, CalendarContract.ACCOUNT_TYPE_LOCAL})
+            c.getContentResolver().delete(CalendarContract.Calendars.CONTENT_URI.buildUpon().appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
+                .appendQueryParameter(Calendars.ACCOUNT_NAME, CUENTA).appendQueryParameter(Calendars.ACCOUNT_TYPE, tipo).build(),
+                Calendars.ACCOUNT_NAME + "=? AND " + Calendars.ACCOUNT_TYPE + "=?", new String[]{CUENTA, tipo});
     }
+
+    /** La cuenta del celular que lo muestra en todas las apps de calendario (Cuenta.java). */
+    private static void cuenta(Context c) {
+        AccountManager am = AccountManager.get(c);
+        if (am.getAccountsByType(TIPO).length == 0)
+            am.addAccountExplicitly(YO, null, null, Collections.singletonMap(AccountManager.PACKAGE_NAME_KEY_LEGACY_VISIBLE, AccountManager.VISIBILITY_VISIBLE));
+    }
+
+    /** La quitaron desde los ajustes del celular: Android ya borra el calendario. */
+    static void olvidar(Context c) { prefs(c).edit().clear().apply(); }
 
     /** Lo quita del celular con todo lo que tenía. */
     private static synchronized void quitar(Context c) {
-        prefs(c).edit().clear().apply();
+        olvidar(c);
         try { if (puede(c)) borrar(c); } catch (RuntimeException e) { /* sin calendario en el celular */ }
+        AccountManager.get(c).removeAccountExplicitly(YO);
     }
 
     /** Deja el calendario igual que la última copia de los datos. false: no se pudo. Nunca en el hilo principal. */
@@ -75,13 +93,14 @@ public class Calendario extends Activity {
         try {
             ContentValues cal = new ContentValues();
             cal.put(Calendars.CALENDAR_COLOR, m.acento[0]);
-            long id = p.getLong("id", -1);
+            cuenta(c);
+            long id = p.getLong("cal", -1); // «id» era el local de la 1.6: se cambia por el de la cuenta
             // el renglón se conserva, para respetar si lo ocultaste; si lo borraste desde otra app, se crea otro
             boolean sigue = id >= 0 && r.update(mio(ContentUris.withAppendedId(Calendars.CONTENT_URI, id)), cal, null, null) > 0;
             if (!sigue) {
-                borrar(c); // uno viejo, de antes de borrar los datos de la app
+                borrar(c); // uno viejo, de antes de borrar los datos de la app, o el local de la 1.6
                 cal.put(Calendars.ACCOUNT_NAME, CUENTA);
-                cal.put(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL);
+                cal.put(Calendars.ACCOUNT_TYPE, TIPO);
                 cal.put(Calendars.NAME, CUENTA);
                 cal.put(Calendars.CALENDAR_DISPLAY_NAME, CUENTA);
                 cal.put(Calendars.OWNER_ACCOUNT, CUENTA);
@@ -100,7 +119,7 @@ public class Calendario extends Activity {
 
             List<ContentValues> todo = eventos(m, id, desde, hasta);
             String huella = todo.toString();
-            p.edit().putLong("id", id).putString("semestre", m.semestreId).putString("desde", desde.toString()).putString("hasta", hasta.toString()).apply();
+            p.edit().putLong("cal", id).putString("semestre", m.semestreId).putString("desde", desde.toString()).putString("hasta", hasta.toString()).apply();
             if (sigue && huella.equals(p.getString("huella", null))) return true; // nada cambió
             p.edit().remove("huella").apply(); // hasta terminar
             ArrayList<ContentProviderOperation> ops = new ArrayList<>();

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget ancho: el nombre a un lado y el día al otro, con cada clase en su bloque, como el día de todos en el PC -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/fila" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:background="@drawable/toque" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="4dp" android:paddingEnd="4dp">
+    <ImageView android:id="@+id/cara" android:layout_width="32dp" android:layout_height="32dp" android:layout_marginEnd="10dp" android:contentDescription="@null" />
+    <LinearLayout android:layout_width="124dp" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:orientation="vertical">
+        <TextView android:id="@+id/titulo" style="@style/T.Titulo" android:textSize="14sp" />
+        <TextView android:id="@+id/sub" style="@style/T.Sub" android:layout_marginTop="2dp" android:textSize="12sp" />
+    </LinearLayout>
+    <ImageView android:id="@+id/barra" android:layout_width="0dp" android:layout_height="30dp" android:layout_weight="1" android:scaleType="fitXY" android:contentDescription="@null" />
+</LinearLayout>

@@ -61,6 +61,7 @@ final class Vista {
             case "Linea": return linea(w, h);
             case "Examenes": return examenes(w, h);
             case "Constancia": return constancia(w, h);
+            case "Amigos": return amigos(w, h);
             default: return listado(w, h);
         }
     }
@@ -130,7 +131,7 @@ final class Vista {
     private void cabecera(RemoteViews v, int w, String titulo, String nota) {
         poner(v, R.id.titulo, titulo);
         if (!tipo.equals("Hoy")) {
-            v.setImageViewResource(R.id.icono_cab, tipo.equals("Notas") ? R.drawable.ic_notas : tipo.equals("Faltas") ? R.drawable.ic_faltas : tipo.equals("Agenda") || tipo.equals("Mes") || tipo.equals("Tareas") ? R.drawable.ic_agenda : tipo.equals("Constancia") ? R.drawable.ic_racha : R.drawable.ic_horario);
+            v.setImageViewResource(R.id.icono_cab, tipo.equals("Notas") ? R.drawable.ic_notas : tipo.equals("Faltas") ? R.drawable.ic_faltas : tipo.equals("Agenda") || tipo.equals("Mes") || tipo.equals("Tareas") ? R.drawable.ic_agenda : tipo.equals("Constancia") ? R.drawable.ic_racha : tipo.equals("Amigos") ? R.drawable.ic_amigos : R.drawable.ic_horario);
             color(v, R.id.icono_cab, "setColorFilter", m.acento[0], m.acento[1]);
         }
         long dias = (System.currentTimeMillis() - Datos.bajado(c)) / 86_400_000;
@@ -661,6 +662,94 @@ final class Vista {
         for (int x : m.semana(hoy)) s += x;
         String titulo = racha > 0 ? (w < 200 ? "" : "Racha de ") + cuantos(racha, "día", "días") : "Estudio", t = s < 60 ? s + " min" : corto(Math.round(s / 6.0) / 10.0) + " h";
         return dibujo(w, h, titulo, w < 250 ? "" : t + " en 7 días", "enfoque", "Tus días de estudio. " + titulo, (a, b) -> n -> new Dibujo(c, m, a, b, n).constancia(m, hoy));
+    }
+
+    /**
+     * Tú y tus amigos, uno por fila con su día en una barra y la misma escala de horas: quién está libre y cuándo coinciden.
+     * Angosto, como Amigos en el celular; ancho, como el día de todos en el PC, con el nombre de cada clase.
+     */
+    private RemoteViews amigos(int w, int h) {
+        RemoteViews v = rv(R.layout.w_amigos);
+        toque(v, android.R.id.background, "amigos");
+        v.removeAllViews(R.id.caja);
+        List<Modelo.Amigo> l = m.amigos;
+        if (l == null) { // copia de antes de este widget
+            cabecera(v, w, "Amigos", "");
+            ver(v, R.id.eje, false);
+            poner(v, R.id.vacio, "Toca para traer el día de tus amigos.");
+            v.setOnClickPendingIntent(android.R.id.background, actualizar());
+            return v;
+        }
+        // hoy si a alguien le queda algo; si no, el próximo día con clases (como la web)
+        int n = 0;
+        for (; n < 7; n++) {
+            LocalDate f = hoy.plusDays(n);
+            boolean hay = false;
+            for (Modelo.Amigo a : l) for (Modelo.Rato x : m.ocupado(a, f)) hay |= n > 0 || x.fin > Modelo.min(ahora);
+            if (hay) break;
+        }
+        LocalDate d = hoy.plusDays(n == 7 ? 0 : n);
+        boolean es = d.equals(hoy), ancho = w >= 320;
+        int min = es ? Modelo.min(ahora) : -1, ini = 7 * 60, fin = 20 * 60, libres = 0, conHorario = 0;
+        for (Modelo.Amigo a : l) for (Modelo.Rato x : m.ocupado(a, d)) { ini = Math.min(ini, x.ini); fin = Math.max(fin, x.fin); }
+        ini = ini / 60 * 60; fin = (fin + 59) / 60 * 60;
+        for (Modelo.Amigo a : l) {
+            if (a.yo || a.clases.isEmpty()) continue;
+            conHorario++;
+            if (!Modelo.estado(a, ahora).ocupado) libres++;
+        }
+        String titulo = es ? "Hoy" : d.equals(hoy.plusDays(1)) ? "Mañana" : mayus(LARGOS[Modelo.dia(d)]);
+        cabecera(v, w, titulo, !es ? fecha(d) : conHorario == 0 ? "" : libres == 0 ? "Nadie libre ahora" : libres == 1 ? "1 libre ahora" : libres + " libres ahora");
+        ver(v, R.id.refrescar, w >= 200);
+
+        // las horas van sobre la columna de las barras
+        float izq = ancho ? 4 + 42 + 132 : 4 + 42, der = 4, barra = w - 18 - izq - der;
+        v.setViewPadding(R.id.eje, dp(izq), 0, dp(der), 0);
+        final int a0 = ini, a1 = fin;
+        imagen(v, R.id.eje, k -> new Dibujo(c, m, barra, 18, k).eje(m, a0, a1, min));
+
+        // con poco alto, filas sin el estado: que se vean al menos dos o tres personas
+        float sitio = h - 12 - 36 - 18;
+        boolean junto = !ancho && sitio < 3 * 56 * letra;
+        float alto = (ancho ? 48 : junto ? 40 : 56) * letra;
+        int caben = Math.max(1, (int) (sitio / alto));
+        boolean mas = l.size() > caben && caben >= 3;
+        if (mas) caben = (int) ((sitio - 20 * letra) / alto); // sitio para «y 3 más»
+        for (int i = 0; i < Math.min(caben, l.size()); i++) {
+            Modelo.Amigo a = l.get(i);
+            RemoteViews f = rv(ancho ? R.layout.amigo_ancho : R.layout.amigo);
+            android.graphics.Bitmap foto = Datos.cara(c, a);
+            imagen(f, R.id.cara, k -> new Dibujo(c, m, 32, 32, k).cara(foto, a.color, a.nombre));
+            poner(f, R.id.titulo, w >= 250 ? a.nombre : a.nombre.trim().split("\\s+")[0]); // angosto: el primer nombre
+            String[] st = estado(a, d, w);
+            poner(f, R.id.sub, junto ? null : st[0]);
+            if (junto) f.setInt(R.id.fila, "setMinimumHeight", dp(40));
+            if (st[1] != null) tono(f, R.id.sub, R.color.bien);
+            List<Modelo.Rato> r = m.ocupado(a, d);
+            imagen(f, R.id.barra, k -> new Dibujo(c, m, barra, ancho ? 30 : 8, k).barra(r, a.color, a0, a1, min));
+            f.setContentDescription(R.id.fila, a.nombre + ", " + st[0]);
+            toque(f, R.id.fila, a.yo ? "amigos" : "amigos&con=" + Uri.encode(a.id));
+            v.addView(R.id.caja, f);
+        }
+        poner(v, R.id.mas, mas ? "y " + (l.size() - caben) + " más" : null);
+        poner(v, R.id.vacio, l.size() == 1 ? "Agrega a un amigo y verás su día junto al tuyo." : null);
+        return v;
+    }
+
+    /** Cómo está alguien, en pocas palabras: hoy, según la hora; otro día, de qué hora a qué hora. [1] no es null si está libre. */
+    private String[] estado(Modelo.Amigo a, LocalDate d, int w) {
+        boolean largo = w >= 220 && w < 320; // en el ancho la columna del nombre es angosta
+        String las = largo ? " hasta las " : " hasta ";
+        if (a.clases.isEmpty()) return new String[]{"Sin horario", null};
+        if (!d.equals(hoy)) {
+            int i = 24 * 60, f = 0;
+            for (Modelo.Rato x : a.clases) if (x.dia == Modelo.dia(d)) { i = Math.min(i, x.ini); f = Math.max(f, x.fin); }
+            return new String[]{f == 0 ? "Sin clases" : m.horaCorta(i) + " – " + m.horaCorta(f), null};
+        }
+        Modelo.Estado e = Modelo.estado(a, ahora);
+        if (e.sinClases) return new String[]{"Sin clases hoy", ""};
+        if (e.ocupado) return new String[]{"En clase" + las + (largo ? m.hora(e.hasta) : m.horaCorta(e.hasta)), null};
+        return new String[]{e.hasta >= 0 ? "Libre" + las + (largo ? m.hora(e.hasta) : m.horaCorta(e.hasta)) : "Libre por hoy", ""};
     }
 
     private RemoteViews resumen(int w, int h) {
