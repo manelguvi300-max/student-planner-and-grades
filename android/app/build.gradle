@@ -1,0 +1,45 @@
+plugins { id 'com.android.application' }
+
+// La web que abre la app. Para probar con un servidor local: gradlew assembleDebug -Pweb=http://localhost:3005
+def web = project.findProperty('web') ?: 'https://misemestre.vercel.app'
+// Firma: android/firma.properties (fuera de git). Sin ella se compila, pero sin firmar.
+def firma = new Properties()
+def archivoFirma = rootProject.file('firma.properties')
+if (archivoFirma.exists()) archivoFirma.withInputStream { firma.load(it) }
+
+android {
+    namespace 'app.vercel.misemestre'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        applicationId 'app.vercel.misemestre'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+        resourceConfigurations += ['es']
+        buildConfigField 'String', 'WEB', "\"$web\""
+        resValue 'string', 'inicio', "$web/?pwa=1"
+        resValue 'string', 'enlace_web', "[{\\\"relation\\\":[\\\"delegate_permission/common.handle_all_urls\\\"],\\\"target\\\":{\\\"namespace\\\":\\\"web\\\",\\\"site\\\":\\\"$web\\\"}}]"
+        manifestPlaceholders = [host: new URI(web).host]
+    }
+    signingConfigs {
+        propia { if (archivoFirma.exists()) { storeFile rootProject.file(firma.archivo); storePassword firma.clave; keyAlias firma.alias; keyPassword firma.clave } }
+    }
+    buildTypes {
+        debug { if (archivoFirma.exists()) signingConfig signingConfigs.propia }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (archivoFirma.exists()) signingConfig signingConfigs.propia
+        }
+    }
+    buildFeatures { buildConfig true; resValues true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    dependenciesInfo { includeInApk false; includeInBundle false }
+    packaging { resources { excludes += ['META-INF/**', 'kotlin/**', '**.kotlin_builtins', 'DebugProbesKt.bin'] } }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

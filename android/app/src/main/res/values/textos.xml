@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Mi semestre</string>
+    <string name="galeria">Widgets</string>
+    <string name="actualizar">Actualizar</string>
+    <string name="horario">Horario</string>
+    <string name="agenda">Agenda</string>
+    <string name="notas">Notas</string>
+    <string name="faltas">Faltas</string>
+    <string name="enfoque">Enfoque</string>
+    <string name="w_termina">Cuenta regresiva de clase</string>
+    <string name="d_termina">El tiempo que le queda a tu clase, en el cuadro más pequeño y con el color de la materia.</string>
+    <string name="w_ahora">Ahora y después</string>
+    <string name="d_ahora">Tu clase de este momento o la que sigue, con cuenta regresiva y salón.</string>
+    <string name="w_hoy">Horario del día</string>
+    <string name="d_hoy">Tus clases, ratos libres, entregas y planes de hoy, y lo que sigue mañana.</string>
+    <string name="w_semana">Horario de la semana</string>
+    <string name="d_semana">Todo tu horario de un vistazo, con los colores de tus materias.</string>
+    <string name="w_agenda">Próximas entregas</string>
+    <string name="d_agenda">Exámenes, tareas y planes en orden, con los días que faltan.</string>
+    <string name="w_cuenta">Próximo examen</string>
+    <string name="d_cuenta">Los días que faltan para tu próximo examen o entrega.</string>
+    <string name="w_mes">Mes</string>
+    <string name="d_mes">El calendario con los días que tienen algo en tu agenda.</string>
+    <string name="w_promedio">Promedio</string>
+    <string name="d_promedio">Tu promedio del semestre y cómo va cada materia.</string>
+    <string name="w_notas">Notas por materia</string>
+    <string name="d_notas">Lo que llevas en cada materia y cuánto necesitas para tu meta.</string>
+    <string name="w_faltas">Faltas</string>
+    <string name="d_faltas">Cuántas faltas llevas y cuántas te quedan en cada materia.</string>
+    <string name="w_enfoque">Estudio de hoy</string>
+    <string name="d_enfoque">Minutos de Enfoque, tu meta del día, la racha y la semana.</string>
+    <string name="w_resumen">Resumen</string>
+    <string name="d_resumen">Clase, promedio, faltas y lo próximo de la agenda, todo junto.</string>
+    <string name="w_accesos">Accesos rápidos</string>
+    <string name="d_accesos">Abre Horario, Agenda, Notas, Faltas o Enfoque con un toque.</string>
+</resources>

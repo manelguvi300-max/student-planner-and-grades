@@ -7,7 +7,8 @@ import { SwRegister } from '@/components/sw-register'
 import { SITE_URL } from '@/lib/utils'
 
 // applyEarlySettings: app/page.tsx la vuelve a llamar después de poner los ajustes de la cuenta
-const THEME_SCRIPT = `function applyEarlySettings(){try{var s=JSON.parse(localStorage.getItem("planner.settings")||"{}"),t=s.theme||"system",d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.dataset.motion=s.motion||"full";d.dataset.accent=s.accent||"indigo";if(localStorage.getItem("planner.rail"))d.dataset.rail=""}catch(e){}}applyEarlySettings()`
+const ANDROID_ID = "app.vercel.misemestre" // la app de Android (android/); ver lib/android.ts
+const THEME_SCRIPT = `function applyEarlySettings(){try{var s=JSON.parse(localStorage.getItem("planner.settings")||"{}"),t=s.theme||"system",d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.dataset.motion=s.motion||"full";d.dataset.accent=s.accent||"indigo";if(localStorage.getItem("planner.rail"))d.dataset.rail=""}catch(e){}}applyEarlySettings();try{if(document.referrer.indexOf("android-app://${ANDROID_ID}")===0)sessionStorage.setItem("ms.android","1");if(/[?&]widgets=1/.test(location.search))sessionStorage.setItem("ms.widgets","1")}catch(e){}`
 
 const sora = Sora({ variable: '--font-sora', subsets: ['latin'] })
 const mono = JetBrains_Mono({ variable: '--font-jb', subsets: ['latin'] })

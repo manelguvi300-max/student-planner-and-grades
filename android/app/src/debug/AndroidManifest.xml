@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo en la versión de pruebas: servidor local sin https y una pantalla que muestra los widgets en muchos tamaños -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.BIND_APPWIDGET" />
+    <application android:usesCleartextTraffic="true">
+        <activity android:name=".Muestra" android:exported="true" android:theme="@style/Tema" android:configChanges="uiMode" />
+    </application>
+</manifest>

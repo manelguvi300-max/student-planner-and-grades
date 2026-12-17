@@ -23,6 +23,7 @@ import { ToastProvider, useToast } from "@/components/toast"
 import { Button } from "@/components/ui/button"
 import { normalizeSettings, useSettings } from "@/lib/settings"
 import { useKeyboard } from "@/lib/use-keyboard"
+import { enAndroid } from "@/lib/android"
 import { cn, reducedMotion } from "@/lib/utils"
 
 // Cada pestaña se descarga aparte (la primera carga pesa menos) y el resto se precarga en segundo plano al quedar libre el navegador.
@@ -45,6 +46,7 @@ const SettingsTab = dynamic(tabLoaders.ajustes, { loading: TabSkeleton })
 const AmigosTab = dynamic(tabLoaders.amigos, { loading: TabSkeleton })
 const CodeDialogs = dynamic(tabLoaders.codigos)
 const PlanDialog = dynamic(tabLoaders.plan)
+const WidgetsAndroid = dynamic(() => import("@/components/widgets-android").then((m) => m.WidgetsAndroid), { ssr: false })
 const PromedioSheet = dynamic(() => import("@/components/materias-opciones").then((m) => m.PromedioSheet))
 
 type NavItem = { value: string; label: string; icon: LucideIcon }
@@ -340,6 +342,9 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
     window.addEventListener("online", sync); window.addEventListener("offline", sync)
     return () => { window.removeEventListener("online", sync); window.removeEventListener("offline", sync) }
   }, [])
+
+  const [android, setAndroid] = useState(false)
+  useEffect(() => { if (loaded) setAndroid(enAndroid()) }, [loaded])
 
   const inSettings = tab === "ajustes"
   // el engranaje del móvil vuelve a la vista desde la que se abrió Ajustes
@@ -686,6 +691,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
           <p>Por Manuel Gutiérrez. Todos los derechos reservados.</p>
         </footer>
 
+        {android && <WidgetsAndroid />}
         {promedio !== null && <PromedioSheet open={promedio} onClose={() => setPromedio(false)} subjects={subjects} setSubjects={setSubjects} grades={grades} hiddenNotas={hiddenSubjectsByTab.notas} />}
         {codeWin && <CodeDialogs open={codeWin.open} window={codeWin.w} onClose={closeCode} api={api} subjects={subjects} semesters={semesters} hasClasses={classes.length > 0} onImport={importSchedule} />}
         {planWin && <PlanDialog open={planWin.open} window={planWin.w} api={api} mine={myBlocks(subjects, classes)} onClose={() => setPlanWin((p) => p && { ...p, open: false })} onToast={toast} />}

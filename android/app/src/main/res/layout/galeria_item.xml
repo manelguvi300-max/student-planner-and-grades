@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:background="@drawable/fondo" android:orientation="vertical" android:padding="14dp">
+    <ImageView android:id="@+id/muestra" android:layout_width="match_parent" android:layout_height="176dp" android:layout_marginBottom="12dp" android:padding="14dp" android:background="@drawable/boton" android:backgroundTint="@color/relleno" android:scaleType="fitCenter" android:contentDescription="@null" />
+    <TextView android:id="@+id/titulo" style="@style/T.Titulo" android:textSize="17sp" />
+    <TextView android:id="@+id/sub" style="@style/T.Sub" android:layout_marginTop="4dp" android:maxLines="4" android:textSize="14sp" />
+    <Button android:id="@+id/agregar" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:background="@drawable/boton" android:backgroundTint="@color/relleno" android:stateListAnimator="@null" android:text="Agregar a la pantalla de inicio" android:textAllCaps="false" android:textColor="@color/tinta" android:textSize="15sp" />
+</LinearLayout>

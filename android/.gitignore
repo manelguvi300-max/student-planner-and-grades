@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+# La firma: sin ella no se pueden publicar actualizaciones, y con ella cualquiera podría hacerse pasar por la app
+firma.properties
+*.jks
+*.apk

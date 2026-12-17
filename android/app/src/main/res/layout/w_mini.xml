@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/fondo">
+    <ImageView android:id="@+id/pieza" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@null" android:src="@drawable/liso" />
+    <ImageView android:id="@+id/pieza_borde" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@null" android:src="@drawable/liso_borde" />
+    <ImageView android:id="@+id/anillo" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="5dp" android:contentDescription="@null" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:paddingStart="5dp" android:paddingEnd="5dp">
+        <TextView android:id="@+id/titulo" style="@style/T.Sub" android:ellipsize="none" android:fontFamily="sans-serif-medium" android:textColor="@color/tinta" />
+        <Chronometer android:id="@+id/cuenta" style="@style/T.Cifra" android:layout_marginTop="2dp" android:ellipsize="none" android:textSize="24sp" />
+        <TextView android:id="@+id/cifra" style="@style/T.Cifra" android:layout_marginTop="2dp" android:ellipsize="none" android:textSize="22sp" />
+        <TextView android:id="@+id/sub" style="@style/T.Sub" android:layout_marginTop="1dp" android:ellipsize="none" android:textColor="@color/tinta" android:alpha="0.8" />
+        <include layout="@layout/barra" android:layout_width="40dp" android:layout_height="4dp" android:layout_marginTop="6dp" />
+    </LinearLayout>
+</FrameLayout>

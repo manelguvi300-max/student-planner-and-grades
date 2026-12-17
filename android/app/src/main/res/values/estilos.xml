@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Tema" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:statusBarColor">@color/fondo</item>
+        <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/acento</item>
+    </style>
+    <!-- Mientras abre la web: el mismo fondo, sin destello blanco -->
+    <style name="Tema.Inicio" parent="Tema" />
+    <style name="T"><item name="android:layout_width">wrap_content</item><item name="android:layout_height">wrap_content</item><item name="android:textColor">@color/tinta</item><item name="android:maxLines">1</item><item name="android:ellipsize">end</item><item name="android:includeFontPadding">false</item></style>
+    <style name="T.Titulo"><item name="android:textSize">15sp</item><item name="android:fontFamily">sans-serif-medium</item></style>
+    <style name="T.Sub"><item name="android:textSize">13sp</item><item name="android:textColor">@color/suave</item></style>
+    <style name="T.Cifra"><item name="android:textSize">34sp</item><item name="android:textStyle">bold</item><item name="android:fontFeatureSettings">tnum</item></style>
+</resources>

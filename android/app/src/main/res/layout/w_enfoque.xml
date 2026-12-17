@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/fondo" android:gravity="center" android:orientation="horizontal" android:padding="12dp">
+    <FrameLayout android:id="@+id/anillo" android:layout_width="wrap_content" android:layout_height="wrap_content">
+        <ImageView android:id="@+id/dibujo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@null" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="center_horizontal" android:orientation="vertical">
+            <TextView android:id="@+id/cifra" style="@style/T.Cifra" android:textSize="22sp" />
+            <TextView android:id="@+id/meta" style="@style/T.Sub" />
+        </LinearLayout>
+    </FrameLayout>
+    <LinearLayout android:id="@+id/textos" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/titulo" style="@style/T.Titulo" />
+        <TextView android:id="@+id/sub" style="@style/T.Sub" android:layout_marginTop="3dp" />
+        <ImageView android:id="@+id/semana" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" />
+        <FrameLayout android:id="@+id/estudiar" android:layout_width="124dp" android:layout_height="40dp" android:layout_marginTop="8dp">
+            <ImageView android:id="@+id/boton" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/boton" android:contentDescription="@null" />
+            <TextView style="@style/T.Titulo" android:layout_gravity="center" android:text="Estudiar" android:textColor="@color/sobre_acento" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

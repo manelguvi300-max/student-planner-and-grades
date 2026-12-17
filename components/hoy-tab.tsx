@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { AlertTriangle, ArrowRight, BookCheck, Check, CheckCircle2, ChevronRight, CircleAlert, ClipboardList, FileUp, Flame, Play, Plus, Timer, UserX } from "lucide-react"
 import { Ring } from "@/components/ui/ring"
 import { CountUp } from "@/components/ui/count-up"
-import { dailyGoalOf, focusStats, fmtMin } from "@/components/focus"
+import { fmtMin } from "@/components/focus"
 import { cn, fmt } from "@/lib/utils"
 import { useSettings } from "@/lib/settings"
 import { PlanTag } from "@/components/amigos-parts"
@@ -27,7 +27,7 @@ import {
   getSubject,
   minutesToLabel,
   subjectVars,
-  studyFromConfigs,
+  dailyGoalOf, focusStats, studyFromConfigs,
   type Absence,
   type ClassSession,
   type Exam,

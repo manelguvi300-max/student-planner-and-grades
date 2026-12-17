@@ -1,0 +1,4 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": { "namespace": "android_app", "package_name": "app.vercel.misemestre", "sha256_cert_fingerprints": ["B4:13:0E:1C:02:19:DB:82:4F:C6:33:01:EA:3D:7F:F1:06:7B:6C:77:46:B9:F2:48:C8:E6:F2:BD:3F:BD:1B:D8"] }
+}]

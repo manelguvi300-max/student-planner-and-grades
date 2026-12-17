@@ -3,11 +3,13 @@ import { eq } from "drizzle-orm"
 import { db, pool } from "@/lib/db"
 import { plannerData, xapiStatement } from "@/lib/db/schema"
 import { actorOf } from "@/lib/xapi"
+import { quitarClaves } from "@/lib/widget-claves"
 
 // Los datos académicos (planner_data) y el registro de actividad no cuelgan de la cuenta con una llave foránea: se borran a mano con ella.
 const deletePlanner = async (u: { id: string }) => {
   await db.delete(plannerData).where(eq(plannerData.userId, u.id))
   await db.delete(xapiStatement).where(eq(xapiStatement.actor, actorOf(u.id)))
+  await quitarClaves(u.id) // los widgets de sus celulares
 }
 
 export const auth = betterAuth({

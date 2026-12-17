@@ -260,6 +260,30 @@ export function addStudy(list: StudyEntry[], date: string, subjectId: string, mi
   return kept.map((e, j) => (j === i ? { ...e, m: e.m + minutes } : e))
 }
 
+export const DEFAULT_DAILY_GOAL = 60
+const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+
+/** Lo estudiado hoy, los últimos 7 días y la racha. */
+export function focusStats(study: StudyEntry[], now: Date) {
+  const byDay = new Map<string, number>()
+  for (const e of study) byDay.set(e.d, (byDay.get(e.d) ?? 0) + e.m)
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i))
+    return { key: day(d), letter: d.toLocaleDateString("es", { weekday: "narrow" }), min: byDay.get(day(d)) ?? 0 }
+  })
+  const week = new Set(days.map((d) => d.key))
+  const bySubject = new Map<string, number>()
+  for (const e of study) if (week.has(e.d)) bySubject.set(e.s, (bySubject.get(e.s) ?? 0) + e.m)
+  // racha: días seguidos con estudio, contando desde hoy (o desde ayer si hoy aún no hay nada)
+  let streak = 0
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (!byDay.get(day(d))) d.setDate(d.getDate() - 1)
+  while (byDay.get(day(d))) { streak++; d.setDate(d.getDate() - 1) }
+  return { today: days[6].min, days, week: days.reduce((n, x) => n + x.min, 0), streak, bySubject: [...bySubject].sort((a, b) => b[1] - a[1]) }
+}
+
+export const dailyGoalOf = (c: Record<string, SubjectConfig>) => c[STUDY_KEY]?.goal ?? DEFAULT_DAILY_GOAL
+
 /** Plan para llegar a una meta de nota: qué promedio hace falta en lo que aún no se califica. */
 export function goalPlan(grades: Grade[], goal: number) {
   const points = accumulatedPoints(grades)

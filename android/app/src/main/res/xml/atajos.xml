@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="horario" android:icon="@drawable/ic_horario" android:shortcutShortLabel="@string/horario">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.vercel.misemestre" android:targetClass="app.vercel.misemestre.Inicio" android:data="https://misemestre.vercel.app/?tab=horario" />
+    </shortcut>
+    <shortcut android:shortcutId="agenda" android:icon="@drawable/ic_agenda" android:shortcutShortLabel="@string/agenda">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.vercel.misemestre" android:targetClass="app.vercel.misemestre.Inicio" android:data="https://misemestre.vercel.app/?tab=examenes" />
+    </shortcut>
+    <shortcut android:shortcutId="notas" android:icon="@drawable/ic_notas" android:shortcutShortLabel="@string/notas">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.vercel.misemestre" android:targetClass="app.vercel.misemestre.Inicio" android:data="https://misemestre.vercel.app/?tab=notas" />
+    </shortcut>
+    <shortcut android:shortcutId="faltas" android:icon="@drawable/ic_faltas" android:shortcutShortLabel="@string/faltas">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.vercel.misemestre" android:targetClass="app.vercel.misemestre.Inicio" android:data="https://misemestre.vercel.app/?tab=faltas" />
+    </shortcut>
+</shortcuts>

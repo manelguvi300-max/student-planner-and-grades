@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Cambiar el widget justo cuando empieza o termina una clase -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
+    <!-- allowBackup=false: la clave de los widgets no sale del celular -->
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/icono"
+        android:label="@string/app"
+        android:supportsRtl="false"
+        android:theme="@style/Tema"
+        tools:replace="android:supportsRtl"
+        tools:ignore="DataExtractionRules">
+
+        <meta-data android:name="asset_statements" android:resource="@string/enlace_web" />
+
+        <!-- La app: la web a pantalla completa (Trusted Web Activity) -->
+        <activity android:name=".Inicio" android:exported="true" android:theme="@style/Tema.Inicio">
+            <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="@string/inicio" />
+            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/claro" />
+            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK" android:resource="@color/oscuro" />
+            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/claro" />
+            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR_DARK" android:resource="@color/oscuro" />
+            <meta-data android:name="android.support.customtabs.trusted.SCREEN_ORIENTATION" android:value="portrait" />
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/atajos" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${host}" />
+            </intent-filter>
+        </activity>
+
+        <!-- Elegir y agregar widgets. La web la abre con misemestre://conectar (trae la clave) o misemestre://widgets -->
+        <activity android:name=".Galeria" android:exported="true" android:launchMode="singleTask" android:taskAffinity="" android:theme="@style/Tema" android:label="@string/galeria">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="misemestre" />
+            </intent-filter>
+        </activity>
+
+        <!-- La exige la librería: sin ella la app se cierra al abrir. Es el atajo a los permisos del sitio -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="@string/inicio" />
+        </activity>
+
+        <!-- Avisos de la web, mostrados como de esta app -->
+        <service android:name="com.google.androidbrowserhelper.trusted.DelegationService" android:exported="true" tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <activity android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity" android:exported="false" tools:node="merge" tools:ignore="MissingClass" />
+
+        <service android:name=".Filas" android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <service android:name=".Sincroniza" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+        <receiver android:name=".Reloj" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".Widget$Termina" android:exported="false" android:label="@string/w_termina">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_termina" />
+        </receiver>
+        <receiver android:name=".Widget$Ahora" android:exported="false" android:label="@string/w_ahora">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_ahora" />
+        </receiver>
+        <receiver android:name=".Widget$Hoy" android:exported="false" android:label="@string/w_hoy">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_hoy" />
+        </receiver>
+        <receiver android:name=".Widget$Semana" android:exported="false" android:label="@string/w_semana">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_semana" />
+        </receiver>
+        <receiver android:name=".Widget$Agenda" android:exported="false" android:label="@string/w_agenda">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_agenda" />
+        </receiver>
+        <receiver android:name=".Widget$Cuenta" android:exported="false" android:label="@string/w_cuenta">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_cuenta" />
+        </receiver>
+        <receiver android:name=".Widget$Mes" android:exported="false" android:label="@string/w_mes">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_mes" />
+        </receiver>
+        <receiver android:name=".Widget$Promedio" android:exported="false" android:label="@string/w_promedio">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_promedio" />
+        </receiver>
+        <receiver android:name=".Widget$Notas" android:exported="false" android:label="@string/w_notas">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_notas" />
+        </receiver>
+        <receiver android:name=".Widget$Faltas" android:exported="false" android:label="@string/w_faltas">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_faltas" />
+        </receiver>
+        <receiver android:name=".Widget$Enfoque" android:exported="false" android:label="@string/w_enfoque">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_enfoque" />
+        </receiver>
+        <receiver android:name=".Widget$Resumen" android:exported="false" android:label="@string/w_resumen">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_resumen" />
+        </receiver>
+        <receiver android:name=".Widget$Accesos" android:exported="false" android:label="@string/w_accesos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_accesos" />
+        </receiver>
+    </application>
+</manifest>

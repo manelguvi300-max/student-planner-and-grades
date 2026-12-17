@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="claro">#FFF2F2F2</color>
+    <color name="oscuro">#FF080808</color>
+    <color name="fondo">#F2F2F2</color>
+    <color name="tarjeta">#FCFCFC</color>
+    <color name="tinta">#0F0F0F</color>
+    <color name="suave">#585858</color>
+    <color name="borde">#DCDCDC</color>
+    <color name="acento">#4B53C2</color>
+    <color name="sobre_acento">#FCFCFC</color>
+    <color name="relleno">#EDEDED</color>
+    <color name="mal">#AF3C3A</color>
+    <color name="cuidado">#8E5C2D</color>
+    <color name="icono_fondo">#131318</color>
+</resources>

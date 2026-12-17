@@ -1,6 +1,6 @@
 # API REST de Mi semestre
 
-Base: `https://misemestre.vercel.app/api` · Respuestas en JSON · Hay que tener la sesión iniciada (cookie); sin ella responde `401` (menos `/festivos`, que es pública; `/xapi/about`, que también es pública, y `/widget/hoy`, que pide una clave).
+Base: `https://misemestre.vercel.app/api` · Respuestas en JSON · Hay que tener la sesión iniciada (cookie); sin ella responde `401` (menos `/festivos`, que es pública; `/xapi/about`, que también es pública, y `/widget/hoy` y `/widget/datos`, que piden una clave).
 
 | Método | Ruta | Qué hace | Responde |
 |---|---|---|---|
@@ -14,6 +14,7 @@ Base: `https://misemestre.vercel.app/api` · Respuestas en JSON · Hay que tener
 | GET | `/grupos` | Tus grupos y sus integrantes | `200 { grupos }` |
 | GET | `/festivos` | Festivos de Colombia (`?anio=2026`). Pública: no pide sesión. Consume la API [Nager.Date](https://date.nager.at) | `200 { total, festivos }` |
 | GET | `/widget/hoy?clave=…` | Clases de hoy y pendientes para el widget del celular. No usa sesión sino la clave `WIDGET_KEY` (variable de Vercel) | `200 { clases, agenda }` |
+| GET | `/widget/datos?tz=-300` | Todo lo que muestran los widgets de la app de Android. No usa sesión sino la clave del celular, en `Authorization: Bearer …` | `200 { … }` |
 | GET | `/xapi/about` | Versión de xAPI. Pública | `200 { version }` |
 | GET | `/xapi/statements` | Tu registro de actividad (LRS) | `200 { statements, more }` |
 | POST | `/xapi/statements` | Guarda una declaración o una lista (máx. 100) | `200 [ids]` |

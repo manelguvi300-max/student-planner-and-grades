@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ArrowLeft, Bell, CalendarDays, Check, ChevronRight, LogOut, ListChecks, Monitor, Moon, Loader2, Palette, ShieldCheck, Sun, type LucideIcon } from "lucide-react"
+import { ArrowLeft, Bell, CalendarDays, Check, ChevronRight, LayoutGrid, LogOut, ListChecks, Monitor, Moon, Loader2, Palette, ShieldCheck, Sun, type LucideIcon } from "lucide-react"
 import { ACCENTS, DEFAULT_SETTINGS, useSettings, type Settings } from "@/lib/settings"
 import { minutesToLabel } from "@/lib/horario-data"
 import { cn } from "@/lib/utils"
@@ -22,6 +22,7 @@ import type { Avisos } from "@/lib/use-avisos"
 import { useToast } from "@/components/toast"
 import { useParam } from "@/lib/use-param"
 import { useWide } from "@/lib/use-wide"
+import { conectar, desconectar, enAndroid, verWidgets, widgetsConectados } from "@/lib/android"
 
 const rowPad = "px-4 py-4 sm:px-5"
 
@@ -191,6 +192,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
   const [param, select, back] = useParam("ajuste")
   const pc = useWide(1024)
   const [leaving, setLeaving] = useState(false)
+  const [conWidgets, setConWidgets] = useState(widgetsConectados)
   const initial = (userName || userEmail || "?").trim().charAt(0).toUpperCase()
   const changed = (Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]).some((k) => k !== "customColors" && settings[k] !== DEFAULT_SETTINGS[k])
   const t = (m: number) => minutesToLabel(m, settings.timeFormat)
@@ -198,6 +200,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
   async function logout() {
     setLeaving(true)
     try {
+      await desconectar().catch(() => {}) // los widgets de este celular no siguen mostrando tu cuenta
       await fetch("/api/logout", { method: "POST", cache: "no-store" })
     } finally {
       await clearOfflineCache()
@@ -302,6 +305,21 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
         </Group>
       ),
     },
+    ...(enAndroid() ? [{
+      id: "widgets", title: "Widgets", Icon: LayoutGrid, now: conWidgets ? "Activados" : "Sin activar",
+      body: (
+        <Group>
+          <Row inline title="Widgets en tu pantalla de inicio" note={conWidgets ? "Elige cuáles agregar. Se actualizan solos." : "Tu próxima clase, entregas, notas y faltas sin abrir la app."}>
+            <Button type="button" variant="outline" size="sm" onClick={() => { if (conWidgets) verWidgets(); else conectar().then(() => setConWidgets(true), () => toast("No se pudo conectar. Revisa tu internet e intenta de nuevo.")) }}>{conWidgets ? "Ver widgets" : "Activar"}</Button>
+          </Row>
+          {conWidgets && (
+            <Row inline title="Dejar de mostrar mis datos" note="Los widgets de este celular dejan de actualizarse.">
+              <Button type="button" variant="outline" size="sm" onClick={() => desconectar().then(() => setConWidgets(false), () => toast("No se pudo desactivar. Revisa tu internet e intenta de nuevo."))}>Desactivar</Button>
+            </Row>
+          )}
+        </Group>
+      ),
+    }] : []),
     {
       id: "datos", title: "Privacidad y datos", Icon: ShieldCheck, now: "Descargar, restablecer o eliminar",
       body: <DataGroup userName={userName} userEmail={userEmail} onRelogin={logout} onReset={changed ? restore : undefined} />,

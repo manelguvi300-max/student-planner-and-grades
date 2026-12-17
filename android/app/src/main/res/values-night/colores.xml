@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fondo">#080808</color>
+    <color name="tarjeta">#121212</color>
+    <color name="tinta">#F2F2F2</color>
+    <color name="suave">#A4A4A4</color>
+    <color name="borde">#2B2B2B</color>
+    <color name="acento">#98A7FA</color>
+    <color name="sobre_acento">#0B0B0B</color>
+    <color name="relleno">#242424</color>
+    <color name="mal">#EC928C</color>
+    <color name="cuidado">#DEB67F</color>
+</resources>

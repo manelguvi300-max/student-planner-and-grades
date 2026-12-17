@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/fila" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingBottom="6dp">
+    <ImageView android:id="@+id/pieza" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_alignTop="@+id/contenido" android:layout_alignBottom="@id/contenido" android:scaleType="fitXY" android:src="@drawable/pieza" android:contentDescription="@null" />
+    <ImageView android:id="@+id/pieza_borde" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_alignTop="@id/contenido" android:layout_alignBottom="@id/contenido" android:scaleType="fitXY" android:src="@drawable/pieza_borde" android:contentDescription="@null" />
+    <LinearLayout android:id="@id/contenido" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:minHeight="52dp" android:orientation="horizontal" android:paddingStart="10dp" android:paddingTop="7dp" android:paddingEnd="10dp" android:paddingBottom="7dp">
+        <FrameLayout android:id="@+id/izq" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="10dp">
+        <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+        <ImageView android:id="@+id/hoja" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_alignStart="@+id/izq_textos" android:layout_alignTop="@id/izq_textos" android:layout_alignEnd="@id/izq_textos" android:layout_alignBottom="@id/izq_textos" android:scaleType="fitXY" android:src="@drawable/pieza" android:contentDescription="@null" />
+        <LinearLayout android:id="@id/izq_textos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:minWidth="40dp" android:orientation="vertical">
+            <TextView android:id="@+id/izq1" style="@style/T.Titulo" android:textStyle="bold" />
+            <TextView android:id="@+id/izq2" style="@style/T.Sub" android:textColor="@color/tinta" android:alpha="0.75" android:layout_marginTop="2dp" />
+        </LinearLayout>
+        </RelativeLayout>
+        </FrameLayout>
+        <ImageView android:id="@+id/punto" android:layout_width="10dp" android:layout_height="10dp" android:layout_marginEnd="10dp" android:src="@drawable/punto" android:contentDescription="@null" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/titulo" style="@style/T.Titulo" android:breakStrategy="high_quality" android:hyphenationFrequency="full" />
+            <TextView android:id="@+id/sub" style="@style/T.Sub" android:textColor="@color/tinta" android:alpha="0.75" android:layout_marginTop="3dp" />
+            <include layout="@layout/barra" />
+        </LinearLayout>
+        <TextView android:id="@+id/der" style="@style/T.Titulo" android:layout_marginStart="8dp" android:textStyle="bold" />
+    </LinearLayout>
+</RelativeLayout>

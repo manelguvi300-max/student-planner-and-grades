@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { SubjectPicker } from "@/components/subject-picker"
 import { dirtyGuards, useSheetBack } from "@/lib/use-sheet-back"
 import { cn } from "@/lib/utils"
-import { studyFromConfigs, STUDY_KEY, type StudyEntry, type Subject, type SubjectConfig } from "@/lib/horario-data"
+import { dailyGoalOf, focusStats, studyFromConfigs, type Subject, type SubjectConfig } from "@/lib/horario-data"
 
 /**
  * Modo enfoque: temporizador por materia con pausa, descansos y registro de estudio.
@@ -22,7 +22,6 @@ type Done = { kind: FocusKind; subjectId: string; minutes: number }
 
 const RUN_KEY = "planner.focus"
 const PREFS_KEY = "planner.focus.prefs"
-export const DEFAULT_DAILY_GOAL = 60
 const PRESETS = [15, 25, 45, 60, 90]
 const BREAK_MIN = 5
 const MAX_MIN = 240
@@ -193,28 +192,6 @@ export function FocusPill({ run, onOpen }: { run: FocusRun; onOpen: () => void }
     </button>
   )
 }
-
-/* ───────────── Estadísticas ───────────── */
-
-export function focusStats(study: StudyEntry[], now: Date) {
-  const byDay = new Map<string, number>()
-  for (const e of study) byDay.set(e.d, (byDay.get(e.d) ?? 0) + e.m)
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i))
-    return { key: ymd(d), letter: d.toLocaleDateString("es", { weekday: "narrow" }), min: byDay.get(ymd(d)) ?? 0 }
-  })
-  const week = new Set(days.map((d) => d.key))
-  const bySubject = new Map<string, number>()
-  for (const e of study) if (week.has(e.d)) bySubject.set(e.s, (bySubject.get(e.s) ?? 0) + e.m)
-  // racha: días seguidos con estudio, contando desde hoy (o desde ayer si hoy aún no hay nada)
-  let streak = 0
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  if (!byDay.get(ymd(d))) d.setDate(d.getDate() - 1)
-  while (byDay.get(ymd(d))) { streak++; d.setDate(d.getDate() - 1) }
-  return { today: days[6].min, days, week: days.reduce((n, x) => n + x.min, 0), streak, bySubject: [...bySubject].sort((a, b) => b[1] - a[1]) }
-}
-
-export const dailyGoalOf = (c: Record<string, SubjectConfig>) => c[STUDY_KEY]?.goal ?? DEFAULT_DAILY_GOAL
 
 /* ───────────── Pestaña Enfoque ───────────── */
 
