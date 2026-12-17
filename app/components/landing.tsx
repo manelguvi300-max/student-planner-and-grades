@@ -19,7 +19,7 @@ const FEATURES: [LucideIcon, string, string][] = [
   [Timer, "Modo enfoque", "Temporizador de estudio por materia con descansos, objetivo diario, racha y resumen de la semana."],
   [Users, "Profesores y asesorías", "El contacto de cada profesor, las materias que dicta y sus horarios de asesoría."],
   [Download, "Exporta tu horario", "Pásalo a Google Calendar, Apple Calendar u Outlook con un archivo .ics, o descárgalo en PDF."],
-  [WifiOff, "En el celular, también sin internet", "Instálala como app en Android, iPhone o el computador. Sin conexión ves tu última versión y los cambios se sincronizan al volver."],
+  [WifiOff, "En el celular, también sin internet", "Descarga la app de Android, o agrégala al inicio en iPhone y el computador. Sin conexión ves tu última versión y los cambios se sincronizan al volver."],
 ]
 
 const FAQ: [string, string][] = [
@@ -28,7 +28,7 @@ const FAQ: [string, string][] = [
   ["¿Cómo sé qué nota necesito para pasar una materia?", "Registra cada evaluación con su porcentaje. Mi semestre calcula tu acumulado y te dice qué nota necesitas en lo que falta para alcanzar la meta que te pongas."],
   ["¿Puedo pasar mi horario a Google Calendar?", "Sí. Exporta el horario y la agenda en formato .ics, compatible con Google Calendar, Apple Calendar y Outlook. El horario también se puede descargar en PDF."],
   ["¿Cómo se cuentan las faltas?", "Por materia. Puedes usar un límite calculado a partir de las horas de clase, poner un límite a mano o solo llevar la cuenta, en clases o en horas."],
-  ["¿Funciona en el celular?", "Sí. Funciona en el navegador del celular y del computador, y la puedes instalar como app en Android, iPhone, Windows o Mac. Para Android hay además una app con widgets: descárgala desde esta página, ábrela al terminar y, si te lo pide, permite instalar apps desde tu navegador."],
+  ["¿Funciona en el celular?", "Sí. Funciona en el navegador del celular y del computador, y la puedes agregar al inicio en iPhone, Windows o Mac. Para Android está la app oficial, con widgets: descárgala desde esta página, ábrela al terminar y, si te lo pide, permite instalar apps desde tu navegador."],
   ["¿Puedo llevar varios semestres?", "Sí. Crea, cambia y archiva semestres; cada uno guarda aparte sus materias, horario, notas, agenda, faltas y profesores."],
   ["¿Qué pasa con mis datos?", "Tus datos académicos se guardan asociados a tu cuenta. No los vendemos, no hay publicidad y puedes exportarlos o eliminar tu cuenta cuando quieras."],
 ]
