@@ -15,14 +15,15 @@ android {
         applicationId 'app.vercel.misemestre'
         minSdk 26
         targetSdk 36
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
         resourceConfigurations += ['es']
         buildConfigField 'String', 'WEB', "\"$web\""
         resValue 'string', 'inicio', "$web/?pwa=1&app=1"
         resValue 'string', 'enlace_web', "[{\\\"relation\\\":[\\\"delegate_permission/common.handle_all_urls\\\"],\\\"target\\\":{\\\"namespace\\\":\\\"web\\\",\\\"site\\\":\\\"$web\\\"}}]"
         manifestPlaceholders = [host: new URI(web).host]
     }
+    sourceSets.main.res.srcDirs += layout.buildDirectory.dir('medidas').get().asFile
     signingConfigs {
         propia { if (archivoFirma.exists()) { storeFile rootProject.file(firma.archivo); storePassword firma.clave; keyAlias firma.alias; keyPassword firma.clave } }
     }
@@ -41,5 +42,22 @@ android {
     packaging { resources { excludes += ['META-INF/**', 'kotlin/**', '**.kotlin_builtins', 'DebugProbesKt.bin'] } }
     lint { checkReleaseBuilds false }
 }
+
+// Cada widget en las medidas que ofrece la galería (meta-data t4x3… del manifiesto): copia de su xml con otro tamaño por defecto
+tasks.register('medidas') {
+    doLast {
+        def salida = layout.buildDirectory.dir('medidas/xml').get().asFile
+        salida.mkdirs()
+        (file('src/main/AndroidManifest.xml').text =~ /@xml\/(w_[a-z]+)_(\d)x(\d)"/).each { _, w, c, f ->
+            def x = file("src/main/res/xml/${w}.xml").text
+            def min = { a -> (x =~ /minResize$a="(\d+)dp"/)[0][1] as int }
+            x = x.replaceAll(/:targetCellWidth="\d+"/, ":targetCellWidth=\"$c\"").replaceAll(/:targetCellHeight="\d+"/, ":targetCellHeight=\"$f\"")
+                .replaceAll(/:minWidth="\d+dp"/, ":minWidth=\"${Math.max(70 * (c as int) - 30, min('Width'))}dp\"")
+                .replaceAll(/:minHeight="\d+dp"/, ":minHeight=\"${Math.max(70 * (f as int) - 30, min('Height'))}dp\"")
+            new File(salida, "${w}_${c}x${f}.xml").setText(x, 'UTF-8')
+        }
+    }
+}
+preBuild.dependsOn 'medidas'
 
 dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

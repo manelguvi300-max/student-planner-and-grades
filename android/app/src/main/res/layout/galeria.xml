@@ -4,5 +4,10 @@
         <TextView android:id="@+id/titulo" style="@style/T.Titulo" android:text="@string/galeria" android:textSize="26sp" android:textStyle="bold" android:accessibilityHeading="true" />
         <TextView android:id="@+id/sub" style="@style/T.Sub" android:layout_marginTop="6dp" android:layout_marginBottom="12dp" android:maxLines="6" android:textSize="15sp" />
         <Button android:id="@+id/conectar" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginBottom="12dp" android:background="@drawable/boton" android:backgroundTint="@color/acento" android:stateListAnimator="@null" android:textAllCaps="false" android:textColor="@color/sobre_acento" android:textSize="16sp" android:visibility="gone" />
+        <LinearLayout android:id="@+id/medidas" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:background="@drawable/fondo" android:orientation="vertical" android:padding="14dp" android:visibility="gone">
+            <TextView style="@style/T.Titulo" android:text="¿Quieres apilarlos?" android:textSize="17sp" />
+            <TextView style="@style/T.Sub" android:layout_marginTop="4dp" android:maxLines="8" android:text="Para juntar varios en una pila, deben entrar con el mismo tamaño. Elige uno y luego agrégalos. Si dudas, usa 4 × 3." android:textSize="14sp" />
+            <Button android:id="@+id/medida" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:background="@drawable/boton" android:backgroundTint="@color/relleno" android:stateListAnimator="@null" android:textAllCaps="false" android:textColor="@color/tinta" android:textSize="15sp" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

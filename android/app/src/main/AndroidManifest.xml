@@ -85,57 +85,136 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- t4x3 y demás: medidas que se pueden elegir en Galeria, para apilar widgets. Los xml los genera build.gradle (tarea medidas) -->
         <receiver android:name=".Widget$Termina" android:exported="false" android:label="@string/w_termina">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_termina" />
+            <meta-data android:name="t2x2" android:resource="@xml/w_termina_2x2" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_termina_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_termina_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_termina_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_termina_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_termina_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_termina_5x4" />
         </receiver>
         <receiver android:name=".Widget$Ahora" android:exported="false" android:label="@string/w_ahora">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_ahora" />
+            <meta-data android:name="t2x2" android:resource="@xml/w_ahora_2x2" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_ahora_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_ahora_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_ahora_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_ahora_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_ahora_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_ahora_5x4" />
         </receiver>
         <receiver android:name=".Widget$Hoy" android:exported="false" android:label="@string/w_hoy">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_hoy" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_hoy_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_hoy_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_hoy_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_hoy_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_hoy_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_hoy_5x4" />
         </receiver>
         <receiver android:name=".Widget$Semana" android:exported="false" android:label="@string/w_semana">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_semana" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_semana_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_semana_4x4" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_semana_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_semana_5x4" />
         </receiver>
         <receiver android:name=".Widget$Agenda" android:exported="false" android:label="@string/w_agenda">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_agenda" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_agenda_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_agenda_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_agenda_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_agenda_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_agenda_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_agenda_5x4" />
         </receiver>
         <receiver android:name=".Widget$Cuenta" android:exported="false" android:label="@string/w_cuenta">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_cuenta" />
+            <meta-data android:name="t2x2" android:resource="@xml/w_cuenta_2x2" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_cuenta_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_cuenta_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_cuenta_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_cuenta_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_cuenta_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_cuenta_5x4" />
         </receiver>
         <receiver android:name=".Widget$Mes" android:exported="false" android:label="@string/w_mes">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_mes" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_mes_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_mes_4x4" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_mes_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_mes_5x4" />
         </receiver>
         <receiver android:name=".Widget$Promedio" android:exported="false" android:label="@string/w_promedio">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_promedio" />
+            <meta-data android:name="t2x2" android:resource="@xml/w_promedio_2x2" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_promedio_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_promedio_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_promedio_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_promedio_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_promedio_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_promedio_5x4" />
         </receiver>
         <receiver android:name=".Widget$Notas" android:exported="false" android:label="@string/w_notas">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_notas" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_notas_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_notas_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_notas_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_notas_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_notas_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_notas_5x4" />
         </receiver>
         <receiver android:name=".Widget$Faltas" android:exported="false" android:label="@string/w_faltas">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_faltas" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_faltas_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_faltas_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_faltas_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_faltas_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_faltas_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_faltas_5x4" />
         </receiver>
         <receiver android:name=".Widget$Enfoque" android:exported="false" android:label="@string/w_enfoque">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_enfoque" />
+            <meta-data android:name="t2x2" android:resource="@xml/w_enfoque_2x2" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_enfoque_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_enfoque_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_enfoque_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_enfoque_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_enfoque_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_enfoque_5x4" />
         </receiver>
         <receiver android:name=".Widget$Resumen" android:exported="false" android:label="@string/w_resumen">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_resumen" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_resumen_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_resumen_4x4" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_resumen_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_resumen_5x4" />
         </receiver>
         <receiver android:name=".Widget$Accesos" android:exported="false" android:label="@string/w_accesos">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_accesos" />
+            <meta-data android:name="t2x2" android:resource="@xml/w_accesos_2x2" />
+            <meta-data android:name="t4x2" android:resource="@xml/w_accesos_4x2" />
+            <meta-data android:name="t4x3" android:resource="@xml/w_accesos_4x3" />
+            <meta-data android:name="t4x4" android:resource="@xml/w_accesos_4x4" />
+            <meta-data android:name="t5x2" android:resource="@xml/w_accesos_5x2" />
+            <meta-data android:name="t5x3" android:resource="@xml/w_accesos_5x3" />
+            <meta-data android:name="t5x4" android:resource="@xml/w_accesos_5x4" />
         </receiver>
     </application>
 </manifest>
