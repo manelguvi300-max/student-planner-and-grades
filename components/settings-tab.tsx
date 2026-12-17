@@ -61,6 +61,18 @@ function Row({ title, note, children }: { title: string; note?: string; children
   )
 }
 
+/** Todo lo registrado en el LRS, página por página (para «Descargar mis datos»). */
+async function allActivity() {
+  const all: unknown[] = []
+  for (let url = "/api/xapi/statements"; url;) {
+    const r = await fetch(url)
+    if (!r.ok) throw new Error(String(r.status))
+    const page: { statements: unknown[]; more: string } = await r.json()
+    all.push(...page.statements); url = page.more
+  }
+  return all
+}
+
 const rowBtn = "h-9 rounded-lg border px-3 text-sm font-medium transition hover:bg-accent active:scale-95 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11"
 
 /**
@@ -68,6 +80,7 @@ const rowBtn = "h-9 rounded-lg border px-3 text-sm font-medium transition hover:
  * Para eliminar: con contraseña se pide; con Google, Better Auth exige haber entrado hace menos de un día.
  */
 function DataGroup({ userName, userEmail, onRelogin }: { userName: string; userEmail: string; onRelogin: () => void }) {
+  const { settings, set } = useSettings()
   const [dl, setDl] = useState<"idle" | "busy" | "error">("idle")
   const [open, setOpen] = useState(false)
   const [hasPassword, setHasPassword] = useState<boolean | null>(null)
@@ -78,7 +91,7 @@ function DataGroup({ userName, userEmail, onRelogin }: { userName: string; userE
   async function download() {
     setDl("busy")
     try {
-      const file = { app: "Mi semestre", exportado: new Date().toISOString(), cuenta: { nombre: userName, correo: userEmail }, datos: await getPlannerData(), amigos: await refreshSocial().catch(() => null) }
+      const file = { app: "Mi semestre", exportado: new Date().toISOString(), cuenta: { nombre: userName, correo: userEmail }, datos: await getPlannerData(), amigos: await refreshSocial().catch(() => null), actividad: await allActivity().catch(() => null) }
       const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }))
       Object.assign(document.createElement("a"), { href: url, download: `mi-semestre-mis-datos-${new Date().toLocaleDateString("en-CA")}.json` }).click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -107,6 +120,9 @@ function DataGroup({ userName, userEmail, onRelogin }: { userName: string; userE
 
   return (
     <Group title="Tus datos" delay={195}>
+      <Row title="Registro de actividad" note="Anota cuándo completas eventos, agregas notas y estudias en Enfoque. Se guarda con un código anónimo, sin títulos, materias ni valores.">
+        <Seg label="Registro de actividad" value={settings.activity} onChange={(v) => set("activity", v)} options={[{ value: "on", label: "Sí" }, { value: "off", label: "No" }]} />
+      </Row>
       <Row title="Descargar mis datos" note={dl === "error" ? undefined : "Un archivo con todo lo que guardaste en tu cuenta"}>
         <button type="button" onClick={download} disabled={dl === "busy"} className={cn(rowBtn, "inline-flex items-center gap-1.5")}>
           {dl === "busy" && <Loader2 aria-hidden className="size-4 animate-spin" />}{dl === "busy" ? "Preparando…" : "Descargar"}

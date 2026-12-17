@@ -21,6 +21,7 @@ import { useToast } from "@/components/toast"
 import { CountUp } from "@/components/ui/count-up"
 import { getSubject, subjectVars, resolveDone, minutesToLabel, minutesToTime, timeToMinutes, allKinds, findKind, KIND_COLORS, type KindColor, PLAN_KIND, type EventKind, type Subject, type Exam as SavedExam } from "@/lib/horario-data"
 import { useSettings } from "@/lib/settings"
+import { trackDone } from "@/lib/actividad"
 import { downloadIcs, googleCalendarUrl, type IcsEvent } from "@/lib/ics"
 import { PlanTag } from "@/components/amigos-parts"
 import { addDays, occurrences, type Plan } from "@/lib/social"
@@ -386,7 +387,9 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
   const extras = exam.plan ? [] : [exam.group === "grupal" ? "En grupo" : "", exam.weight > 0 ? `vale ${exam.weight} %` : ""].filter(Boolean)
 
   return (
-    <div className={cn("flex bg-card transition-opacity sm:overflow-hidden sm:rounded-xl sm:border sm:shadow-[var(--card-shadow)]", exam.done && "opacity-75")}>
+    // content-visibility: las que están fuera de la pantalla no se calculan ni se pintan hasta acercarse (abrir la agenda con
+    // muchos eventos cuesta menos de la mitad en un celular sencillo). El alto estimado evita saltos al desplazar.
+    <div className={cn("flex [contain-intrinsic-block-size:auto_4.65rem] [content-visibility:auto] bg-card transition-opacity sm:overflow-hidden sm:rounded-xl sm:border sm:shadow-[var(--card-shadow)]", exam.done && "opacity-75")}>
       <button type="button" onClick={onEdit} data-ver={exam.id} aria-label={`${exam.plan ? "Ver plan" : "Editar"}: ${title}${overdue ? " (atrasado)" : ""}`}
         className="lift relative flex min-w-0 flex-1 items-stretch gap-3 py-3 pl-3 pr-1 text-left lg:gap-4 lg:pl-4">
         <span className="flex w-12 shrink-0 justify-center pt-0.5 max-sm:hidden lg:w-14">
@@ -710,7 +713,8 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
     toast(`Evento «${exam.title || getSubject(subjects, exam.subjectId)?.name || findKind(kinds, exam.kind).name}» eliminado.`, () => setExams((prev) => [...prev, saved]))
   }
   const toggleDone = (id: string) => {
-    const done = !exams.find((e) => e.id === id)?.done
+    const ev = exams.find((e) => e.id === id), done = !ev?.done
+    if (ev && done) trackDone(id, ev.kind)
     setExams((prev) => prev.map((e) => (e.id === id ? { ...e, done } : e)))
   }
 

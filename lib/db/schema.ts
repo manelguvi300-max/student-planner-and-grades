@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, jsonb, integer, primaryKey, index } from "drizzle-orm/pg-core"
+import { pgTable, text, timestamp, boolean, jsonb, integer, bigserial, primaryKey, index } from "drizzle-orm/pg-core"
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -124,3 +124,12 @@ export const pushDevice = pgTable("push_device", {
   auth: text("auth").notNull(),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
 }, (t) => [index("push_device_user_idx").on(t.userId)])
+
+/** LRS: actividades de aprendizaje en formato xAPI. `actor` es un código anónimo (lib/xapi.ts), no el id de la cuenta. */
+export const xapiStatement = pgTable("xapi_statement", {
+  seq: bigserial("seq", { mode: "number" }).notNull(), // orden de llegada, para pasar de página
+  actor: text("actor").notNull(),
+  id: text("id").notNull(),
+  statement: jsonb("statement").notNull(),
+  stored: timestamp("stored", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.actor, t.id] }), index("xapi_statement_actor_idx").on(t.actor, t.seq)])

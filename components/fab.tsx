@@ -11,9 +11,10 @@ export function Fab({ label, onClick, disabled }: { label: string; onClick: () =
   // como en Gmail o Drive: al bajar por la lista se aparta para no tapar filas, y vuelve en cuanto se sube
   const [away, setAway] = useState(false)
   useEffect(() => {
-    let last = window.scrollY
+    let last = -1 // se toma con el primer desplazamiento: leerla al montar obliga a calcular toda la página
     const onScroll = () => {
       const y = window.scrollY
+      if (last < 0) last = y
       if (Math.abs(y - last) < 8) return
       setAway(y > last && y > 80)
       last = y

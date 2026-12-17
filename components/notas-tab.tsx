@@ -15,6 +15,7 @@ import { useSheetBack } from "@/lib/use-sheet-back"
 import { cn, fmt as fmtN, numFmt, reveal, revealFromUrl } from "@/lib/utils"
 import { useWide } from "@/lib/use-wide"
 import { useSettings } from "@/lib/settings"
+import { trackGrade } from "@/lib/actividad"
 import {
   PASSING_GRADE,
   GLOBAL_CONFIG_KEY,
@@ -112,6 +113,7 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
     const sid = quick.subjectId
     const g: Grade = { id: crypto.randomUUID(), ...v }
     setGrades((prev) => ({ ...prev, [sid]: [...(prev[sid] ?? []), g] }))
+    trackGrade(g.id)
     setQuick((q) => ({ ...q, open: false }))
     if (hiddenSubjects.includes(sid)) onToggleHidden(sid)
     setExpanded((prev) => ({ ...prev, [sid]: true }))
@@ -287,7 +289,9 @@ function SubjectGrades({
     if (editing) {
       setGrades((prev) => ({ ...prev, [subjectId]: (prev[subjectId] ?? []).map((g) => (g.id === editing.id ? { ...g, ...v } : g)) }))
     } else {
-      setGrades((prev) => ({ ...prev, [subjectId]: [...(prev[subjectId] ?? []), { id: crypto.randomUUID(), ...v }] }))
+      const id = crypto.randomUUID()
+      setGrades((prev) => ({ ...prev, [subjectId]: [...(prev[subjectId] ?? []), { id, ...v }] }))
+      trackGrade(id)
     }
     setSheet((s) => ({ ...s, open: false }))
   }

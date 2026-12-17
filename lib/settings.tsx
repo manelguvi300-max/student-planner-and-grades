@@ -25,6 +25,8 @@ export type Settings = {
   accent: Accent
   /** Promedio del semestre: "creditos" = cada materia pesa según sus créditos (sin créditos cuenta como 1); "simple" = todas igual */
   average: "creditos" | "simple"
+  /** Registro de actividad de estudio en el LRS (lib/actividad.ts). Apagado hasta que la persona lo active. */
+  activity: "off" | "on"
   /** Colores propios para las materias, además de la paleta */
   customColors: ColorSwatch[]
 }
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   eventDone: "eventos",
   accent: "indigo",
   average: "creditos",
+  activity: "off",
   customColors: [],
 }
 

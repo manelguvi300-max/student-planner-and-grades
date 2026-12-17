@@ -6,6 +6,7 @@ import { LogoMark } from "@/app/components/logo-mark"
 import { CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Contact, Users, Pencil, ChevronRight, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react"
 import { clearOfflineCache } from "@/components/sw-register"
 import { useAvisos } from "@/lib/use-avisos"
+import { setTracking, trackStudy } from "@/lib/actividad"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { HoyTab } from "@/components/hoy-tab"
 import { COLORS_PALETTE, NO_HIDDEN, SETTINGS_ACCOUNT_KEY, addStudy, planFromConfigs, studyFromConfigs, withSettings, withStudy, withStudyGoal, type HiddenMap } from "@/lib/horario-data"
@@ -207,11 +208,14 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
     else { synced.current = here; setSubjectConfigs((prev) => withSettings(prev, settings)) } // cambió aquí
   }, [loaded, settings, accountSettings, replaceSettings, setSubjectConfigs])
 
+  useEffect(() => { if (loaded) setTracking(settings.activity === "on") }, [loaded, settings.activity])
+
   // Modo enfoque: cada sesión suma sus minutos al registro del día
   const logStudy = useCallback((subjectId: string, minutes: number) => {
     const d = new Date()
     const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
     setSubjectConfigs((prev) => withStudy(prev, addStudy(studyFromConfigs(prev), day, subjectId, minutes)))
+    trackStudy(minutes)
   }, [setSubjectConfigs])
   const focus = useFocus(logStudy)
   // «Armar horario» (desde el PDF de la universidad) vive dentro de Horario; se abre desde ahí o desde Hoy
@@ -230,12 +234,19 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   const openPlan = (w: PlanWindow) => setPlanWin({ open: true, w })
   const closeCode = () => setCodeWin((c) => c && { ...c, open: false })
   const importSchedule: ImportSchedule = (pack, mode, from, links, semester) => {
-    const before = { subjects, classes }
-    const put = (p: typeof before) => { setSubjects(p.subjects); setClasses(p.classes) }
+    const put = (p: { subjects: typeof subjects; classes: typeof classes }) => { setSubjects(p.subjects); setClasses(p.classes) }
+    // "clean": se van tus materias que no vienen en el horario, con todo lo suyo (igual que al eliminar una materia)
+    const gone = new Set(mode === "clean" ? subjects.filter((s) => !Object.values(links).includes(s.id)).map((s) => s.id) : [])
+    const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([id]) => !gone.has(id)))
+    const before = { subjects, classes, grades, exams, absences, configs: Object.fromEntries(Object.entries(subjectConfigs).filter(([id]) => gone.has(id))) }
     closeCode()
     setPlanning(false)
-    const undo = semester ? createSemester(semester, mergeSchedule({ subjects: [], classes: [] }, pack, "replace", COLORS_PALETTE)) : () => put(before)
-    if (!semester) put(mergeSchedule(before, pack, mode, COLORS_PALETTE, links))
+    const undo = semester ? createSemester(semester, mergeSchedule({ subjects: [], classes: [] }, pack, "replace", COLORS_PALETTE)) : () => {
+      put(before)
+      if (gone.size) { setGrades(before.grades); setExams(before.exams); setAbsences(before.absences); setSubjectConfigs((prev) => ({ ...prev, ...before.configs })) }
+    }
+    if (!semester) put(mergeSchedule({ subjects: subjects.filter((s) => !gone.has(s.id)), classes }, pack, mode === "add" ? "add" : "replace", COLORS_PALETTE, links))
+    if (gone.size) { setGrades(keep); setExams((p) => p.filter((e) => !gone.has(e.subjectId))); setAbsences((p) => p.filter((a) => !gone.has(a.subjectId))); setSubjectConfigs(keep) }
     setTimeout(() => go("horario"), 250) // la ventana retira su entrada del historial al cerrarse: se navega después
     toast(semester ? `Creaste ${semester} con el horario de ${from}.` : `Copiaste el horario de ${from}.`, undo)
   }
@@ -355,10 +366,12 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   // antes de pintar la sección nueva, para que no se vea un instante en la posición de la anterior
   useLayoutEffect(() => {
     if (shownView.current === view) return
+    const from = scrollOf.current[shownView.current] ?? 0
     shownView.current = view
     // con ?ver= la sección lleva ella misma al elemento pedido (revealFromUrl): no se interfiere
     if (new URLSearchParams(window.location.search).has("ver")) return
     const target = scrollOf.current[view] ?? 0
+    if (!target && !from) return // ya está arriba: moverla obligaría a calcular la página entera dos veces
     window.scrollTo(0, target)
     if (target === 0) return
     // Durante un cuadro la sección anterior sigue encima de la nueva (las pestañas la quitan después) y la nueva

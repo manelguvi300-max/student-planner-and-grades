@@ -73,7 +73,8 @@ function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
   return (
     <TabsPrimitive.Panel
       data-slot="tabs-content"
-      className={cn("flex-1 text-sm outline-none", className)}
+      // la sección que sale desaparece de una vez: si no, queda encima de la nueva hasta que acaban sus animaciones
+      className={cn("flex-1 text-sm outline-none data-ending-style:hidden", className)}
       {...props}
     />
   )

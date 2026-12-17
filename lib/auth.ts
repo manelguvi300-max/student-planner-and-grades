@@ -1,10 +1,14 @@
 import { betterAuth } from "better-auth"
 import { eq } from "drizzle-orm"
 import { db, pool } from "@/lib/db"
-import { plannerData } from "@/lib/db/schema"
+import { plannerData, xapiStatement } from "@/lib/db/schema"
+import { actorOf } from "@/lib/xapi"
 
-// Los datos académicos (planner_data) no cuelgan de la cuenta con una llave foránea: se borran a mano con ella.
-const deletePlanner = async (u: { id: string }) => { await db.delete(plannerData).where(eq(plannerData.userId, u.id)) }
+// Los datos académicos (planner_data) y el registro de actividad no cuelgan de la cuenta con una llave foránea: se borran a mano con ella.
+const deletePlanner = async (u: { id: string }) => {
+  await db.delete(plannerData).where(eq(plannerData.userId, u.id))
+  await db.delete(xapiStatement).where(eq(xapiStatement.actor, actorOf(u.id)))
+}
 
 export const auth = betterAuth({
   database: pool,

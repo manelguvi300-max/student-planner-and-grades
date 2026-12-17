@@ -44,7 +44,8 @@ function CodeBox({ code, message }: { code: string | null; message: string }) {
   )
 }
 
-export type ImportSchedule = (pack: SchedulePack, mode: "add" | "replace", from: string, links: Links, /** Crea este semestre y lo pone ahí, sin tocar el actual */ semester?: string) => void
+/** "clean" es "replace" y además borra tus materias que no vienen en el horario recibido, con sus notas, faltas y eventos. */
+export type ImportSchedule = (pack: SchedulePack, mode: "add" | "replace" | "clean", from: string, links: Links, /** Crea este semestre y lo pone ahí, sin tocar el actual */ semester?: string) => void
 
 const PX = 30 // alto de una hora: una semana corriente cabe sin desplazarse
 /** La semana del horario recibido, con sus horas a escala. Tocar una clase muestra sus datos completos debajo. */
@@ -177,18 +178,21 @@ function CopySchedule({ found, subjects, semesters, hasClasses, onImport }: { fo
   })
   const { pack, from } = found
   const [links, setLinks] = useState(() => matchSubjects(subjects, pack.subjects))
+  const [asking, setAsking] = useState(false)
+  const others = subjects.filter((s) => !Object.values(links).includes(s.id)) // tus materias que no vienen en este horario
   const name = firstName(from.name)
   if (!pack.classes.length) return <p className="rounded-xl bg-muted p-4 text-muted-foreground">{name} todavía no tiene clases en su horario.</p>
   const loose = pack.subjects.filter((s) => !pack.classes.some((c) => c.subjectId === s.id))
   const current = semesters.list.find((s) => s.id === semesters.activeId)?.name ?? "tu semestre"
   const modes = [
     ["add", `Sumarlo a ${current}`, "Las materias que ya tienes toman estas horas y las nuevas se agregan. Lo demás no cambia."],
-    ...(hasClasses ? [["replace", `Reemplazar mis clases de ${current}`, "Tus materias, notas y faltas no se borran."] as const] : []),
+    ...(hasClasses ? [["replace", `Reemplazar mis clases de ${current}`, others.length ? "Te preguntamos qué hacer con las materias que ya tenías." : "Tus notas y faltas no se borran."] as const] : []),
     ["new", "Agregarlo como semestre nuevo", `${current} queda guardado como está y puedes volver cuando quieras.`],
   ] as const
   function submit(e: React.FormEvent) {
     e.preventDefault()
     if (mode === "new") onImport(pack, "replace", name, links, semester.trim())
+    else if (mode === "replace" && others.length) setAsking(true)
     else onImport(pack, mode, name, links)
   }
   return (
@@ -202,7 +206,7 @@ function CopySchedule({ found, subjects, semesters, hasClasses, onImport }: { fo
       {subjects.length > 0 && (
         <div role="radiogroup" aria-label="Cómo copiarlo" className="divide-y overflow-hidden rounded-xl border">
           {modes.map(([v, title, sub]) => (
-            <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)} className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/60">
+            <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => { setMode(v); setAsking(false) }} className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/60">
               <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", mode === v ? "border-brand" : "border-input")}>{mode === v && <span className="size-2.5 animate-pop rounded-full bg-brand" />}</span>
               <span className="min-w-0"><span className="block font-medium">{title}</span><span className="block text-xs text-muted-foreground">{sub}</span></span>
             </button>
@@ -216,7 +220,20 @@ function CopySchedule({ found, subjects, semesters, hasClasses, onImport }: { fo
           </div>
         : subjects.length > 0 && <Equivalences pack={pack} subjects={subjects} links={links} setLinks={setLinks} />}
       <div className="sheet-actions">
-        <Button type="submit" className="h-11 w-full" disabled={mode === "new" ? !semester.trim() : Object.values(links).every((v) => v === "skip")}>{mode === "new" ? "Crear semestre" : "Copiar a mi horario"}</Button>
+        {asking && others.length > 0 ? (
+          <div role="group" aria-labelledby="copy-ask" className="animate-fade-in space-y-3">
+            <div>
+              <p id="copy-ask" className="font-semibold">{others.length === 1 ? `¿Borrar también ${others[0].name}?` : `¿Borrar también tus otras ${others.length} materias?`}</p>
+              <p className="text-sm text-muted-foreground">{others.length > 1 && `${others.slice(0, 3).map((s) => s.name).join(", ")}${others.length > 3 ? ` y ${others.length - 3} más` : ""}. `}Si {others.length === 1 ? "la borras, se va" : "las borras, se van"} con sus notas, faltas y eventos.</p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {/* el foco pasa a la opción que no borra nada */}
+              <Button type="button" autoFocus className="h-11" onClick={() => onImport(pack, "replace", name, links)}>No, conservar{others.length === 1 ? "la" : "las"}</Button>
+              <Button type="button" variant="destructive" className="h-11" onClick={() => onImport(pack, "clean", name, links)}>Sí, borrar{others.length === 1 ? "la" : "las"}</Button>
+              <Button type="button" variant="ghost" className="h-11 sm:col-span-2" onClick={() => setAsking(false)}>Cancelar</Button>
+            </div>
+          </div>
+        ) : <Button type="submit" className="h-11 w-full" disabled={mode === "new" ? !semester.trim() : Object.values(links).every((v) => v === "skip")}>{mode === "new" ? "Crear semestre" : "Copiar a mi horario"}</Button>}
       </div>
     </form>
   )
