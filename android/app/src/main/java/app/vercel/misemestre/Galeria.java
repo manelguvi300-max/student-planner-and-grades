@@ -11,7 +11,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.format.DateFormat;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -19,7 +18,8 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.Date;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /** Elegir widgets y agregarlos con un toque. Recibe de la web la clave de este celular (lib/android.ts). */
@@ -27,6 +27,7 @@ public class Galeria extends Activity {
     /** Medidas para apilar: la clave es el meta-data de cada widget en el manifiesto; null, la original. */
     private static final String[] MEDIDAS = {null, "t2x2", "t4x2", "t4x3", "t4x4", "t5x2", "t5x3", "t5x4"};
     private boolean puede;
+    private final List<Runnable> rotulos = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle b) {
@@ -43,13 +44,24 @@ public class Galeria extends Activity {
             ((TextView) v.findViewById(R.id.titulo)).setText(nombre);
             ((TextView) v.findViewById(R.id.sub)).setText(getResources().getIdentifier("d_" + Widget.nombre(k).toLowerCase(Locale.ROOT), "string", getPackageName()));
             Button a = v.findViewById(R.id.agregar);
-            a.setContentDescription("Agregar " + nombre + " a la pantalla de inicio");
+            // los que ya están puestos se distinguen de un vistazo
+            rotulos.add(() -> {
+                boolean ya = m.getAppWidgetIds(i.provider).length > 0;
+                v.findViewById(R.id.puesto).setVisibility(ya ? View.VISIBLE : View.GONE);
+                a.setText(ya ? "Agregar otro" : "Agregar a la pantalla de inicio");
+                a.setContentDescription((ya ? "Agregar otro: " : "Agregar a la pantalla de inicio: ") + nombre);
+            });
             a.setVisibility(puede ? View.VISIBLE : View.GONE);
             a.setOnClickListener(x -> m.requestPinAppWidget(i.provider, null, null));
             cuerpo.addView(v);
         }
         findViewById(R.id.conectar).setOnClickListener(x -> {
-            startActivity(Vista.abrir(this, Datos.conectado(this) ? "hoy" : Vista.CONECTAR));
+            startActivity(Vista.abrir(this, Vista.CONECTAR).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            finish();
+        });
+        // Abierta desde la app, debajo está la app tal como se dejó: basta con cerrar. Si no, se abre
+        findViewById(R.id.volver).setOnClickListener(x -> {
+            if (isTaskRoot()) startActivity(Vista.abrir(this, "hoy"));
             finish();
         });
         if (Build.VERSION.SDK_INT >= 28) {
@@ -60,9 +72,17 @@ public class Galeria extends Activity {
         recibir(getIntent());
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        rotular();
+        findViewById(R.id.cuerpo).postDelayed(this::rotular, 1200); // al aceptar, la pantalla de inicio tarda un momento en ponerlo
+    }
+    private void rotular() { for (Runnable r : rotulos) r.run(); }
+
     private SharedPreferences ajustes() { return getSharedPreferences("galeria", MODE_PRIVATE); }
     private static String legible(String t) { return t == null ? "Original" : t.substring(1).replace("x", " × "); }
-    private void rotularMedida() { ((Button) findViewById(R.id.medida)).setText("Tamaño: " + legible(ajustes().getString("medida", null))); }
+    private void rotularMedida() { ((Button) findViewById(R.id.medida)).setText("Tamaño al agregarlos: " + legible(ajustes().getString("medida", null)).toLowerCase(Locale.ROOT)); }
 
     private boolean admite(Class<?> k, String t) {
         try { return getPackageManager().getReceiverInfo(new ComponentName(this, k), PackageManager.GET_META_DATA).metaData.containsKey(t); }
@@ -109,11 +129,9 @@ public class Galeria extends Activity {
         Modelo m = Datos.leer(this);
         boolean con = Datos.conectado(this);
         estado(!con ? "Conecta tu cuenta para que muestren tu semestre." : m == null ? "No pudimos traer tus datos. Se intentará de nuevo cuando haya internet."
-            : "Conectado" + (m.nombre.isEmpty() ? "" : " como " + m.nombre) + ". Actualizado a las " + DateFormat.getTimeFormat(this).format(new Date(Datos.bajado(this))) + ". "
-                + (puede ? "Toca uno para agregarlo; después, mantenlo pulsado para moverlo o cambiarle el tamaño." : "Para agregarlos, mantén pulsada la pantalla de inicio, entra a Widgets y busca Mi semestre."));
-        Button b = findViewById(R.id.conectar);
-        b.setText(con ? "Volver a la app" : "Conectar mi cuenta");
-        b.setVisibility(View.VISIBLE);
+            : puede ? "Elige los que quieras. Ya puestos, mantén pulsado uno para moverlo o cambiarle el tamaño."
+            : "Para agregarlos, mantén pulsada la pantalla de inicio, entra a Widgets y busca Mi semestre.");
+        findViewById(R.id.conectar).setVisibility(con ? View.GONE : View.VISIBLE);
     }
 
     private void estado(String s) { ((TextView) findViewById(R.id.sub)).setText(s); }

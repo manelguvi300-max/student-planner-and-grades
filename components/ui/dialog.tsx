@@ -76,7 +76,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/45 duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-black/45 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -216,9 +216,9 @@ function DialogContent({
         onFocus={(e) => { onFocus?.(e); setEnterHint(e.currentTarget, e.target) }}
         onKeyDown={(e) => { onKeyDown?.(e); enterToNext(e.currentTarget, e) }}
         className={cn(
-          "fixed z-50 grid w-full grid-cols-[minmax(0,1fr)] gap-4 bg-popover p-4 [--sheet-pb:1rem] max-sm:[--sheet-pb:max(1rem,env(safe-area-inset-bottom))] text-sm text-popover-foreground ring-1 ring-border float outline-none duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 " +
+          "fixed z-50 grid w-full grid-cols-[minmax(0,1fr)] gap-4 bg-popover p-4 [--sheet-pb:1rem] max-sm:[--sheet-pb:max(1rem,env(safe-area-inset-bottom))] text-sm text-popover-foreground ring-1 ring-border float outline-none duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 " +
             // móvil: hoja inferior que sube desde abajo
-            "max-sm:inset-x-0 max-sm:bottom-[var(--kb,0px)] max-sm:max-h-[min(92dvh,calc(var(--vvh,100dvh)-1.5rem))] max-sm:scroll-pt-4 max-sm:scroll-pb-24 max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:duration-[380ms] max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:data-open:fade-in-100 max-sm:data-closed:fade-out-100 max-sm:rounded-t-xl max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:data-open:slide-in-from-bottom-full max-sm:data-closed:slide-out-to-bottom-full " +
+            "max-sm:inset-x-0 max-sm:bottom-[var(--kb,0px)] max-sm:max-h-[min(92dvh,calc(var(--vvh,100dvh)-1.5rem))] max-sm:scroll-pt-4 max-sm:scroll-pb-24 max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:duration-[260ms] max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:data-open:fade-in-100 max-sm:data-closed:fade-out-100 max-sm:rounded-t-xl max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:data-open:slide-in-from-bottom-full max-sm:data-closed:slide-out-to-bottom-full " +
             // tablet / PC: diálogo centrado con zoom suave
             "sm:top-1/2 sm:left-1/2 sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:data-open:zoom-in-[0.98] sm:data-closed:zoom-out-[0.98]",
           className
@@ -234,10 +234,10 @@ function DialogContent({
         {guard && (
           <AlertDialog.Root open={guard.asking} onOpenChange={(o) => { if (!o) guard.keep() }}>
             <AlertDialog.Portal>
-              <AlertDialog.Backdrop forceRender className="fixed inset-0 z-[60] bg-black/55 duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
+              <AlertDialog.Backdrop forceRender className="fixed inset-0 z-[60] bg-black/55 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
               {/* al seguir editando, el foco vuelve a la ventana y no a la caja de texto: en el celular saldría el teclado */}
               <AlertDialog.Popup initialFocus={keepRef} finalFocus={popupRef}
-                className="float fixed top-1/2 left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-xs -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-xl bg-popover p-5 text-center text-popover-foreground ring-1 ring-border outline-none duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
+                className="float fixed top-1/2 left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-xs -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-xl bg-popover p-5 text-center text-popover-foreground ring-1 ring-border outline-none duration-150 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
                 <span aria-hidden className="grid size-14 place-items-center rounded-full bg-warning/15 text-warning"><TriangleAlert className="size-7" /></span>
                 <AlertDialog.Title className="mt-3 text-lg font-semibold">¿Salir sin guardar?</AlertDialog.Title>
                 <AlertDialog.Description className="mt-1 text-muted-foreground">Lo que cambiaste en esta ventana se va a perder.</AlertDialog.Description>

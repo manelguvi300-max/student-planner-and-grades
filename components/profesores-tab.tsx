@@ -81,7 +81,7 @@ export function ProfesoresTab({ semesters, teachers, setTeachers, subjects, setS
     const ids = list.map((t) => t.id)
     setTeachers((prev) => [...prev, ...list.filter((t) => !prev.some((x) => x.id === t.id))])
     close()
-    toast(list.length === 1 ? `${list[0].name} ya está en este semestre.` : `${list.length} profesores importados.`, () => {
+    toast(list.length === 1 ? `Agregaste a ${list[0].name}.` : `Agregaste ${list.length} profesores.`, () => {
       setTeachers((prev) => prev.filter((t) => !ids.includes(t.id)))
       setSubjects((prev) => prev.map((s) => (s.teacherIds?.some((x) => ids.includes(x)) ? { ...s, teacherIds: s.teacherIds.filter((x) => !ids.includes(x)) } : s)))
     })

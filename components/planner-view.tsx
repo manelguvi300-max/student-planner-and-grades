@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import { normalizeSettings, useSettings } from "@/lib/settings"
 import { useKeyboard } from "@/lib/use-keyboard"
 import { APK, enAndroid } from "@/lib/android"
+import { useAppVieja } from "@/lib/use-app-vieja"
 import { cn, reducedMotion } from "@/lib/utils"
 
 // Cada pestaña se descarga aparte (la primera carga pesa menos) y el resto se precarga en segundo plano al quedar libre el navegador.
@@ -359,6 +360,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   useEffect(() => { if (loaded) setAndroid(enAndroid()) }, [loaded])
 
   const inSettings = tab === "ajustes"
+  const appVieja = useAppVieja()
   // el engranaje del móvil vuelve a la vista desde la que se abrió Ajustes
   const beforeSettings = useRef("hoy")
   if (!inSettings) beforeSettings.current = tab
@@ -529,10 +531,11 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
             <button
               type="button"
               onClick={() => go(inSettings ? beforeSettings.current : "ajustes")}
-              aria-label={inSettings ? "Cerrar ajustes" : "Tu cuenta y ajustes"}
+              aria-label={inSettings ? "Cerrar ajustes" : `Tu cuenta y ajustes${appVieja ? ", hay una versión nueva de la app" : ""}`}
               aria-pressed={inSettings}
-              className="grid size-11 shrink-0 place-items-center rounded-full"
+              className="relative grid size-11 shrink-0 place-items-center rounded-full"
             >
+              {appVieja && !inSettings && <span aria-hidden className="absolute right-0.5 top-0.5 z-10 size-3 rounded-full bg-brand ring-2 ring-background" />}
               <span className={cn("grid size-9 place-items-center overflow-hidden rounded-full text-sm font-semibold ring-2 transition", inSettings ? "ring-brand" : "ring-transparent")}>
                 {userImage && !imgFailed
                   // eslint-disable-next-line @next/next/no-img-element

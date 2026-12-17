@@ -11,6 +11,9 @@ import { useSettings } from "@/lib/settings"
 import { useSheetBack } from "@/lib/use-sheet-back"
 import { cn, fmt } from "@/lib/utils"
 
+/** Opciones que casi no se tocan: texto discreto con 44 px de área, al final de la vista. */
+export const QUIET = "flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
+
 const MAX_CREDITS = 20
 const cr = (n: number) => `${n} ${n === 1 ? "crédito" : "créditos"}`
 
@@ -116,10 +119,9 @@ export function MateriasVisibles({ where, subjects, hidden, onToggle, note }: {
   if (!subjects.length) return null
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="lift flex min-h-13 w-full items-center gap-3 rounded-xl border bg-card px-4 py-2 text-left">
-        <Eye aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 font-medium">Mostrar u ocultar<span className="max-sm:sr-only"> materias</span></span>
-        <span className="shrink-0 text-sm text-muted-foreground">{off.length ? `${off.length} ${off.length === 1 ? "oculta" : "ocultas"}` : "Se ven todas"}</span>
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={cn(QUIET, "mx-auto")}>
+        <Eye aria-hidden className="size-4 shrink-0" />
+        <span>Mostrar u ocultar materias{off.length > 0 && <span className="font-medium text-foreground"> · {off.length} {off.length === 1 ? "oculta" : "ocultas"}</span>}</span>
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto sm:max-w-md">

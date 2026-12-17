@@ -16,6 +16,8 @@ export type Settings = {
   motion: "full" | "reduced"
   rowHeight: "compact" | "normal" | "roomy"
   weekStart: "mon" | "sun"
+  /** Con qué vista abre el Horario en el celular */
+  scheduleView: "dia" | "semana"
   startTab: TabKey
   /** Eventos de la agenda que cuentan como hechos al pasar su hora (salvo que los desmarques): "auto" = todos;
    *  "eventos" = exámenes, reuniones y demás, pero no tareas ni entregas; "manual" = solo al marcarlos */
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motion: "full",
   rowHeight: "normal",
   weekStart: "mon",
+  scheduleView: "dia",
   startTab: "hoy",
   eventDone: "eventos",
   accent: "indigo",

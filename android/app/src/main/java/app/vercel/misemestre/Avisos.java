@@ -8,10 +8,13 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 
+import androidx.browser.trusted.Token;
+import androidx.browser.trusted.TokenStore;
 import androidx.browser.trusted.TrustedWebActivityCallbackRemote;
 
 import com.google.androidbrowserhelper.trusted.DelegationService;
 import com.google.androidbrowserhelper.trusted.NotificationUtils;
+import com.google.androidbrowserhelper.trusted.TwaProviderPicker;
 
 /**
  * Chrome le pregunta a este servicio si la web puede mostrar avisos, y muestra los que llegan como de esta app.
@@ -25,6 +28,19 @@ public class Avisos extends DelegationService {
         return canal == null ? c.getSystemService(NotificationManager.class).areNotificationsEnabled() : NotificationUtils.areNotificationsEnabled(c, canal);
     }
     static int estado(Context c, String canal) { return puede(c, canal) ? 0 : 2; } // 0 permitido, 1 bloqueado, 2 pregunta
+
+    /**
+     * La app solo le contesta al navegador que la abrió, y lo tiene anotado. Al borrar sus datos esa nota se pierde, Chrome pregunta
+     * en ese mismo instante, y con un rechazo deja de tratar la web como parte de la app: después, el permiso fallaba sin preguntar.
+     * Sin nota, vale el navegador con el que la app se abriría.
+     */
+    @Override
+    public TokenStore getTokenStore() {
+        TokenStore t = super.getTokenStore();
+        String navegador = t.load() == null ? TwaProviderPicker.pickProvider(getPackageManager()).provider : null;
+        if (navegador != null) t.store(Token.create(navegador, getPackageManager()));
+        return t;
+    }
 
     @Override
     public Bundle onExtraCommand(String orden, Bundle datos, TrustedWebActivityCallbackRemote r) {

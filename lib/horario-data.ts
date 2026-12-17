@@ -513,9 +513,18 @@ export const fmtHours = (n: number) => numFmt("es-CO", { maximumFractionDigits: 
 /** ¿Tiene la materia su propia regla? (los datos con `mode` y sin `custom` vienen de cuando cada materia se configuraba sola). */
 export const hasOwnRule = (cfg?: SubjectConfig) => cfg?.custom ?? cfg?.mode !== undefined
 
-/** La regla que sigue una materia si no tiene una propia: la general, o ninguna (solo conteo) si es una actividad. */
+/** ¿Alguna materia de este semestre (o de uno archivado) ya tiene horas o regla? */
+const faltasConfigured = (configs: Record<string, SubjectConfig>): boolean =>
+  Object.entries(configs).some(([k, c]) => !k.startsWith("__") && (c.directHours || c.blockHours || c.weeklyHours || hasOwnRule(c))) ||
+  Object.values(configs[SEMESTERS_KEY]?.semesters?.archive ?? {}).some((a) => faltasConfigured(a.subjectConfigs ?? {}))
+
+/**
+ * La regla que sigue una materia si no tiene una propia: la general, o ninguna (solo conteo) si es una actividad.
+ * Quien no ha configurado nada empieza en «máximo fijo», sin cálculos; quien ya puso horas o reglas sin tocar la general
+ * sigue con el cálculo de siempre (undefined). Al guardar algo, Faltas deja escrita la general para que no cambie sola.
+ */
 export const generalRule = (s: Subject | undefined, configs: Record<string, SubjectConfig>): SubjectConfig | undefined =>
-  s?.extra ? { mode: "none" } : configs[GLOBAL_CONFIG_KEY]
+  s?.extra ? { mode: "none" } : configs[GLOBAL_CONFIG_KEY] ?? (faltasConfigured(configs) ? undefined : { mode: "manual" })
 
 /**
  * Regla efectiva de una materia: la suya si tiene regla propia, si no la global.

@@ -5,7 +5,7 @@ import { ArrowLeft, Bell, CalendarDays, Check, ChevronRight, LayoutGrid, LogOut,
 import { ACCENTS, DEFAULT_SETTINGS, useSettings, type Settings } from "@/lib/settings"
 import { minutesToLabel } from "@/lib/horario-data"
 import { cn } from "@/lib/utils"
-import { DescargarApp } from "@/components/app-android"
+import { ActualizarApp, DescargarApp } from "@/components/app-android"
 import { OtherApps } from "@/components/other-apps"
 import { InvitameCafe } from "@/components/invitame-cafe"
 import { clearOfflineCache } from "@/components/sw-register"
@@ -259,6 +259,11 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
           <Row title="Formato de hora" note={`Así se ven: ${t(14 * 60 + 30)}`}>
             <Seg label="Formato de hora" value={settings.timeFormat} onChange={(v) => set("timeFormat", v)} options={[{ value: "24h", label: "24 h" }, { value: "12h", label: "12 h" }]} />
           </Row>
+          <div className="sm:hidden">
+            <Row title="Al abrir Horario, ver" note="Solo en el celular. Dentro de Horario puedes cambiar cuando quieras.">
+              <Seg label="Al abrir Horario, ver" value={settings.scheduleView} onChange={(v) => set("scheduleView", v)} options={[{ value: "dia", label: "Día" }, { value: "semana", label: "Semana" }]} />
+            </Row>
+          </div>
           <Row title="La semana empieza en">
             <Seg label="Inicio de semana" value={settings.weekStart} onChange={(v) => set("weekStart", v)} options={[{ value: "mon", label: "Lunes" }, { value: "sun", label: "Domingo" }]} />
           </Row>
@@ -353,6 +358,8 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
               <p className="truncate text-sm text-muted-foreground">{userEmail || "Sin correo"}</p>
             </div>
           </div>
+
+          <ActualizarApp />
 
           <nav aria-label="Secciones de Ajustes">
             <ul className={cardList}>

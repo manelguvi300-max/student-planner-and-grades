@@ -19,7 +19,6 @@ import { useSheetBack } from "@/lib/use-sheet-back"
 import { Fab } from "@/components/fab"
 import { autoFocusText, cn, fmtDate, revealFromUrl } from "@/lib/utils"
 import { useToast } from "@/components/toast"
-import { CountUp } from "@/components/ui/count-up"
 import { getSubject, subjectVars, resolveDone, minutesToLabel, minutesToTime, timeToMinutes, allKinds, findKind, KIND_COLORS, type KindColor, PLAN_KIND, type EventKind, type Subject, type Exam as SavedExam } from "@/lib/horario-data"
 import { useSettings } from "@/lib/settings"
 import { trackDone } from "@/lib/actividad"
@@ -393,7 +392,7 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
     <div className={cn("flex [contain-intrinsic-block-size:auto_4.65rem] [content-visibility:auto] bg-card transition-opacity sm:overflow-hidden sm:rounded-xl sm:border sm:shadow-[var(--card-shadow)]", exam.done && "opacity-75")}>
       <button type="button" onClick={onEdit} data-ver={exam.id} aria-label={`${exam.plan ? "Ver plan" : "Editar"}: ${title}${overdue ? " (atrasado)" : ""}`}
         className="lift relative flex min-w-0 flex-1 items-stretch gap-3 py-3 pl-3 pr-1 text-left lg:gap-4 lg:pl-4">
-        <span className="flex w-12 shrink-0 justify-center pt-0.5 max-sm:hidden lg:w-14">
+        <span className="flex w-12 shrink-0 justify-center pt-0.5 whitespace-nowrap max-sm:hidden lg:w-14 h12:w-20">
           {time
             ? <span className="num text-sm font-semibold">{time}</span>
             : <span aria-hidden className="grid size-8 place-items-center rounded-md" style={{ background: tint(kind.color, 18), color: KIND_COLORS[kind.color] }}><Icon className="size-4" /></span>}
@@ -405,7 +404,6 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
             {overdue && <span className="text-destructive">venció el {fmtDate(dateOf(exam.date))} · </span>}
             {showDate && !overdue && <span className="text-foreground/80">{fmtDate(dateOf(exam.date))} · </span>}
             {time && !overdue && <span className="num text-foreground/80 sm:hidden">{time} · </span>}
-            <Icon aria-hidden className="mr-1 inline size-3.5 -translate-y-px" style={{ color: KIND_COLORS[kind.color] }} />
             {what}
             {extras.length > 0 && <span className="max-sm:hidden"> · {extras.join(" · ")}</span>}
             {exam.notes?.trim() && <StickyNote className="ml-1.5 inline size-3.5 -translate-y-px" aria-label="Tiene notas" />}
@@ -756,10 +754,6 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
 
   const coming = visible.filter((e) => e.date >= todayStr && !e.done)
   const pending = coming.filter((e) => !e.plan) // un plan no es algo por entregar
-  const next = coming[0]
-  const weekCount = coming.filter((e) => daysUntil(e.date) < 7).length
-  const own = visible.filter((e) => !e.plan)
-  const doneCount = own.filter((e) => e.done).length
 
   // franja de la semana: hoy + 6 días
   const stripDays: StripDay[] = Array.from({ length: 7 }, (_, i) => {
@@ -875,32 +869,11 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
           )}
           <Button size="sm" onClick={() => openNew()} className="hidden md:inline-flex"><Plus className="size-4" />Nuevo evento</Button>
         </div>
-        <p className="w-full text-muted-foreground">{subtitle}</p>
+        <p className="w-full text-muted-foreground max-lg:sr-only">{subtitle}</p>
       </div>
 
-      {/* En PC, resumen y próximos 7 días uno al lado del otro; en móvil y tablet la franja queda fija arriba */}
+      {/* Los próximos 7 días; en móvil y tablet la franja queda fija arriba */}
       <div className="contents lg:flex lg:gap-4 lg:empty:hidden">
-        {viewMode === "list" && own.length > 0 && (
-          <div className="surface hidden flex-1 flex-col justify-center rounded-xl border bg-card p-4 lg:flex">
-            <div className="grid grid-cols-3 gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">Próximo</p>
-                <p className="truncate text-lg font-semibold leading-tight">{next ? dueLabel(daysUntil(next.date)) : "—"}</p>
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">Esta semana</p>
-                <p className="text-lg font-semibold leading-tight"><CountUp value={weekCount} /></p>
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">Hechos</p>
-                <p className="text-lg font-semibold leading-tight"><CountUp value={doneCount} /><span className="text-sm font-normal text-muted-foreground"> de {own.length}</span></p>
-              </div>
-            </div>
-            <div role="progressbar" aria-label="Eventos hechos" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={own.length} className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="bar-fill h-full rounded-full bg-success" style={{ width: `${(doneCount / own.length) * 100}%` }} />
-            </div>
-          </div>
-        )}
         {viewMode === "list" && visible.length > 0 && <WeekStrip days={stripDays} active={activeDay} onPick={jumpTo} />}
       </div>
 
@@ -980,9 +953,8 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
                       </button>
                     </h3>
                   ) : (
-                    <h3 id={`ag-${p.key}`} className="flex items-baseline gap-2 border-b px-1 pb-1.5 text-muted-foreground">
-                      <span className="font-semibold">{p.title}</span><span className="tabular-nums">{plural(n)}</span>
-                    </h3>
+                    // la franja de arriba ya dice que son los próximos 7 días
+                    <h3 id={`ag-${p.key}`} className={p.key === "semana" ? "sr-only" : "px-1 font-semibold text-muted-foreground"}>{p.title}</h3>
                   )}
                   {!folded && p.groups.map(daySection)}
                 </section>

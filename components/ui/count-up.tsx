@@ -1,25 +1,30 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef } from "react"
 import { fmt, reducedMotion } from "@/lib/utils"
 
-/** Número que cuenta desde 0 al aparecer y hasta su nuevo valor cuando cambia (con movimiento reducido muestra el valor final de una vez). */
+/**
+ * Número que cuenta desde 0 al aparecer y hasta su nuevo valor cuando cambia (con movimiento reducido muestra el valor final de una vez).
+ * Escribe directo en el texto, sin volver a dibujar el componente en cada cuadro: va a la velocidad de la pantalla sin cargar el equipo.
+ */
 export function CountUp({ value, decimals = 0, className = "" }: { value: number; decimals?: number; className?: string }) {
-  const [v, setV] = useState(0)
+  const el = useRef<HTMLSpanElement>(null)
   const from = useRef(0)
-  useEffect(() => {
-    if (reducedMotion() || from.current === value) { setV(value); from.current = value; return }
-    const start = performance.now()
+  useLayoutEffect(() => {
+    const text = el.current?.firstChild
     const a = from.current
-    let raf = 0
+    if (!text || reducedMotion() || a === value) { from.current = value; return }
+    const show = (n: number) => { from.current = n; text.nodeValue = fmt(n, decimals) }
+    let raf = 0, start = 0
     const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / 700)
-      setV(a + (value - a) * (1 - Math.pow(1 - p, 3)))
+      start ||= t
+      const p = Math.min(1, (t - start) / 400)
+      show(p < 1 ? a + (value - a) * (1 - Math.pow(1 - p, 3)) : value)
       if (p < 1) raf = requestAnimationFrame(tick)
-      else from.current = value
     }
+    show(a)
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [value])
-  return <span className={`num ${className}`}>{fmt(v, decimals)}</span>
+    return () => { cancelAnimationFrame(raf); text.nodeValue = fmt(value, decimals) }
+  }, [value, decimals])
+  return <span ref={el} className={`num ${className}`}>{fmt(value, decimals)}</span>
 }

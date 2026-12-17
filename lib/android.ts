@@ -4,12 +4,18 @@ import { conectarWidgets, desconectarWidgets } from "@/app/actions/widgets"
 export const ANDROID_ID = "app.vercel.misemestre"
 /** El instalador que se descarga de la web: copia de android/app/build/outputs/apk/release/app-release.apk */
 export const APK = "/mi-semestre.apk"
+/** La versión de ese instalador: la misma de android/app/build.gradle (lo comprueba lib/android.check.ts) */
+export const VERSION = { codigo: 5, nombre: "1.4" }
+/** Con la versión en el nombre, el celular no lo confunde con uno que ya había bajado */
+export const ARCHIVO = `mi-semestre-${VERSION.nombre}.apk`
 /** Clase que esconde la descarga dentro de la app y en iPhone; la marca la pone app/layout.tsx antes de pintar */
 export const SIN_APK = "[[data-sin-apk]_&]:hidden"
 const KEY = "ms.widgets" // id de la clave de este celular, para quitarla al cerrar sesión
 
 /** ¿Está abierta dentro de la app de Android? Lo anota el script de app/layout.tsx al entrar (la dirección cambia al iniciar sesión). */
 export const enAndroid = () => { try { return sessionStorage.getItem("ms.android") === "1" } catch { return false } }
+/** ¿Hay una versión más nueva que la de este celular? La app dice la suya al abrir (?app=5); hasta la 1.3 decían 1 o nada. */
+export const appVieja = () => { try { return enAndroid() && Number(localStorage.getItem("ms.app") || 1) < VERSION.codigo } catch { return false } }
 export const widgetsConectados = () => { try { return !!localStorage.getItem(KEY) } catch { return false } }
 
 // con `package` el mensaje solo lo puede recibir nuestra app, aunque otra declare el mismo esquema

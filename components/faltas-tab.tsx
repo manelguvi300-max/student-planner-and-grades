@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
-import { AlertTriangle, BookOpen, CalendarDays, Calculator, Check, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, Clock, EyeOff, Hash, Pencil, PenLine, Plus, SlidersHorizontal, Trash2 } from "lucide-react"
+import { AlertTriangle, BookOpen, CalendarDays, Calculator, Check, ChevronDown, CircleAlert, CircleDashed, Clock, EyeOff, Hash, Pencil, PenLine, Plus, SlidersHorizontal, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -20,9 +20,8 @@ import { useToast } from "@/components/toast"
 import { Fab } from "@/components/fab"
 import { SubjectPicker } from "@/components/subject-picker"
 import { FieldGroup, FieldRow, BARE } from "@/components/ui/field-group"
-import { ColorDot, MateriasVisibles } from "@/components/materias-opciones"
+import { ColorDot, MateriasVisibles, QUIET } from "@/components/materias-opciones"
 import { useWide } from "@/lib/use-wide"
-import { Ring } from "@/components/ui/ring"
 import {
   todayIndex,
   type Subject, type Absence, type ClassSession, type SubjectConfig, type AbsenceMode, type AbsenceUnit,
@@ -58,7 +57,7 @@ function describeRule(rule: SubjectConfig | undefined) {
   const mode = rule?.mode ?? "calc"
   const hours = rule?.unit === "hours"
   if (mode === "none") return "solo contar, sin máximo"
-  if (mode === "manual") return rule?.maxAbsences !== undefined ? `máximo ${fh(rule.maxAbsences)} ${hours ? "h" : plural(rule.maxAbsences, "falta", "faltas")}` : "máximo fijo"
+  if (mode === "manual") return rule?.maxAbsences !== undefined ? `máximo ${fh(rule.maxAbsences)} ${hours ? "h" : plural(rule.maxAbsences, "falta", "faltas")}` : "máximo fijo, sin escribir todavía"
   const pct = rule?.percent ?? DEFAULT_PERCENT
   return hours
     ? `el ${pct} % de las horas de clase, contado en horas`
@@ -66,12 +65,11 @@ function describeRule(rule: SubjectConfig | undefined) {
 }
 
 type Tone = "bad" | "warn" | "ok" | "none"
-const RING: Record<Tone, string> = { bad: "text-destructive", warn: "text-warning", ok: "text-success", none: "" }
-const TONE: Record<Tone, { icon: React.ComponentType<{ className?: string }>; text: string; iconClass?: string }> = {
+const TONE: Record<Tone, { icon?: React.ComponentType<{ className?: string }>; text: string }> = {
   bad: { icon: CircleAlert, text: "font-medium text-destructive" },
   warn: { icon: AlertTriangle, text: "font-medium text-warning" },
-  ok: { icon: CheckCircle2, text: "text-muted-foreground", iconClass: "text-success" },
-  none: { icon: CircleDashed, text: "text-muted-foreground" },
+  ok: { text: "text-muted-foreground" },
+  none: { text: "text-muted-foreground" },
 }
 
 export function FaltasTab({ subjects, absences, classes, setAbsences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoMaterias }: Props) {
@@ -97,8 +95,9 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
   const [draftBlock, setDraftBlock] = useState(String(DEFAULT_BLOCK_HOURS))
   const [draftPercent, setDraftPercent] = useState(String(DEFAULT_PERCENT))
   const [draftMax, setDraftMax] = useState("")
-  // Diálogo para escribir de una vez las horas de clase de todas las materias que no las tienen
-  const [bulk, setBulk] = useState<Record<string, { h: string; b: string }> | null>(null)
+  const [justMax, setJustMax] = useState(false) // el diálogo de una materia solo pide su máximo
+  // Diálogo para escribir de una vez el máximo (u horas de clase) de todas las materias que no lo tienen
+  const [bulk, setBulk] = useState<Record<string, { h: string; b: string; m: string }> | null>(null)
   const [ruleInit, setRuleInit] = useState("")
   // «Atrás» en el celular cierra estas ventanas (si tienen cambios, primero pregunta)
   useSheetBack(dialog.open, () => setDialog((d) => ({ ...d, open: false })))
@@ -110,9 +109,18 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
   // la regla de la que parte cada materia cuando no tiene una propia
   const baseOf = (id: string) => generalRule(subjects.find((s) => s.id === id), subjectConfigs)
   const scopeBase = baseOf(dialog.scope)
+  // máximo a mano y sin uno general: cada materia escribe el suyo (así empieza quien no ha configurado nada)
+  const startRule = generalRule(undefined, subjectConfigs)
+  const byMax = startRule?.mode === "manual" && startRule.maxAbsences === undefined
   const uid = useId()
 
   const toggleExpanded = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
+
+  // El orden se fija al abrir Faltas: así una materia no salta de lugar mientras le anotas faltas
+  const [rank] = useState(() => Object.fromEntries(subjects.map((s) => {
+    const st = absenceStatus(subjectConfigs[s.id], generalRule(s, subjectConfigs), absences.filter((a) => a.subjectId === s.id))
+    return [s.id, st.cancelled ? 0 : st.atRisk ? 1 : st.limit !== null ? 2 : 3]
+  })))
 
   // Al llegar desde Hoy (?ver=<materia>): abre esa materia y la resalta. Una sola vez (en desarrollo React repite los efectos).
   const opened = useRef(false)
@@ -152,14 +160,17 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
     setSubjectConfigs((prev) => {
       const next = { ...prev[id], ...patch }
       for (const k of Object.keys(next) as (keyof SubjectConfig)[]) if (next[k] === undefined) delete next[k]
-      return { ...prev, [id]: next }
+      // sin regla general guardada se deja escrita la que se estaba usando: si no, configurar una materia cambiaría las demás
+      return { ...(startRule && !globalCfg ? { [GLOBAL_CONFIG_KEY]: startRule } : {}), ...prev, [id]: next }
     })
 
   function openRule(scope: string) {
-    const own = scope === "global" ? globalCfg : subjectConfigs[scope]
-    const custom = scope !== "global" && hasOwnRule(own)
-    const rule = scope === "global" || custom ? own : baseOf(scope) // sin regla propia, se parte de la general
+    const own = scope === "global" ? startRule : subjectConfigs[scope]
+    const ask = scope !== "global" && !hasOwnRule(own) && byMax && !subjects.find((s) => s.id === scope)?.extra
+    const custom = ask || (scope !== "global" && hasOwnRule(own))
+    const rule = scope === "global" || (custom && !ask) ? own : baseOf(scope) // sin regla propia, se parte de la general
     setDialog({ open: true, scope })
+    setJustMax(ask)
     setDraftCustom(custom)
     setDraftMode(rule?.mode ?? "calc")
     setDraftUnit(rule?.unit ?? "classes")
@@ -226,7 +237,8 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
     )
   }
 
-  const visible = subjects.filter((s) => !hiddenSubjects.includes(s.id)).sort((a, b) => Number(!!a.extra) - Number(!!b.extra)) // actividades al final
+  // lo perdido o en riesgo primero, las actividades al final
+  const visible = subjects.filter((s) => !hiddenSubjects.includes(s.id)).sort((a, b) => Number(!!a.extra) - Number(!!b.extra) || (rank[a.id] ?? 3) - (rank[b.id] ?? 3))
   const hiddenList = subjects.filter((s) => hiddenSubjects.includes(s.id))
   function hide(s: Subject) {
     onToggleHidden(s.id)
@@ -240,27 +252,32 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
   const sts = visible.map(statusOf)
   const lostN = sts.filter((st) => st.cancelled).length
   const riskN = sts.filter((st) => st.atRisk).length
-  const unset = visible.filter((_, i) => sts[i].needsHours)
-  const head =
-    lostN || riskN
-      ? { icon: lostN ? CircleAlert : AlertTriangle, iconClass: lostN ? "text-destructive" : "text-warning",
-          title: [lostN ? `${lostN} ${plural(lostN, "perdida", "perdidas")}` : "", riskN ? `${riskN} en riesgo` : ""].filter(Boolean).join(" · ") }
-      : sts.some((st) => st.limit !== null)
-        ? { icon: CheckCircle2, iconClass: "text-success", title: "Vas bien: ninguna en riesgo" }
-        : { icon: Hash, iconClass: "text-muted-foreground", title: "Tus faltas" }
+  const unset = visible.filter((_, i) => sts[i].needsHours || (sts[i].mode === "manual" && sts[i].limit === null))
+  // Todo lo que hay que saber, en un título y una línea; si aún no hay ningún límite, lo primero es ponerlo
+  const setup = unset.length > 0 && !sts.some((st) => st.limit !== null)
+  const head = setup ? "¿Cuántas faltas puedes tener?"
+    : lostN ? `${lostN} ${plural(lostN, "materia perdida", "materias perdidas")}`
+    : riskN ? `${riskN} ${plural(riskN, "materia", "materias")} en riesgo`
+    : sts.some((st) => st.limit !== null) ? "Vas bien con tus faltas" : "Tus faltas"
   const visibleAbs = absences.filter((a) => visible.some((s) => s.id === a.subjectId)).length
 
   function openBulk() {
     setBulk(Object.fromEntries(unset.map((s) => {
       const c = subjectConfigs[s.id]
-      return [s.id, { h: "", b: String(c?.blockHours ?? c?.weeklyHours ?? globalBlock) }]
+      return [s.id, { h: "", b: String(c?.blockHours ?? c?.weeklyHours ?? globalBlock), m: "" }]
     })))
   }
   function saveBulk() {
     if (!bulk) return
     let n = 0
     for (const [id, v] of Object.entries(bulk)) {
-      const h = num(v.h), b = num(v.b)
+      const h = num(v.h), b = num(v.b), m = num(v.m)
+      if (byMax) {
+        if (!Number.isInteger(m) || m < 0) continue
+        n++
+        patchConfig(id, { custom: true, mode: "manual", unit: "classes", maxAbsences: m })
+        continue
+      }
       if (!(h > 0)) continue
       n++
       patchConfig(id, { directHours: h, ...(b > 0 && b !== globalBlock ? { blockHours: b, weeklyHours: undefined } : {}) })
@@ -294,6 +311,10 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
     return { cls: c, subject, level, marked, past: c.endTime <= nowMin, unit: st.unit }
   })
 
+  // un solo aviso: la clase de hoy que menos aguanta otra falta
+  const pend = items.filter((i) => !i.marked && !i.past)
+  const alert = pend.find((i) => i.level === "block") ?? pend.find((i) => i.level === "last")
+
   function markToday(i: (typeof items)[number]) {
     const hours = i.unit === "hours" ? Math.round(((i.cls.endTime - i.cls.startTime) / 60) * 100) / 100 : undefined
     addAbsence(i.subject, { subjectId: i.subject.id, date: todayStr, ...(hours ? { hours } : {}) })
@@ -318,18 +339,10 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
     const hd = config?.directHours
     const bodyId = `faltas-${where}-${subject.id}`
 
-    // estado en palabras y con ícono (el color solo acompaña)
-    let tone: Tone, status: string
-    if (st.needsHours) { tone = "none"; status = "Falta saber tu límite" }
-    else if (limit === null || remaining === null) { tone = "none"; status = `${count} ${plural(count, "falta", "faltas")} · sin máximo` }
-    else if (cancelled) { tone = "bad"; status = "Perdida por faltas" }
-    else {
-      // lo usado y el máximo ya están en el anillo («5/6»); aquí, lo que importa: cuánto queda
-      tone = atRisk ? "warn" : "ok"
-      status = remaining === 0 ? "Ya no te quedan faltas"
-        : hoursUnit ? `Te ${remaining === 1 ? "queda" : "quedan"} ${fh(remaining)} h`
-        : `Te ${remaining === 1 ? "queda 1 falta" : `quedan ${remaining} faltas`}`
-    }
+    // Debajo del nombre, lo que llevas; a la derecha, lo que importa: cuánto te queda. Ícono y color, solo si algo va mal.
+    const tone: Tone = limit === null || remaining === null ? "none" : cancelled ? "bad" : atRisk ? "warn" : "ok"
+    const status = limit === null ? `${count === 0 ? "Sin faltas" : `${count} ${plural(count, "falta", "faltas")}`}${st.mode === "none" ? "" : " · sin límite aún"}`
+      : `${tone === "bad" ? "Perdida · " : tone === "warn" ? "En riesgo · " : ""}${fh(used)} de ${u(limit)}${hoursUnit ? "" : ` ${plural(limit, "falta", "faltas")}`}`
     const t = TONE[tone]
 
     // de dónde sale el máximo, en una frase
@@ -359,25 +372,21 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 font-semibold leading-snug hyphens-auto">{subject.name}</span>
               <span className={cn("mt-0.5 block text-sm sm:truncate", t.text)}>
-                <t.icon aria-hidden className={cn("mr-1.5 inline size-4 align-[-3px]", t.iconClass)} />{status}
+                {t.icon && <t.icon aria-hidden className="mr-1.5 inline size-4 align-[-3px]" />}{status}
               </span>
             </span>
-            {limit !== null && !st.needsHours && (
-              // el anillo se llena a medida que gastas las faltas permitidas
-              <Ring value={limit > 0 ? used / limit : used > 0 ? 1 : 0} size={46} stroke={4} className={RING[tone]}>
-                <span className="num text-xs font-semibold">
-                  <span className="sr-only">Usadas </span>{fh(used)}
-                  {/* «2/9» si cabe; en horas o con números largos, solo lo usado (el texto de al lado dice el resto) */}
-                  {!hoursUnit && `${used}/${limit}`.length <= 4 && <span className="text-muted-foreground">/{limit}</span>}
-                </span>
-              </Ring>
+            {remaining !== null && !cancelled && (
+              <span className={cn("shrink-0 text-right leading-none", tone === "warn" && "text-warning")}>
+                <span className="num block text-xl font-semibold">{u(remaining)}</span>
+                <span className={cn("mt-1 block text-xs", tone !== "warn" && "text-muted-foreground")}>{remaining === 1 ? "queda" : "quedan"}</span>
+              </span>
             )}
-            <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-muted-foreground transition-transform duration-300", isExpanded && "rotate-180")} />
+            <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-muted-foreground transition-transform duration-200", isExpanded && "rotate-180")} />
           </button>
         </h3>
 
         {/* Cuerpo plegable; cerrado no recibe foco (inert). Solo lo del día a día: anotar y ver las faltas. */}
-        <div id={bodyId} inert={!isExpanded} className={cn("grid transition-[grid-template-rows] duration-300 ease-in-out", isExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+        <div id={bodyId} inert={!isExpanded} className={cn("grid transition-[grid-template-rows] duration-200 ease-out-soft", isExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
           <div className="overflow-hidden">
             <div className="space-y-4 border-t p-4">
               {/* Una marca por cada falta permitida; las que pasan del máximo, aparte y en rojo */}
@@ -394,6 +403,12 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
               )}
               {explain && <p className="text-sm text-muted-foreground">{explain}</p>}
 
+              {st.mode === "manual" && limit === null && (
+                <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 py-2 pr-2 pl-3">
+                  <p className="text-sm">¿Cuántas faltas puedes tener?</p>
+                  <Button size="sm" variant="outline" onClick={() => openRule(subject.id)} className="h-11 shrink-0 px-4">Poner máximo</Button>
+                </div>
+              )}
               {/* Sin horas no hay límite: un solo paso, en su ventana */}
               {st.needsHours && (
                 <div className="flex flex-col gap-3 rounded-lg bg-muted/60 p-3">
@@ -460,59 +475,41 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
 
   return (
     <div className="space-y-6">
-      {/* 1. Cómo vas en todas, en una línea; la regla queda detrás de un botón */}
-      <section className="surface rounded-xl border bg-card">
-        <div className="flex items-center gap-3 py-2 pr-2 pl-4">
-          <head.icon aria-hidden className={cn("size-5 shrink-0", head.iconClass)} />
-          <h2 className="min-w-0 flex-1 py-1 font-semibold leading-snug">
-            {head.title}
-            <span className="font-normal text-muted-foreground"> · {visibleAbs === 0 ? "sin faltas anotadas" : `${visibleAbs} ${plural(visibleAbs, "falta", "faltas")}`}</span>
-          </h2>
-          <Button variant="ghost" onClick={() => openRule("global")} className="h-11 shrink-0 px-3 text-muted-foreground" aria-label="Regla de faltas">
-            <SlidersHorizontal className="size-4" /><span className="max-sm:sr-only">Regla</span>
-          </Button>
-        </div>
-        {/* Aviso pequeño: toda la fila es el botón */}
-        {unset.length > 0 && (
-          <button type="button" onClick={openBulk} className="lift flex min-h-11 w-full items-center gap-2 rounded-b-xl border-t py-2 pr-3 pl-4 text-left text-sm text-muted-foreground">
-            <CircleDashed aria-hidden className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1">
-              {unset.length === visible.length ? "Falta saber cuántas faltas puedes tener" : `Falta el límite de ${unset.length} ${plural(unset.length, "materia", "materias")}`}
-              {": "}<span className="font-medium text-foreground">escribe sus horas de clase</span>
-            </span>
-            <ChevronRight aria-hidden className="size-4 shrink-0" />
-          </button>
-        )}
+      {/* 1. Cómo vas en todas: solo texto, es lo primero que se lee */}
+      <section>
+        <h2 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-balance">
+          {!setup && lostN > 0 && <CircleAlert aria-hidden className="size-6 shrink-0 text-destructive" />}
+          {!setup && !lostN && riskN > 0 && <AlertTriangle aria-hidden className="size-6 shrink-0 text-warning" />}
+          {head}
+        </h2>
+        <p className="mt-1 text-muted-foreground">
+          {setup ? (byMax ? "Escríbelo una vez y verás cuántas te quedan en cada materia." : "Escribe las horas de clase de cada materia y verás cuántas te quedan.")
+            : [lostN > 0 && riskN > 0 && `${riskN} más en riesgo`, visibleAbs === 0 ? "Sin faltas anotadas" : `${visibleAbs} ${plural(visibleAbs, "falta anotada", "faltas anotadas")} en total`].filter(Boolean).join(" · ")}
+        </p>
+        {setup && <Button onClick={openBulk} className="mt-4 h-11 px-5 max-sm:w-full">{byMax ? "Poner mis máximos" : "Escribir horas de clase"}</Button>}
       </section>
 
-      {/* 2. Hoy: tus clases con un botón para anotar la falta (y quitarla si te equivocaste) */}
+      {/* 2. Hoy: un toque en la clase a la que faltaste la anota; otro la quita */}
       {now && items.length > 0 && (
-        <section aria-labelledby={`${uid}-hoy`} className="surface rounded-xl border bg-card px-4 pt-3 pb-1 sm:px-5">
-          <h2 id={`${uid}-hoy`} className="font-semibold">¿Faltaste hoy?</h2>
-          <ul className="stagger divide-y divide-border/60">
-            {items.map((i) => {
-              const warn = i.marked || i.past ? null
-                : i.level === "block" ? { text: "Una falta más y la pierdes", cls: "text-destructive" }
-                : i.level === "last" ? { text: "Sería tu última falta", cls: "text-warning" } : null
-              return (
-                <li key={i.cls.id} className="flex min-h-14 items-center gap-3 py-2">
-                  <span aria-hidden className="w-1 self-stretch rounded-full" style={{ background: i.subject.border }} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{i.subject.name}</span>
-                    <span className="block text-sm text-muted-foreground">
-                      <span className="num">{label(i.cls.startTime)}–{label(i.cls.endTime)}</span>
-                      {warn && <span className={cn("font-medium", warn.cls)}> · {warn.text}</span>}
-                    </span>
-                  </span>
-                  <Button variant="outline" aria-pressed={i.marked} onClick={() => (i.marked ? unmarkToday(i) : markToday(i))}
-                    aria-label={i.marked ? `Quitar la falta de hoy en ${i.subject.name}` : `Falté hoy a ${i.subject.name}`}
-                    className={cn("h-11 shrink-0 px-3", i.marked && "border-transparent bg-success/15 text-success hover:bg-success/25 hover:text-success")}>
-                    {i.marked ? <><Check aria-hidden className="size-4 animate-pop" />Anotada</> : "Falté"}
-                  </Button>
-                </li>
-              )
-            })}
-          </ul>
+        <section aria-labelledby={`${uid}-hoy`}>
+          <h3 id={`${uid}-hoy`} className="text-sm"><span className="font-medium">¿Faltaste hoy?</span> <span className="text-muted-foreground">Toca la clase.</span></h3>
+          <div className="mt-2 grid grid-cols-2 gap-2 tight:grid-cols-1 sm:flex sm:flex-wrap">
+            {items.map((i) => (
+              <button key={i.cls.id} type="button" aria-pressed={i.marked} onClick={() => (i.marked ? unmarkToday(i) : markToday(i))}
+                aria-label={i.marked ? `Quitar la falta de hoy en ${i.subject.name}` : `Falté hoy a ${i.subject.name}, ${label(i.cls.startTime)}`}
+                className={cn("flex h-11 max-w-full items-center gap-2 rounded-lg border px-3 text-sm transition-colors sm:max-w-64",
+                  i.marked ? "border-transparent bg-foreground font-medium text-background" : "border-input hover:bg-foreground/5")}>
+                {i.marked ? <Check aria-hidden className="size-4 shrink-0" /> : <ColorDot s={i.subject} />}
+                <span className="min-w-0 truncate">{i.subject.name}</span>
+                {seen[i.subject.id] > 0 && <span className="num shrink-0 text-xs">{label(i.cls.startTime)}</span>}
+              </button>
+            ))}
+          </div>
+          {alert && (
+            <p className={cn("mt-2 flex items-start gap-2 text-sm font-medium", alert.level === "block" ? "text-destructive" : "text-warning")}>
+              <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />{alert.level === "block" ? `Si faltas a ${alert.subject.name}, la pierdes.` : `En ${alert.subject.name} solo puedes faltar una vez más.`}
+            </p>
+          )}
         </section>
       )}
 
@@ -523,7 +520,12 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
         <div className="stagger space-y-4">{visible.filter((_, i) => i % 2 === 1).map((s) => renderCard(s, "d"))}</div>
       </div>}
 
-      <MateriasVisibles where="Faltas" subjects={subjects} hidden={hiddenSubjects} onToggle={onToggleHidden} note="Apaga las que no quieras ver aquí. Sus faltas siguen guardadas." />
+      {/* 4. Lo que casi no se toca: solo texto, al final */}
+      <div className="flex flex-col items-center sm:flex-row sm:justify-center sm:gap-x-4 sm:*:mx-0!">
+        {!setup && unset.length > 0 && <button type="button" onClick={openBulk} className={QUIET}><CircleDashed aria-hidden className="size-4" />Poner el límite de {unset.length} {plural(unset.length, "materia", "materias")}</button>}
+        <button type="button" onClick={() => openRule("global")} className={QUIET}><SlidersHorizontal aria-hidden className="size-4" />Regla para todas</button>
+        <MateriasVisibles where="Faltas" subjects={subjects} hidden={hiddenSubjects} onToggle={onToggleHidden} note="Apaga las que no quieras ver aquí. Sus faltas siguen guardadas." />
+      </div>
 
       <Fab label="Anotar falta" onClick={() => setSheet({ open: true, subjectId: visible.length === 1 ? visible[0].id : "", fixed: false })} />
       <AbsenceSheet
@@ -537,17 +539,25 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
         onSave={saveSheet}
       />
 
-      {/* Diálogo: horas de clase de todas las materias que no las tienen, de una vez */}
-      <Dialog open={bulk !== null} dirty={!!bulk && Object.values(bulk).some((v) => v.h.trim() !== "")} onOpenChange={(o) => { if (!o) setBulk(null) }}>
+      {/* Diálogo: el máximo (u horas de clase) de todas las materias que no lo tienen, de una vez */}
+      <Dialog open={bulk !== null} dirty={!!bulk && Object.values(bulk).some((v) => (v.h + v.m).trim() !== "")} onOpenChange={(o) => { if (!o) setBulk(null) }}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle>Horas de clase</DialogTitle>
+            <DialogTitle>{byMax ? "Máximo de faltas" : "Horas de clase"}</DialogTitle>
             <DialogDescription>
-              Búscalas en el programa de cada materia (a veces dice «horas de trabajo directo» o HD). Puedes dejar alguna vacía y completarla después.
+              {byMax ? "Cuántas veces puedes faltar a cada materia. Deja vacías las que no sepas."
+                : "Búscalas en el programa de cada materia (a veces dice «horas de trabajo directo» o HD). Puedes dejar alguna vacía y completarla después."}
             </DialogDescription>
           </DialogHeader>
           <ul className="divide-y">
-            {bulk && unset.filter((s) => bulk[s.id]).map((s) => (
+            {bulk && byMax && unset.filter((s) => bulk[s.id]).map((s) => (
+              <li key={s.id} className="flex min-h-15 items-center gap-3 py-2">
+                <Label htmlFor={`${uid}-bm-${s.id}`} className="min-w-0 flex-1 text-base leading-snug font-medium"><ColorDot s={s} /><span className="min-w-0">{s.name}</span></Label>
+                <Input id={`${uid}-bm-${s.id}`} inputMode="numeric" placeholder="Ej.: 4" aria-label={`Máximo de faltas en ${s.name}`} value={bulk[s.id].m}
+                  onChange={(e) => setBulk((b) => b && { ...b, [s.id]: { ...b[s.id], m: e.target.value.replace(/\D/g, "").slice(0, 3) } })} className="num h-11 w-24 text-center text-base" />
+              </li>
+            ))}
+            {bulk && !byMax && unset.filter((s) => bulk[s.id]).map((s) => (
               <li key={s.id} className="space-y-2 py-3">
                 <p className="flex items-start gap-2 font-medium leading-snug">
                   <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: s.border }} />{s.name}
@@ -602,7 +612,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
               </div>
             )}
 
-            {!isGlobalScope && (
+            {!isGlobalScope && !justMax && (
               <div className="space-y-1.5">
                 <Label id={`${uid}-which`}>Qué regla usa</Label>
                 <div role="radiogroup" aria-labelledby={`${uid}-which`} className="grid gap-2">
@@ -624,7 +634,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
 
             {(isGlobalScope || draftCustom) && (
               <>
-                <div role="radiogroup" aria-label="Cómo se fija el máximo de faltas" className="grid gap-2">
+                {!justMax && <div role="radiogroup" aria-label="Cómo se fija el máximo de faltas" className="grid gap-2">
                   {MODES.map((m) => (
                     <button
                       key={m.value}
@@ -644,10 +654,10 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
                       </span>
                     </button>
                   ))}
-                </div>
+                </div>}
 
                 {/* Contar en clases enteras o en horas */}
-                {draftMode !== "none" && (
+                {draftMode !== "none" && !justMax && (
                   <div className="space-y-1.5">
                     <Label>Contar las faltas en</Label>
                     <div role="radiogroup" aria-label="Contar las faltas en" className="grid grid-cols-2 gap-1 rounded-lg border bg-muted/30 p-1">
@@ -699,6 +709,12 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
                   </div>
                 )}
               </>
+            )}
+
+            {justMax && (
+              <button type="button" onClick={() => setJustMax(false)} className="-my-2 flex min-h-11 items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground">
+                <SlidersHorizontal aria-hidden className="size-4" />Otras formas de contar
+              </button>
             )}
 
             {/* El resultado, en una frase */}

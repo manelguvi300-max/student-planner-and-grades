@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/fondo" android:clipToPadding="false" android:fitsSystemWindows="true">
     <LinearLayout android:id="@+id/cuerpo" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
-        <TextView android:id="@+id/titulo" style="@style/T.Titulo" android:text="@string/galeria" android:textSize="26sp" android:textStyle="bold" android:accessibilityHeading="true" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="-10dp" android:gravity="center_vertical" android:minHeight="48dp">
+            <ImageButton android:id="@+id/volver" android:layout_width="48dp" android:layout_height="48dp" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="Volver a la app" android:src="@drawable/ic_volver" />
+            <TextView android:id="@+id/titulo" style="@style/T.Titulo" android:layout_marginStart="4dp" android:text="@string/galeria" android:textSize="24sp" android:textStyle="bold" android:accessibilityHeading="true" />
+        </LinearLayout>
         <TextView android:id="@+id/sub" style="@style/T.Sub" android:layout_marginTop="6dp" android:layout_marginBottom="12dp" android:maxLines="6" android:textSize="15sp" />
-        <Button android:id="@+id/conectar" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginBottom="12dp" android:background="@drawable/boton" android:backgroundTint="@color/acento" android:stateListAnimator="@null" android:textAllCaps="false" android:textColor="@color/sobre_acento" android:textSize="16sp" android:visibility="gone" />
-        <LinearLayout android:id="@+id/medidas" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:background="@drawable/fondo" android:orientation="vertical" android:padding="14dp" android:visibility="gone">
-            <TextView style="@style/T.Titulo" android:text="¿Quieres apilarlos?" android:textSize="17sp" />
-            <TextView style="@style/T.Sub" android:layout_marginTop="4dp" android:maxLines="8" android:text="Para juntar varios en una pila, deben entrar con el mismo tamaño. Elige uno y luego agrégalos. Si dudas, usa 4 × 3." android:textSize="14sp" />
-            <Button android:id="@+id/medida" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:background="@drawable/boton" android:backgroundTint="@color/relleno" android:stateListAnimator="@null" android:textAllCaps="false" android:textColor="@color/tinta" android:textSize="15sp" />
+        <Button android:id="@+id/conectar" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginBottom="12dp" android:background="@drawable/boton" android:backgroundTint="@color/acento" android:stateListAnimator="@null" android:text="Conectar mi cuenta" android:textAllCaps="false" android:textColor="@color/sobre_acento" android:textSize="16sp" android:visibility="gone" />
+        <LinearLayout android:id="@+id/medidas" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:orientation="vertical" android:visibility="gone">
+            <Button android:id="@+id/medida" android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/boton" android:backgroundTint="@color/relleno" android:stateListAnimator="@null" android:textAllCaps="false" android:textColor="@color/tinta" android:textSize="15sp" />
+            <TextView style="@style/T.Sub" android:layout_marginTop="6dp" android:maxLines="6" android:text="Para apilarlos, agrégalos con el mismo tamaño. Si dudas, 4 × 3." android:textSize="14sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

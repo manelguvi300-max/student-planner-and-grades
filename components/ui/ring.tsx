@@ -30,7 +30,7 @@ export function Ring({ value, size = 64, stroke = 6, className, children }: { va
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - v)}
-          className={cn("text-foreground transition-[stroke-dashoffset] duration-1000 ease-out", className)}
+          className={cn("text-foreground transition-[stroke-dashoffset] duration-500 ease-out", className)}
         />
       </svg>
       <span className="absolute inset-0 grid place-items-center">{children}</span>

@@ -41,8 +41,9 @@
             </intent-filter>
         </activity>
 
-        <!-- Elegir y agregar widgets. La web la abre con misemestre://conectar (trae la clave) o misemestre://widgets -->
-        <activity android:name=".Galeria" android:exported="true" android:launchMode="singleTask" android:taskAffinity="" android:theme="@style/Tema" android:label="@string/galeria">
+        <!-- Elegir y agregar widgets. La web la abre con misemestre://conectar (trae la clave) o misemestre://widgets.
+             Va encima de la app, en la misma tarea: «Atrás» y la flecha devuelven a donde se estaba -->
+        <activity android:name=".Galeria" android:exported="true" android:launchMode="singleTop" android:theme="@style/Tema" android:label="@string/galeria">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

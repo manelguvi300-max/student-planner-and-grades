@@ -25,7 +25,7 @@ export function Fab({ label, onClick, disabled }: { label: string; onClick: () =
   if (!mounted) return null
   return createPortal(
     <button type="button" onClick={onClick} disabled={disabled} aria-label={label}
-      className={`kb-hide float fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] right-4 z-30 grid size-14 animate-fade-in place-items-center rounded-xl bg-primary text-primary-foreground transition-[opacity,translate] duration-200 disabled:opacity-40 md:hidden ${away ? "pointer-events-none translate-y-6 opacity-0 focus-visible:pointer-events-auto focus-visible:translate-y-0 focus-visible:opacity-100" : ""}`}>
+      className={`kb-hide fab float fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] right-4 z-30 grid size-14 animate-fade-in place-items-center rounded-xl bg-primary text-primary-foreground transition-[opacity,translate] duration-200 disabled:opacity-40 md:hidden ${away ? "pointer-events-none translate-y-6 opacity-0 focus-visible:pointer-events-auto focus-visible:translate-y-0 focus-visible:opacity-100" : ""}`}>
       <Plus aria-hidden className="size-6" />
     </button>,
     document.body

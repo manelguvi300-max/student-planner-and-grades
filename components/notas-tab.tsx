@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
-import { AlertTriangle, BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed, EyeOff, Hash, Pencil, Percent, Plus, RotateCcw, SlidersHorizontal, Target, Trash2, Type } from "lucide-react"
+import { AlertTriangle, BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, EyeOff, Hash, Pencil, Percent, Plus, RotateCcw, SlidersHorizontal, Target, Trash2, Type } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -60,14 +60,14 @@ const nota = (n: number) => numFmt("es-CO", { minimumFractionDigits: 1, maximumF
 const pctN = (n: number) => numFmt("es-CO", { maximumFractionDigits: 2 }).format(n)
 
 type Tone = "bad" | "warn" | "ok" | "good" | "none"
-const TONE: Record<Tone, { icon: React.ComponentType<{ className?: string }>; text: string; iconClass?: string }> = {
+const TONE: Record<Tone, { icon?: React.ComponentType<{ className?: string }>; text: string; iconClass?: string }> = {
   bad: { icon: CircleAlert, text: "font-medium text-destructive" },
   warn: { icon: AlertTriangle, text: "font-medium text-warning" },
-  ok: { icon: Target, text: "text-muted-foreground" },
+  ok: { text: "text-muted-foreground" },
   good: { icon: CheckCircle2, text: "text-muted-foreground", iconClass: "text-success" },
-  none: { icon: CircleDashed, text: "text-muted-foreground" },
+  none: { text: "text-muted-foreground" },
 }
-const RING: Record<Tone, string> = { bad: "text-destructive", warn: "text-warning", ok: "text-foreground", good: "text-success", none: "" }
+const GRADE: Record<Tone, string> = { bad: "text-destructive", warn: "text-warning", ok: "", good: "", none: "" }
 const RANK: Record<Tone, number> = { bad: 0, warn: 1, ok: 2, good: 3, none: 4 }
 
 /** Cómo va una materia frente al 3,0, en palabras (el color solo acompaña). Mismo criterio de riesgo que en Hoy. */
@@ -80,7 +80,7 @@ function verdictOf(grades: Grade[]): { tone: Tone; text: string } {
   if (p.state === "secured") return { tone: "good", text: `Ya tienes el ${fmtN(PASSING_GRADE)} asegurado` }
   return p.needed >= 4
     ? { tone: "warn", text: `En riesgo: necesitas ${fmt(up(p.needed))}` }
-    : { tone: "ok", text: `Necesitas ${fmt(up(p.needed))} para aprobar` }
+    : { tone: "ok", text: `Necesitas sacar ${fmt(up(p.needed))}` }
 }
 
 export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoMaterias, onPromedio }: Props) {
@@ -111,7 +111,6 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
   const infos = main.map(info)
   const gradeRisk = infos.filter((i) => i.gradeTone === "bad" || i.gradeTone === "warn").length
   const lost = infos.filter((i) => i.lost).length
-  const noGrades = infos.filter((i) => i.gradeTone === "none").length
 
   // «+ Nueva nota» (abajo, en el celular): primero se elige la materia
   const toast = useToast()
@@ -198,8 +197,8 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
         </section>
       ) : (
         // Dos líneas: el promedio y cómo van las materias. Tocarla muestra de dónde sale la cifra.
-        <details className="surface group rounded-xl border bg-card">
-          <summary className="lift flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 tight:flex-wrap tight:justify-between sm:gap-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-4 rounded-xl tight:flex-wrap tight:justify-between [&::-webkit-details-marker]:hidden">
             {/* el anillo se llena hasta tu promedio (sobre 5). El color dice si vas aprobando lo calificado: el acumulado
                 queda bajo 3,0 casi todo el semestre aunque vayas bien, porque lo que falta calificar cuenta como 0 */}
             {/* 76 px: la cifra con dos decimales («4,03», 46 px) queda con ~9 px de aire a cada lado; con 64 quedaba con 3 */}
@@ -207,19 +206,18 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
               <CountUp value={avg} decimals={2} className="text-lg font-semibold" />
             </Ring>
             <span className="min-w-0 flex-1 tight:order-last tight:basis-full">
-              <span className="block font-semibold tracking-tight sm:text-lg">Tu promedio</span>
-              <span className="block text-sm text-muted-foreground">
+              <span className="block text-2xl font-semibold tracking-tight">Tu promedio</span>
+              <span className="mt-0.5 block text-muted-foreground">
                 {[
                   lost > 0 && <span key="l" className="font-medium text-destructive">{lost} perdida{lost === 1 ? "" : "s"}</span>,
-                  gradeRisk > 0 && <span key="r" className="font-medium text-warning">{gradeRisk} en riesgo</span>,
-                  noGrades > 0 && <span key="n">{noGrades} sin notas</span>,
+                  gradeRisk > 0 && <span key="r" className={lost ? undefined : "font-medium text-warning"}>{gradeRisk} en riesgo</span>,
                 ].filter(Boolean).reduce<React.ReactNode[]>((acc, el, i) => (i ? [...acc, " · ", el] : [el]), [])}
-                {lost === 0 && gradeRisk === 0 && <>{noGrades > 0 && " · "}<CheckCircle2 aria-hidden className="inline size-4 align-[-3px] text-success" /> Ninguna en riesgo</>}
+                {lost === 0 && gradeRisk === 0 && "Ninguna materia en riesgo"}
               </span>
             </span>
-            <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180" />
+            <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
           </summary>
-          <div className="space-y-1 border-t px-4 py-3 text-sm text-muted-foreground sm:px-5">
+          <div className="mt-3 space-y-1 text-sm text-muted-foreground">
             <p>
               <b className="num font-semibold text-foreground">{fmt(avg)}</b> es el promedio de la nota acumulada de cada materia{weighted ? ", por créditos" : ""}.
               Lo que aún no te califican cuenta como 0, así que sube a medida que te califican; con todo calificado, es tu promedio del semestre.
@@ -347,22 +345,20 @@ function SubjectGrades({
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 font-semibold leading-snug hyphens-auto">{subject.name}</span>
             <span className={cn("mt-0.5 block text-sm sm:truncate", tone.text)}>
-              <tone.icon aria-hidden className={cn("mr-1.5 inline size-4 align-[-3px]", tone.iconClass)} />{verdict.text}
+              {tone.icon && <tone.icon aria-hidden className={cn("mr-1.5 inline size-4 align-[-3px]", tone.iconClass)} />}{verdict.text}
               {!counts && !subject.extra && <span className="font-normal text-muted-foreground"> · no cuenta</span>}
             </span>
           </span>
           {acc !== null && (
-            // el anillo se llena hasta la nota acumulada (sobre 5); con dos decimales, como «Aprobada con 3,34»
-            <Ring value={acc / 5} size={46} stroke={4} className={RING[verdict.gradeTone]}>
-              <span className="num text-xs font-semibold"><span className="sr-only">Acumulado </span>{fmt(acc)}</span>
-            </Ring>
+            // la nota acumulada (sobre 5); con dos decimales, como «Aprobada con 3,34»
+            <span className={cn("num shrink-0 text-xl font-semibold", GRADE[verdict.gradeTone])}><span className="sr-only">Acumulado </span>{fmt(acc)}</span>
           )}
-          <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-muted-foreground transition-transform duration-300", expanded && "rotate-180")} />
+          <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-muted-foreground transition-transform duration-200", expanded && "rotate-180")} />
         </button>
       </h3>
 
       {/* Cuerpo plegable; cerrado no recibe foco (inert) */}
-      <div id={bodyId} inert={!expanded} className={cn("grid transition-[grid-template-rows] duration-300 ease-in-out", expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+      <div id={bodyId} inert={!expanded} className={cn("grid transition-[grid-template-rows] duration-200 ease-out-soft", expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
         <div className="overflow-hidden">
           <div className="space-y-4 border-t p-4">
             {verdict.lost && (
@@ -429,7 +425,7 @@ function SubjectGrades({
                   <Target aria-hidden className="size-4 shrink-0 text-brand" />
                   <span className="min-w-0 flex-1 text-sm">{goalOpen ? <b className="font-semibold">Meta y simulador</b> : goalLine}</span>
                   <span className="shrink-0 text-sm font-medium text-muted-foreground">{goalOpen ? "Cerrar" : "Probar"}</span>
-                  <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-300", goalOpen && "rotate-180")} />
+                  <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", goalOpen && "rotate-180")} />
                 </button>
                 {goalOpen && (
                   <div id={`${bodyId}-goal`} className="animate-fade-in border-t p-3">
@@ -731,14 +727,14 @@ function GoalPanel({ grades, goal, onGoal }: { grades: Grade[]; goal: number; on
             {/* hasta dónde se puede llegar */}
             <div aria-hidden className="absolute inset-y-0 text-foreground" style={{ left: pct(points), width: pct(maxPossible - points), backgroundImage: "repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in oklab, currentColor 16%, transparent) 4px 8px)" }} />
             {/* lo que sumarías con la nota simulada */}
-            <div aria-hidden className={cn("absolute inset-y-0 transition-colors duration-300", hit ? "bg-success" : "bg-brand", !drag && `transition-[width,background-color] duration-500 ${EASE}`)}
+            <div aria-hidden className={cn("absolute inset-y-0 transition-colors duration-300", hit ? "bg-success" : "bg-brand", !drag && `transition-[width,background-color] duration-300 ${EASE}`)}
               style={{ left: pct(points), width: mounted ? pct(result - points) : 0 }} />
             {/* lo que ya llevas */}
-            <div aria-hidden className={cn("absolute inset-y-0 left-0 rounded-full bg-foreground transition-[width] duration-700", EASE)} style={{ width: mounted ? pct(points) : 0 }} />
+            <div aria-hidden className={cn("absolute inset-y-0 left-0 rounded-full bg-foreground transition-[width] duration-400", EASE)} style={{ width: mounted ? pct(points) : 0 }} />
           </div>
 
           {/* meta */}
-          <span aria-hidden className={cn("absolute top-1/2 h-5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground transition-[left] duration-500", EASE)} style={{ left: pct(goal) }} />
+          <span aria-hidden className={cn("absolute top-1/2 h-5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground transition-[left] duration-300", EASE)} style={{ left: pct(goal) }} />
 
           {/* punto de simulación */}
           {part > 0 && (
@@ -746,7 +742,7 @@ function GoalPanel({ grades, goal, onGoal }: { grades: Grade[]; goal: number; on
               className={cn(
                 "absolute top-1/2 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 bg-background shadow-md shadow-black/30 group-focus-visible:ring-3 group-focus-visible:ring-brand/40",
                 hit ? "border-success" : "border-brand",
-                drag ? "scale-110 transition-transform duration-150" : `transition-[left,transform] duration-500 ${EASE}`
+                drag ? "scale-110 transition-transform duration-150" : `transition-[left,transform] duration-300 ${EASE}`
               )}
               style={{ left: pct(result) }}
             >
@@ -757,7 +753,7 @@ function GoalPanel({ grades, goal, onGoal }: { grades: Grade[]; goal: number; on
         </div>
 
         <div className="relative h-5">
-          <span className={cn("num absolute -translate-x-1/2 whitespace-nowrap text-xs font-medium text-muted-foreground transition-[left] duration-500", EASE)}
+          <span className={cn("num absolute -translate-x-1/2 whitespace-nowrap text-xs font-medium text-muted-foreground transition-[left] duration-300", EASE)}
             style={{ left: `clamp(2rem, ${pct(goal)}, calc(100% - 2rem))` }}>meta {fmtGoal(goal)}</span>
         </div>
       </div>

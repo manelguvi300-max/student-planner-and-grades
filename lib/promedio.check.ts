@@ -1,6 +1,6 @@
 // Qué cuenta en el promedio y qué regla de faltas sigue cada materia. Correr: npx tsx lib/promedio.check.ts
 import assert from "node:assert/strict"
-import { GLOBAL_CONFIG_KEY, absenceStatus, averageOf, countsInAverage, generalRule, withCounts, type Grade, type Subject } from "./horario-data"
+import { GLOBAL_CONFIG_KEY, SEMESTERS_KEY, absenceStatus, averageOf, countsInAverage, generalRule, withCounts, type Grade, type Subject } from "./horario-data"
 
 const s = (id: string, more: Partial<Subject> = {}): Subject => ({ id, name: id, bg: "#fff", border: "#000", ...more })
 const g = (score: number): Grade[] => [{ id: "n", name: "Nota", score, weight: 100 }]
@@ -31,6 +31,13 @@ assert.equal(withCounts(s("x", { extra: true, counts: true }), false).counts, un
 const cfg = { [GLOBAL_CONFIG_KEY]: { mode: "manual" as const, maxAbsences: 1 } }
 const list = ["2026-12-01", "2026-12-02"].map((date, i) => ({ id: String(i), subjectId: "x", date }))
 assert.equal(absenceStatus(undefined, generalRule(s("x"), cfg), list).cancelled, true)
+// faltas: sin nada configurado, máximo a mano (aún sin máximo); con horas o reglas ya puestas, también en un semestre archivado, sigue el cálculo
+assert.deepEqual(generalRule(s("x"), {}), { mode: "manual" })
+assert.equal(absenceStatus(undefined, generalRule(s("x"), {}), list).limit, null)
+assert.equal(absenceStatus(undefined, generalRule(s("x"), {}), list).needsHours, false)
+assert.equal(absenceStatus({ directHours: 64 }, generalRule(s("x"), { x: { directHours: 64 } }), list).limit, 6)
+assert.equal(absenceStatus(undefined, generalRule(s("y"), { x: { directHours: 64 } }), list).needsHours, true)
+assert.equal(generalRule(s("y"), { [SEMESTERS_KEY]: { semesters: { list: [], activeId: "b", archive: { a: { subjectConfigs: { x: { directHours: 64 } } } } } } } as never), undefined)
 assert.equal(absenceStatus(undefined, generalRule(s("x", { extra: true }), cfg), list).cancelled, false)
 assert.equal(absenceStatus({ custom: true, mode: "manual", maxAbsences: 1 }, generalRule(s("x", { extra: true }), cfg), list).cancelled, true)
 console.log("promedio: ok")

@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react"
 import {
-  Plus, Pencil, Trash2, X, ArrowLeft, BookOpen, GraduationCap, ChevronRight, Eye, EyeOff, Search, SlidersHorizontal, Star, Users,
+  Plus, Pencil, Trash2, X, ArrowLeft, BookOpen, GraduationCap, ChevronRight, Eye, EyeOff, Search, SlidersHorizontal, Star,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Seg } from "@/components/ui/seg"
 import { SwitchRow } from "@/components/ui/switch"
-import { Creditos } from "@/components/materias-opciones"
+import { Creditos, QUIET } from "@/components/materias-opciones"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, useDirty } from "@/components/ui/dialog"
 import { autoFocusText, cn } from "@/lib/utils"
 import {
@@ -282,7 +282,6 @@ export function MateriasTab({
   const card = (s: Subject) => {
     const cl = classesOf(s.id)
     const own = teachersOf(s, teachers)
-    const weekMin = cl.reduce((n, c) => n + (c.endTime - c.startTime), 0)
     const days = [...new Set(cl.map((c) => c.day))].sort((a, b) => a - b).map((d) => DAY_SHORT[d])
     // El color de la materia, solo en la barra del borde; el resto en gris
     return (
@@ -296,19 +295,9 @@ export function MateriasTab({
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-semibold leading-snug">{s.name}</span>
           <span className="mt-0.5 block text-sm text-muted-foreground">
-            {[cl.length ? `${days.join(", ")} · ${hoursText(weekMin)} a la semana` : "Sin clases aún", s.credits && `${s.credits} ${s.credits === 1 ? "crédito" : "créditos"}`, !s.extra && !countsInAverage(s, hidden.notas) && "no cuenta para el promedio"].filter(Boolean).join(" · ")}
+            {[cl.length ? days.join(", ") : "Sin clases aún", s.credits && `${s.credits} ${s.credits === 1 ? "crédito" : "créditos"}`, !s.extra && !countsInAverage(s, hidden.notas) && "no cuenta para el promedio"].filter(Boolean).join(" · ")}
           </span>
-          <span className="mt-1.5 flex min-w-0 items-center gap-2 text-sm">
-            {own.length ? (
-              <>
-                <Avatar name={own[0].name || "?"} color={teacherColor(own[0], subjects)} size="size-6 text-[10px]" />
-                <span className="min-w-0 truncate">{own[0].name || "Profesor"}</span>
-                {own.length > 1 && <span className="shrink-0 text-muted-foreground">y {own.length - 1} más</span>}
-              </>
-            ) : (
-              <span className="flex items-center gap-2 text-muted-foreground"><Users aria-hidden className="size-4" />Sin profesor</span>
-            )}
-          </span>
+          {own.length > 0 && <span className="block truncate text-sm text-muted-foreground">{own[0].name || "Profesor"}{own.length > 1 && ` y ${own.length - 1} más`}</span>}
         </span>
         <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground/60 transition group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
       </button>
@@ -478,17 +467,8 @@ export function MateriasTab({
         </div>
       ) : (
         <>
-          {/* Créditos y qué cuenta, de todas a la vez */}
-          <button type="button" onClick={onPromedio} aria-haspopup="dialog" className="surface lift flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-4 py-2 text-left">
-            <SlidersHorizontal aria-hidden className="size-5 shrink-0 text-brand" />
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium">Créditos y promedio</span>
-              <span className="block text-sm text-muted-foreground">{counted.length === 1 ? "Cuenta 1" : `Cuentan ${counted.length}`}{credits ? ` · ${credits} ${credits === 1 ? "crédito" : "créditos"}` : ""}</span>
-            </span>
-            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          </button>
           {/* Buscador: por nombre de la materia o de su profesor (sin importar tildes ni mayúsculas) */}
-          <div className="relative">
+          {subjects.length > 8 && <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar materia o profesor" aria-label="Buscar materia"
               enterKeyHint="search" onFocus={toTop} className="h-11 scroll-mt-[calc(var(--appbar-h)+0.75rem)] rounded-xl pl-10 pr-10 text-base [&::-webkit-search-cancel-button]:hidden" />
@@ -498,13 +478,17 @@ export function MateriasTab({
                 <X className="size-4" />
               </button>
             )}
-          </div>
+          </div>}
           {shownSubjects.length > 0 ? (
-            [false, true].map((extra) => {
+            [false, true].map((extra, i) => {
               const list = shownSubjects.filter((s) => !!s.extra === extra)
               return list.length > 0 && (
                 <section key={String(extra)} className="space-y-3">
-                  {shownSubjects.some((s) => s.extra) && <h3 className="px-1 font-semibold">{extra ? "Actividades" : "Materias"} <span className="num font-normal text-muted-foreground">{list.length}</span></h3>}
+                  <div className="flex min-h-11 items-center justify-between gap-3">
+                    <h3 className={cn("font-semibold tracking-tight", extra ? "text-base" : "text-2xl lg:text-lg")}>{extra ? "Actividades" : `${list.length} ${list.length === 1 ? "materia" : "materias"}`}</h3>
+                    {/* créditos y qué cuenta, de todas a la vez */}
+                    {i === 0 && <button type="button" onClick={onPromedio} aria-haspopup="dialog" className={cn(QUIET, "-mr-3")}><SlidersHorizontal aria-hidden className="size-4" />{credits ? `${credits} ${credits === 1 ? "crédito" : "créditos"}` : "Créditos"}</button>}
+                  </div>
                   <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{list.map(card)}</div>
                 </section>
               )

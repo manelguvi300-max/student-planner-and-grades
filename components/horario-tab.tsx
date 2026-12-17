@@ -230,7 +230,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   }
 
   // vista móvil: la lista de un día, o la semana entera en pequeño (como en PC)
-  const [mobileView, setMobileView] = useState<"lista" | "semana">("lista")
+  const [chosenView, setMobileView] = useState<"lista" | "semana" | null>(null) // null = la de Ajustes
+  const mobileView = chosenView ?? (settings.scheduleView === "semana" ? "semana" : "lista")
   // fantasma "+" al pasar el cursor por un hueco de la semana (escritorio): clic = nueva clase ahí
   const [ghost, setGhost] = useState<{ day: number; min: number } | null>(null)
 
@@ -396,7 +397,6 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     </div>
   )
 
-  const extras = subjects.filter((s) => s.extra).length
   const dayList = classesForDay(day)
   // Las clases del día que se cruzan van juntas (una sola fila avisa del cruce, no una por clase)
   const dayPlans = plansOn(day)
@@ -444,10 +444,9 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       <header className={cn("flex items-end justify-between gap-3 max-sm:gap-0", view !== "semana" && "max-md:sr-only")}>
         <div className="min-w-0">
           <h2 className={cn("text-xl font-semibold tracking-tight", "max-lg:sr-only")}>{view === "semana" ? "Mi horario" : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
-          <p className="hidden tabular-nums text-muted-foreground md:block">
-            {view === "materias"
-              ? [plural(subjects.filter((s) => !s.extra).length, "materia", "materias"), extras > 0 && plural(extras, "actividad", "actividades")].filter(Boolean).join(" · ")
-              : view === "profesores"
+          {/* en Materias la cuenta ya es el título de la lista */}
+          <p className={cn("hidden tabular-nums text-muted-foreground", view !== "materias" && "md:block")}>
+            {view === "profesores"
               ? plural(teachers.length, "profesor", "profesores")
               : classes.length === 0
               ? "Todavía no tienes clases."
@@ -641,10 +640,10 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       return (
                         <li key={p?.id ?? g.list[0].id}>
                           {gap >= 30 && (
-                            <p className="border-b border-border/70 bg-muted/40 py-1.5 pl-24 text-sm tabular-nums text-muted-foreground">Libre · {durText(gap)}</p>
+                            <p className="border-b border-border/70 bg-muted/40 py-1.5 pl-24 h12:pl-30 text-sm tabular-nums text-muted-foreground">Libre · {durText(gap)}</p>
                           )}
                           {together && (
-                            <p className="flex items-center gap-2 border-b border-border/70 bg-muted/40 py-1.5 pl-24 pr-3 text-sm text-muted-foreground">
+                            <p className="flex items-center gap-2 border-b border-border/70 bg-muted/40 py-1.5 pl-24 h12:pl-30 pr-3 text-sm text-muted-foreground">
                               <span aria-hidden className="-ml-4 size-2 shrink-0 rounded-full bg-warning" />
                               {g.list.length === 2 ? `Se cruzan durante ${durText(Math.min(g.list[0].endTime, g.list[1].endTime) - g.list[1].startTime)}` : `${g.list.length} clases se cruzan`}
                             </p>
@@ -652,7 +651,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                           {p && (
                             <button type="button" onClick={() => onOpenPlan(p.plan)}
                               className={cn("lift relative flex w-full items-stretch gap-3 p-3 text-left tight:flex-wrap tight:gap-y-1", day === todayIdx && nowMin !== null && p.endTime <= nowMin && "opacity-70")}>
-                              <span className="num flex w-14 shrink-0 flex-col text-sm tight:w-full tight:flex-row tight:gap-1.5">
+                              <span className="num flex w-14 shrink-0 flex-col whitespace-nowrap text-sm h12:w-20 tight:w-full tight:flex-row tight:gap-1.5">
                                 <b className="font-semibold">{timeLabel(p.startTime)}</b>
                                 <span aria-hidden className="hidden text-muted-foreground tight:inline">–</span>
                                 <span className="text-muted-foreground">{timeLabel(p.endTime)}</span>
@@ -684,7 +683,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                                 )}
                               >
                                 {/* con letra muy grande, la hora va en su propia línea («10:00 – 12:00») y el nombre usa todo el ancho */}
-                                <span className="num flex w-14 shrink-0 flex-col text-sm tight:w-full tight:flex-row tight:gap-1.5">
+                                <span className="num flex w-14 shrink-0 flex-col whitespace-nowrap text-sm h12:w-20 tight:w-full tight:flex-row tight:gap-1.5">
                                   <b className="font-semibold">{timeLabel(c.startTime)}</b>
                                   <span aria-hidden className="hidden text-muted-foreground tight:inline">–</span>
                                   <span className="text-muted-foreground">{timeLabel(c.endTime)}</span>

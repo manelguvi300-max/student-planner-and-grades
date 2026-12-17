@@ -37,9 +37,16 @@ export function useAvisos(me: string | undefined) {
   const [state, setState] = useState<AvisosState>("no")
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    const now = read(me)
-    setState(now)
-    if (now === "on") subscribe().catch(() => {}) // el navegador cambia la dirección de vez en cuando: se deja al día
+    const sync = () => {
+      const now = read(me)
+      setState(now)
+      if (now === "on") subscribe().catch(() => {}) // el navegador cambia la dirección de vez en cuando: se deja al día
+    }
+    sync()
+    // el permiso puede cambiar con la app abierta (en Android lo da la app, y Chrome se entera un momento después)
+    let status: PermissionStatus | undefined, off = false
+    navigator.permissions?.query({ name: "notifications" }).then((s) => { if (!off) { status = s; s.addEventListener("change", sync) } }, () => {})
+    return () => { off = true; status?.removeEventListener("change", sync) }
   }, [me])
 
   /** Devuelve el texto del error, null si salió bien o "" si sigue en la app de Android, que vuelve con `fromApp`. */
@@ -47,11 +54,12 @@ export function useAvisos(me: string | undefined) {
     setBusy(true)
     try {
       if (on) {
-        if (enAndroid() && !fromApp && Notification.permission !== "granted") { pedirPermisoAvisos(); return "" }
+        // en la app siempre decide ella: lo que Chrome recuerda puede ser de antes (al borrar los datos de la app, por ejemplo)
+        if (enAndroid() && !fromApp) { pedirPermisoAvisos(); return "" }
+        if (fromApp) setOwner(me ?? null) // ya dijo que sí: si Chrome tarda en enterarse, se activan solos (arriba)
         let answer = await Notification.requestPermission()
-        // negado antes y permitido ahora en la app: Chrome tarda un momento en enterarse
-        for (let i = 0; fromApp && answer === "denied" && i < 10; i++) { await new Promise((r) => setTimeout(r, 300)); answer = await Notification.requestPermission() }
-        if (answer !== "granted") return fromApp ? "La app ya tiene permiso, pero Chrome guardó la respuesta anterior. Reinicia el celular una vez y actívalos de nuevo." : Notification.permission === "denied" ? "Los avisos quedaron bloqueados. Puedes permitirlos en los ajustes del navegador." : "Para avisarte hace falta que des permiso."
+        for (let i = 0; fromApp && answer !== "granted" && i < 24; i++) { await new Promise((r) => setTimeout(r, 500)); answer = Notification.permission === "granted" ? "granted" : await Notification.requestPermission() }
+        if (answer !== "granted") return fromApp ? "Permiso listo. Los avisos se activarán solos la próxima vez que abras la app." : Notification.permission === "denied" ? "Los avisos quedaron bloqueados. Puedes permitirlos en los ajustes del navegador." : "Para avisarte hace falta que des permiso."
         await subscribe()
         setOwner(me ?? null)
       } else {

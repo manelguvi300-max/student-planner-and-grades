@@ -4,7 +4,7 @@ import { Brand, Week } from "@/app/components/sign-in-card"
 import { TarjetaApp } from "@/components/app-android"
 import { Muestrario } from "@/components/bienvenida"
 import { LogoMark } from "@/app/components/logo-mark"
-import { APK, SIN_APK } from "@/lib/android"
+import { APK, ARCHIVO, SIN_APK } from "@/lib/android"
 import { COLORS_PALETTE } from "@/lib/horario-data"
 import { cn, SITE_URL } from "@/lib/utils"
 
@@ -115,7 +115,7 @@ export function Landing() {
               <Link href="/sign-in?modo=crear" className={cn(primary, "max-lg:w-full")}>Crear cuenta gratis</Link>
               <Link href="/sign-in" className={cn(secondary, "max-lg:hidden")}>Ya tengo cuenta</Link>
             </div>
-            <a href={APK} download className={cn("mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline max-lg:hidden", SIN_APK)}>
+            <a href={APK} download={ARCHIVO} className={cn("mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline max-lg:hidden", SIN_APK)}>
               <Smartphone aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <span>Descargar la app para Android <span className="font-normal text-muted-foreground">· 0,8 MB</span></span>
             </a>
