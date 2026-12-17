@@ -13,8 +13,8 @@ export const enAndroid = () => { try { return sessionStorage.getItem("ms.android
 export const widgetsConectados = () => { try { return !!localStorage.getItem(KEY) } catch { return false } }
 
 // con `package` el mensaje solo lo puede recibir nuestra app, aunque otra declare el mismo esquema
-const abrir = (path: string, extras: Record<string, string> = {}) => {
-  window.location.href = `intent://${path}#Intent;scheme=misemestre;package=${ANDROID_ID};${Object.entries(extras).map(([k, v]) => `S.${k}=${encodeURIComponent(v)};`).join("")}end`
+const abrir = (path: string, extras: Record<string, string> = {}, scheme = "misemestre") => {
+  window.location.href = `intent://${path}#Intent;scheme=${scheme};package=${ANDROID_ID};${Object.entries(extras).map(([k, v]) => `S.${k}=${encodeURIComponent(v)};`).join("")}end`
 }
 
 /** Le entrega a la app una clave nueva; ella descarga los datos y muestra los widgets para agregarlos. */
@@ -23,6 +23,8 @@ export async function conectar() {
   localStorage.setItem(KEY, id)
   abrir("conectar", { clave })
 }
+/** La app pide el permiso de avisos y vuelve a /?avisos=1. La 1.0 no sabe hacerlo: Chrome vuelve a /?avisos=actualizar. */
+export const pedirPermisoAvisos = () => abrir("avisos", { browser_fallback_url: `${window.location.origin}/?tab=amigos&avisos=actualizar` }, "misemestreavisos")
 export const verWidgets = () => abrir("widgets")
 
 /** Al cerrar sesión o desde Ajustes: los widgets de este celular dejan de recibir datos. */

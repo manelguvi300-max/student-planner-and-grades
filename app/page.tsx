@@ -11,13 +11,13 @@ import { Landing } from "@/app/components/landing"
 
 export const metadata: Metadata = { alternates: { canonical: "/" } }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; pwa?: string; codigo?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; pwa?: string; codigo?: string; app?: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) {
     // La app instalada y sus atajos (/?pwa=1, /?tab=…) van directo al acceso; el resto ve la presentación.
-    const { tab, pwa, codigo } = await searchParams
+    const { tab, pwa, codigo, app } = await searchParams
     if (codigo && CODE_RE.test(codigo)) redirect(`/sign-in?codigo=${codigo}`) // el código del amigo no se pierde al entrar
-    if (tab || pwa) redirect(pwa ? "/sign-in?pwa=1" : "/sign-in") // pwa: la app de Android muestra la bienvenida la primera vez
+    if (tab || pwa) redirect(pwa ? `/sign-in?pwa=1${app ? "&app=1" : ""}` : "/sign-in") // pwa: la app de Android muestra la bienvenida la primera vez
     return <Landing />
   }
 

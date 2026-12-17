@@ -362,7 +362,7 @@ function AvisosInvite({ avisos }: { avisos: Avisos }) {
       <Bell aria-hidden className="size-5 shrink-0 text-muted-foreground" />
       <p className="min-w-0 flex-1"><span className="block font-medium leading-tight">Avisos de planes y solicitudes</span><span className="mt-0.5 block text-xs text-muted-foreground">{install ? "En iPhone, agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y actívalos desde ahí." : "Aunque la app esté cerrada"}</span></p>
       <div className="flex shrink-0 items-center">
-        {!install && <Button type="button" size="sm" variant="outline" disabled={avisos.busy} onClick={() => void avisos.toggle(true).then((e) => toast(e ?? "Listo: te avisaremos en este dispositivo."))}>Activar</Button>}
+        {!install && <Button type="button" size="sm" variant="outline" disabled={avisos.busy} onClick={() => void avisos.toggle(true).then((e) => e !== "" && toast(e ?? "Listo: te avisaremos en este dispositivo."))}>Activar</Button>}
         <Button type="button" size="icon" variant="ghost" aria-label="Ahora no" title="Ahora no" className="text-muted-foreground" onClick={() => { setHidden(true); try { localStorage.setItem("planner.avisos.luego", "1") } catch {} toast("Puedes activarlos cuando quieras en Ajustes.") }}><X className="size-4" /></Button>
       </div>
     </section>

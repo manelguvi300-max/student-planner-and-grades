@@ -23,7 +23,7 @@ import { ToastProvider, useToast } from "@/components/toast"
 import { Button } from "@/components/ui/button"
 import { normalizeSettings, useSettings } from "@/lib/settings"
 import { useKeyboard } from "@/lib/use-keyboard"
-import { enAndroid } from "@/lib/android"
+import { APK, enAndroid } from "@/lib/android"
 import { cn, reducedMotion } from "@/lib/utils"
 
 // Cada pestaña se descarga aparte (la primera carga pesa menos) y el resto se precarga en segundo plano al quedar libre el navegador.
@@ -231,6 +231,16 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   const toast = useToast()
   const api = useSocial(initialSocial, (text) => (tab === "amigos" ? toast(text) : toast(text, () => go("amigos"), "Ver")))
   const avisos = useAvisos(api.social?.me) // si Amigos no cargó al abrir, se activa cuando cargue
+  const me = api.social?.me
+  const { toggle: toggleAvisos } = avisos
+  useEffect(() => {
+    const url = new URL(window.location.href), a = url.searchParams.get("avisos") // de vuelta de la app de Android (lib/android.ts)
+    if (!a || !me || !loaded) return
+    url.searchParams.delete("avisos")
+    window.history.replaceState(window.history.state, "", url)
+    if (a === "actualizar") toast("Para activar los avisos hace falta la versión nueva de la app.", () => { window.location.href = APK }, "Descargar")
+    else void toggleAvisos(true, true).then((e) => toast(e ?? "Listo: te avisaremos en este dispositivo."))
+  }, [me, loaded, toast, toggleAvisos])
   const [codeWin, setCodeWin] = useState<{ open: boolean; w: CodeWindow } | null>(null)
   const [planWin, setPlanWin] = useState<{ open: boolean; w: PlanWindow } | null>(null)
   const openCode = (w: CodeWindow) => setCodeWin({ open: true, w })

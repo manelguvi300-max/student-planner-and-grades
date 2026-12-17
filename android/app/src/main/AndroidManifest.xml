@@ -51,6 +51,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Pedir el permiso de avisos. Con esquema propio: la versión 1.0 no lo tiene, y la web lo nota y ofrece actualizar -->
+        <activity android:name=".Permiso" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:configChanges="orientation|screenSize|uiMode" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="misemestreavisos" />
+            </intent-filter>
+        </activity>
+
         <!-- La exige la librería: sin ella la app se cierra al abrir. Es el atajo a los permisos del sitio -->
         <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="false">
             <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="@string/inicio" />
@@ -58,6 +68,7 @@
 
         <!-- Avisos de la web, mostrados como de esta app -->
         <service android:name="com.google.androidbrowserhelper.trusted.DelegationService" android:exported="true" tools:ignore="ExportedService">
+            <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/icono_mono" />
             <intent-filter>
                 <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />
