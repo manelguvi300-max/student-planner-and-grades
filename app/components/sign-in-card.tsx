@@ -5,6 +5,7 @@ import dynamic from "next/dynamic"
 import Link from "next/link"
 import { AlertCircle, Loader2 } from "lucide-react"
 import { LogoMark } from "@/app/components/logo-mark"
+import { TarjetaApp } from "@/components/app-android"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 import { useThemeColor } from "@/lib/use-theme-color"
@@ -264,11 +265,13 @@ export function SignInCard({ initialMode = "in", code, intro }: { initialMode?: 
             {code ? "Un amigo te compartió un código. Entra y lo abrimos por ti." : up ? "Gratis. Tu horario, notas y faltas quedan guardados en todos tus dispositivos." : "Para ver cómo va tu semana."}
           </p>
 
+          <TarjetaApp className="mt-5 lg:hidden" />
+
           <button
             type="button"
             onClick={google}
             disabled={!!busy}
-            className="mt-7 flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-input bg-card font-semibold transition-colors hover:bg-muted disabled:opacity-60"
+            className="mt-5 flex h-12 lg:mt-7 w-full items-center justify-center gap-3 rounded-lg border border-input bg-card font-semibold transition-colors hover:bg-muted disabled:opacity-60"
           >
             {busy === "google" ? <Loader2 className="size-5 animate-spin" /> : <GoogleIcon />}
             Continuar con Google

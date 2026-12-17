@@ -238,8 +238,10 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
     if (!a || !me || !loaded) return
     url.searchParams.delete("avisos")
     window.history.replaceState(window.history.state, "", url)
-    if (a === "actualizar") toast("Para activar los avisos hace falta la versión nueva de la app.", () => { window.location.href = APK }, "Descargar")
-    else void toggleAvisos(true, true).then((e) => toast(e ?? "Listo: te avisaremos en este dispositivo."))
+    const update = () => toast("Para activar los avisos hace falta la versión nueva de la app.", () => { window.location.href = APK }, "Descargar")
+    if (a === "actualizar") update()
+    // 1: vuelve la app 1.1, que podía dejar a Chrome con el permiso bloqueado; 2: de la 1.2 en adelante
+    else void toggleAvisos(true, true).then((e) => (e && a === "1" ? update() : toast(e ?? "Listo: te avisaremos en este dispositivo.")))
   }, [me, loaded, toast, toggleAvisos])
   const [codeWin, setCodeWin] = useState<{ open: boolean; w: CodeWindow } | null>(null)
   const [planWin, setPlanWin] = useState<{ open: boolean; w: PlanWindow } | null>(null)

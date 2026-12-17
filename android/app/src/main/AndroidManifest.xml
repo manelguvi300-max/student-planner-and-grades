@@ -67,14 +67,13 @@
         </activity>
 
         <!-- Avisos de la web, mostrados como de esta app -->
-        <service android:name="com.google.androidbrowserhelper.trusted.DelegationService" android:exported="true" tools:ignore="ExportedService">
+        <service android:name=".Avisos" android:exported="true" tools:ignore="ExportedService">
             <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/icono_mono" />
             <intent-filter>
                 <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
-        <activity android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity" android:exported="false" tools:node="merge" tools:ignore="MissingClass" />
 
         <service android:name=".Filas" android:permission="android.permission.BIND_REMOTEVIEWS" />
         <service android:name=".Sincroniza" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />

@@ -376,6 +376,11 @@
 .stagger > :nth-child(n + 8) { animation-delay: 280ms; }
 
 
+/* Portada en celular: de noche en los dos temas, con los colores de las materias encima */
+@media (width < 64rem) {
+  .portada { background: #131318; color: var(--foreground); --foreground: oklch(0.97 0 0); --background: #131318; --muted-foreground: oklch(0.78 0.01 270); --border: oklch(0.42 0.02 270); --accent: oklch(0.28 0.02 270); }
+}
+
 /* Dibujos de la bienvenida: se encogen en celulares bajitos y crecen en tablet */
 @media (height < 46rem) { .intro-dibujo { zoom: 0.8; } }
 @media (height < 40rem) { .intro-dibujo { zoom: 0.62; } }
@@ -388,7 +393,7 @@
    pantalla centrada. La mueve el propio desplazamiento, fuera del hilo de la app; sin soporte, se quedan quietas. */
 @supports (animation-timeline: view()) {
   .intro-pantalla { view-timeline: --pantalla inline; }
-  .intro-pieza { animation: intro-pieza linear both; animation-timeline: --pantalla; }
+  .intro-pantalla .intro-pieza { animation: intro-pieza linear both; animation-timeline: --pantalla; }
 }
 @keyframes intro-pieza {
   0% { transform: translateX(var(--d)); }

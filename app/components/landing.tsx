@@ -1,7 +1,11 @@
 import Link from "next/link"
 import { ClipboardList, Download, FileUp, House, Smartphone, Target, Timer, UserX, Users, WifiOff, type LucideIcon } from "lucide-react"
 import { Brand, Week } from "@/app/components/sign-in-card"
+import { TarjetaApp } from "@/components/app-android"
+import { Muestrario } from "@/components/bienvenida"
+import { LogoMark } from "@/app/components/logo-mark"
 import { APK, SIN_APK } from "@/lib/android"
+import { COLORS_PALETTE } from "@/lib/horario-data"
 import { cn, SITE_URL } from "@/lib/utils"
 
 /* Página pública de "/" para quien no ha iniciado sesión: es lo que leen Google y quien llega por un enlace. */
@@ -59,49 +63,85 @@ const primary =
 const secondary =
   "inline-flex h-12 items-center justify-center rounded-xl border px-6 font-medium transition hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-[0.98]"
 
+// En celular, estas ya se ven en el Muestrario
+const EN_MUESTRARIO = new Set([0, 1, 2, 3, 5])
+
+/** Portada en celular: la app contestando, en el mismo orden, las tres preguntas del texto de arriba. El único color es el de la materia. */
+function Celular() {
+  const fila = "flex items-center justify-between gap-3 border-t border-black/10 py-4 text-left"
+  return (
+    <div aria-hidden className="mx-auto w-full max-w-sm animate-rise rounded-t-[2.5rem] border-x-[7px] border-t-[7px] border-[#2d2d36] bg-[#f7f6f3] px-5 pb-6 pt-6 text-[#17171c] [animation-delay:120ms]">
+      <p className="text-xl font-semibold tracking-tight">Hoy</p>
+      <div className="mt-3 rounded-xl p-4" style={{ background: COLORS_PALETTE[0].bg }}>
+        <p className="text-[13px] font-medium">Sigue en <span className="num">25</span> min</p>
+        <p className="mt-1 text-2xl font-semibold leading-tight tracking-tight">Cálculo II</p>
+        <p className="mt-1 text-sm"><span className="num">14:00</span> a <span className="num">16:00</span>, salón B-201</p>
+      </div>
+      <div className={cn(fila, "mt-2 border-t-0")}>
+        <p><span className="block font-semibold leading-tight">Nota que necesitas</span><span className="mt-0.5 block text-[13px] text-[#5c5c66]">En el final, para pasar</span></p>
+        <span className="num text-2xl font-semibold">3,3</span>
+      </div>
+      <div className={fila}>
+        <p><span className="block font-semibold leading-tight">Faltas que te quedan</span><span className="mt-0.5 block text-[13px] text-[#5c5c66]">Llevas 2 de 5</span></p>
+        <span className="num text-2xl font-semibold">3</span>
+      </div>
+    </div>
+  )
+}
+
 export function Landing() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON_LD }} />
 
+      {/* En celular la portada es de noche, como el logo, en los dos temas */}
+      <div className="portada">
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pb-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8">
-        <Link href="/" aria-label="Mi semestre, inicio"><Brand /></Link>
-        <Link href="/sign-in" className="rounded-xl border px-4 py-2 text-sm font-medium transition hover:bg-accent">Entrar</Link>
+        <Link href="/" aria-label="Mi semestre, inicio"><span className="max-lg:hidden"><Brand /></span><span className="flex items-center gap-2.5 font-semibold lg:hidden"><LogoMark className="size-9" />Mi semestre</span></Link>
+        <Link href="/sign-in" className="inline-flex items-center text-sm font-medium transition max-lg:-mr-3 max-lg:h-11 max-lg:px-3 lg:rounded-xl lg:border lg:px-4 lg:py-2 lg:hover:bg-accent">Entrar</Link>
       </header>
 
-      <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-10 sm:px-8 lg:grid-cols-2 lg:pt-16">
-          <div className="animate-rise">
-            <p className={kicker}>Planificador universitario gratis</p>
-            <h1 className="mt-3 text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">
-              Tu horario, notas y faltas de la universidad, <span className="text-muted-foreground">en un solo lugar.</span>
+        <section className="mx-auto grid max-w-6xl items-center px-4 pb-10 pt-8 sm:px-8 lg:gap-12 lg:grid-cols-2 lg:pb-20 lg:pt-16">
+          <div className="animate-rise max-lg:mx-auto max-lg:max-w-md max-lg:text-center">
+            <p className={cn(kicker, "max-lg:hidden")}>Planificador universitario gratis</p>
+            <h1 className="mt-3 text-4xl font-semibold leading-[1.08] tracking-tight text-balance max-lg:mt-0 max-lg:leading-[1.12] lg:text-5xl lg:text-wrap">
+              Tu horario, notas y faltas de la universidad, <span className="lg:text-muted-foreground">en un solo lugar.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg text-muted-foreground">
+            <p className="mt-4 text-pretty text-muted-foreground lg:hidden">Abre la app y sabes qué clase sigue, qué nota necesitas y cuántas faltas te quedan.</p>
+            <p className="mt-5 max-w-xl text-lg text-muted-foreground max-lg:hidden">
               Arma tu horario sin cruces desde el PDF o las fotos de la oferta de tu universidad, calcula la nota que necesitas para pasar y lleva tus exámenes y faltas al día. En el celular y en el computador.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/sign-in?modo=crear" className={primary}>Crear cuenta gratis</Link>
-              <Link href="/sign-in" className={secondary}>Ya tengo cuenta</Link>
+            <div className="mt-8 flex flex-wrap gap-3 max-lg:mt-7">
+              <Link href="/sign-in?modo=crear" className={cn(primary, "max-lg:w-full")}>Crear cuenta gratis</Link>
+              <Link href="/sign-in" className={cn(secondary, "max-lg:hidden")}>Ya tengo cuenta</Link>
             </div>
-            <a href={APK} download className={cn("mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline", SIN_APK)}>
+            <a href={APK} download className={cn("mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline max-lg:hidden", SIN_APK)}>
               <Smartphone aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <span>Descargar la app para Android <span className="font-normal text-muted-foreground">· 0,8 MB</span></span>
             </a>
-            <p className="mt-4 text-xs text-muted-foreground">Sin publicidad · No vendemos tus datos · Entra con Google o con tu correo</p>
+            <p className="mt-4 text-xs text-muted-foreground max-lg:hidden">Sin publicidad · No vendemos tus datos · Entra con Google o con tu correo</p>
           </div>
-          <div aria-hidden className="hidden min-w-0 sm:block"><Week /></div>
+          <div aria-hidden className="hidden min-w-0 lg:block"><Week /></div>
         </section>
+        <div className="px-6 lg:hidden"><Celular /></div>
+      </div>
 
-        <section aria-labelledby="funciones" className="border-t">
-          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-8">
-            <p className={kicker}>Funciones</p>
+      <main className="max-lg:relative max-lg:bg-background max-lg:pt-6">
+        <div className="mx-auto max-w-xl px-4 sm:px-8 lg:hidden">
+          <TarjetaApp />
+        </div>
+
+        <section aria-labelledby="funciones" className="lg:border-t">
+          <div className="mx-auto max-w-6xl px-4 py-20 max-lg:py-12 sm:px-8">
+            <p className={cn(kicker, "max-lg:hidden")}>Funciones</p>
             <h2 id="funciones" className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight">Todo lo que necesitas para organizar tu semestre</h2>
-            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map(([Icon, title, text]) => (
-                <li key={title} className="rounded-2xl border bg-card p-6 shadow-(--card-shadow)">
-                  <span className="grid size-10 place-items-center rounded-xl bg-brand/10 text-brand"><Icon className="size-5" aria-hidden /></span>
-                  <h3 className="mt-4 font-semibold">{title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{text}</p>
+            <div className="-mx-4 mt-6 sm:-mx-8 lg:hidden"><Muestrario /></div>
+            <ul className="mt-10 grid gap-4 max-lg:mt-8 max-lg:gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {FEATURES.map(([Icon, title, text], i) => (
+                <li key={title} className={cn("max-lg:grid max-lg:grid-cols-[auto_1fr] max-lg:gap-x-4 lg:rounded-2xl lg:border lg:bg-card lg:p-6 lg:shadow-(--card-shadow)", EN_MUESTRARIO.has(i) && "max-lg:hidden")}>
+                  <span className="grid size-10 place-items-center rounded-xl bg-brand/10 text-brand max-lg:row-span-2 max-lg:size-6 max-lg:bg-transparent"><Icon className="size-5" aria-hidden /></span>
+                  <h3 className="font-semibold lg:mt-4">{title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground max-lg:mt-1">{text}</p>
                 </li>
               ))}
             </ul>
@@ -110,7 +150,7 @@ export function Landing() {
 
         <section aria-labelledby="preguntas" className="border-t">
           <div className="mx-auto max-w-3xl px-4 py-20 sm:px-8">
-            <p className={kicker}>Preguntas frecuentes</p>
+            <p className={cn(kicker, "max-lg:hidden")}>Preguntas frecuentes</p>
             <h2 id="preguntas" className="mt-2 text-3xl font-semibold tracking-tight">Lo que suelen preguntar</h2>
             <div className="mt-8 divide-y rounded-2xl border bg-card shadow-(--card-shadow)">
               {FAQ.map(([q, a]) => (
@@ -127,9 +167,9 @@ export function Landing() {
         </section>
 
         <section className="border-t">
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-20 sm:px-8 md:flex-row md:items-center md:justify-between">
+          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-20 max-lg:py-14 sm:px-8 md:flex-row md:items-center md:justify-between">
             <h2 className="max-w-xl text-3xl font-semibold tracking-tight">Empieza el semestre con todo en orden.</h2>
-            <Link href="/sign-in?modo=crear" className={primary}>Crear cuenta gratis</Link>
+            <Link href="/sign-in?modo=crear" className={cn(primary, "max-lg:w-full")}>Crear cuenta gratis</Link>
           </div>
         </section>
       </main>

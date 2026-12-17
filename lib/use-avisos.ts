@@ -51,7 +51,7 @@ export function useAvisos(me: string | undefined) {
         let answer = await Notification.requestPermission()
         // negado antes y permitido ahora en la app: Chrome tarda un momento en enterarse
         for (let i = 0; fromApp && answer === "denied" && i < 10; i++) { await new Promise((r) => setTimeout(r, 300)); answer = await Notification.requestPermission() }
-        if (answer !== "granted") return fromApp ? "La app ya tiene permiso, pero Chrome aún no. Cierra la app del todo, ábrela y actívalos de nuevo." : Notification.permission === "denied" ? "Los avisos quedaron bloqueados. Puedes permitirlos en los ajustes del navegador." : "Para avisarte hace falta que des permiso."
+        if (answer !== "granted") return fromApp ? "La app ya tiene permiso, pero Chrome guardó la respuesta anterior. Reinicia el celular una vez y actívalos de nuevo." : Notification.permission === "denied" ? "Los avisos quedaron bloqueados. Puedes permitirlos en los ajustes del navegador." : "Para avisarte hace falta que des permiso."
         await subscribe()
         setOwner(me ?? null)
       } else {

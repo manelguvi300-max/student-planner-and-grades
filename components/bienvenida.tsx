@@ -5,6 +5,7 @@ import { ArrowRight, BookOpen, CalendarDays, Check, ClipboardList, FileUp, Layou
 import { LogoMark } from "@/app/components/logo-mark"
 import { COLORS_PALETTE, subjectVars } from "@/lib/horario-data"
 import { useThemeColor } from "@/lib/use-theme-color"
+import { useWide } from "@/lib/use-wide"
 import { cn } from "@/lib/utils"
 
 /* Bienvenida de la app de Android, antes del primer inicio de sesión. Cinco pantallas, una por día de la semana y cada una
@@ -144,6 +145,22 @@ const PANTALLAS: { dia: string; color: number; title: string; text: string; Icon
   { dia: "J", color: 5, title: "Estudia, solo o con amigos", text: "Un temporizador con descansos y racha, y las horas libres que tienes en común con tus amigos.", Icon: Timer, how: <>En <b>Enfoque</b>, elige la materia y empieza. A tus amigos los agregas con su código.</>, Dibujo: Estudio },
   { dia: "V", color: 6, title: "Todo en tu pantalla de inicio", text: "Widgets con tu próxima clase, tu día, tu semana y tus notas, sin abrir la app.", Icon: LayoutGrid, how: <>Al entrar, toca <b>Activar widgets</b> y escoge los que quieras.</>, Dibujo: Widgets },
 ]
+
+/** Las mismas pantallas como tarjetas que se deslizan, en la portada para celular (app/components/landing.tsx). */
+export function Muestrario() {
+  useThemeColor(useWide(1024) === false ? "#131318" : null) // la portada empieza con el fondo del logo
+  return (
+    <ul tabIndex={0} aria-label="Lo que puedes hacer" className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 sm:scroll-px-8 sm:px-8">
+      {PANTALLAS.map(({ dia, title, text, Dibujo }) => (
+        <li key={dia} className="flex w-[min(86%,22rem)] shrink-0 snap-start flex-col">
+          <div aria-hidden className="grid h-76 place-items-center overflow-hidden rounded-2xl bg-muted px-5"><div className="w-full [zoom:0.86]"><Dibujo /></div></div>
+          <h3 className="mt-4 text-balance text-xl font-semibold leading-tight tracking-tight">{title}</h3>
+          <p className="mt-1.5 text-pretty leading-snug text-muted-foreground">{text}</p>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 export function Bienvenida({ onDone }: { /** «up»: crear cuenta; «in»: ya tiene */ onDone: (mode: "in" | "up") => void }) {
   const track = useRef<HTMLDivElement>(null)

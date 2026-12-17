@@ -5,10 +5,31 @@ import { Download, Smartphone, X } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useToast } from "@/components/toast"
 import { APK, SIN_APK } from "@/lib/android"
+import { COLORS_PALETTE } from "@/lib/horario-data"
 import { cn } from "@/lib/utils"
 
 const NO = "ms.apk.no"
 const AYUDA = "Cuando termine de bajar, ábrela y acepta instalarla. Si Android lo pide, permite instalar apps desde tu navegador."
+
+/** Tarjeta para el acceso y la portada en celular. No sale dentro de la app ni en iPhone (SIN_APK). */
+export function TarjetaApp({ className }: { className?: string }) {
+  const [baja, setBaja] = useState(false)
+  const c = (i: number) => ({ background: COLORS_PALETTE[i].bg })
+  return (
+    <a href={APK} download onClick={() => setBaja(true)}
+      className={cn("flex min-h-20 items-center gap-3.5 overflow-hidden rounded-xl border border-white/12 bg-[#131318] pl-4 pr-3 text-white transition-transform active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand", SIN_APK, className)}>
+      {/* un celular con tu horario, que se asoma desde abajo */}
+      <span aria-hidden className="grid h-16 w-13 shrink-0 animate-rise grid-cols-2 grid-rows-4 gap-1 self-end rounded-t-xl border-2 border-b-0 border-white/25 bg-[#24242c] p-1.5 pb-0">
+        <span className="row-span-2 rounded-[4px]" style={c(0)} /><span className="rounded-[4px]" style={c(1)} /><span className="row-span-2 rounded-[4px]" style={c(2)} /><span className="row-span-2 rounded-t-[4px]" style={c(5)} /><span className="rounded-t-[4px]" style={c(6)} />
+      </span>
+      <span className="min-w-0 flex-1 py-3">
+        <span className="block font-semibold leading-tight">{baja ? "Descargando…" : "App Android"}</span>
+        <span role="status" className="mt-1 block text-[13px] leading-snug text-white/75">{baja ? AYUDA : "Con widgets"}</span>
+      </span>
+      {!baja && <span className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[oklch(0.19_0_0)] max-[22rem]:w-10 max-[22rem]:px-2.5" style={c(0)}><Download aria-hidden className="size-4 shrink-0" /><span className="max-[22rem]:sr-only">Descargar</span></span>}
+    </a>
+  )
+}
 
 /** Fila de Ajustes. No sale dentro de la app ni en iPhone (SIN_APK). */
 export function DescargarApp() {
