@@ -518,6 +518,9 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
 
   const [chosen, pickDay] = useState<number | null>(null) // celular: día elegido · PC: un solo día en grande
   const [push, setPush] = useState("0px") // el día nuevo entra por el lado hacia el que se fue
+  // celular: un día en detalle o la semana entera de un vistazo (se recuerda en este equipo)
+  const [semana, setSemanaState] = useState(() => { try { return localStorage.getItem("ms.amigos.vista") === "semana" } catch { return false } })
+  const setSemana = (v: boolean) => { setSemanaState(v); try { localStorage.setItem("ms.amigos.vista", v ? "semana" : "dia") } catch {} }
   const day = chosen !== null && days.includes(chosen) ? chosen : addDays(monday, wd) === today && days.includes(wd) ? wd : 0
   const setChosen = (d: number | null) => { setPush(d === null || d === day ? "0px" : d > day ? "28px" : "-28px"); pickDay(d) }
 
@@ -621,6 +624,23 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
             <CompararHorarios {...compare} days={days} only={chosen !== null ? day : null} plans={week} px={ROW_PX[settings.rowHeight]} onDay={setChosen} />
           ) : (
             <div className="space-y-3">
+              <div className="flex gap-0.5 rounded-lg bg-muted p-1" role="group" aria-label="Cómo ver los horarios">
+                {([["Día", false], ["Semana", true]] as const).map(([text, to]) => (
+                  <button key={text} type="button" aria-pressed={semana === to} onClick={() => setSemana(to)}
+                    className={cn("h-9 flex-1 rounded-md text-sm font-medium transition-colors", semana === to ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground")}>{text}</button>
+                ))}
+              </div>
+              {semana ? (
+                <div className="overflow-hidden rounded-xl border bg-card">
+                  <CompararHorarios {...compare} days={days} only={null} plans={week} px={44} compact onDay={(d) => { setSemana(false); setChosen(d) }} />
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
+                    {/* de quién es cada color (en un grupo, los chips de arriba ya lo dicen) */}
+                    {!group && rows.map((r) => <span key={r.person.id} className="inline-flex items-center gap-1.5 font-medium text-foreground"><span aria-hidden className="subject-fill size-2.5 rounded-full border-2" style={{ "--sbg": r.color.bg, "--sb": r.color.border } as React.CSSProperties} />{r.label}</span>)}
+                    <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-[3px] bg-brand/25" />Libres a la vez</span>
+                    <span className="w-full">Toca un día o una clase para verlo en detalle.</span>
+                  </div>
+                </div>
+              ) : <>
               <div role="group" aria-label="Día" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
                 {days.map((d) => {
                   const date = addDays(monday, d), isToday = date === today, on = d === day
@@ -638,6 +658,7 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
               <div key={day} className="animate-push touch-pan-y" style={{ "--push": push } as React.CSSProperties} onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }} onTouchEnd={onTouchEnd}>
                 <CompararDia {...compare} day={day} plans={week} />
               </div>
+              </>}
             </div>
           )}
       </div>
