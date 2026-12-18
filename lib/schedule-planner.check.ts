@@ -1,7 +1,7 @@
 // Prueba rápida del lector y el optimizador: node --experimental-strip-types lib/schedule-planner.check.ts
 import assert from "node:assert/strict"
 // @ts-expect-error -- Node ejecuta el .ts directamente (sin compilar)
-import { parseSchedule, solve, metrics, DEFAULT_PREFS, parseRanges } from "./schedule-planner.ts"
+import { parseSchedule, parseCards, isBuilt, solve, metrics, DEFAULT_PREFS, parseRanges } from "./schedule-planner.ts"
 
 const cell = (t: string, x: number, y: number) => ({ t, x0: x, x1: x + t.length * 4.5, y, h: 9 })
 const page = (rows: [string, number][][]) => rows.flatMap((r, i) => r.map(([t, x]) => cell(t, x, 700 - i * 14)))
@@ -35,6 +35,39 @@ assert.deepEqual([inline[0].name, inline[0].groups[0].g, inline[0].groups[0].ses
 assert.deepEqual(parseRanges("0700-0850"), [[420, 530]])
 assert.deepEqual(parseRanges("2-4 pm"), [[840, 960]])
 assert.deepEqual(parseRanges("22/06/2026"), [])
+assert.deepEqual(parseRanges("[15-209 ]"), []) // un salón, no de 3 a 8
+assert.deepEqual(parseRanges("08:00 - 09:59 hrs"), [[480, 600]])
+
+// Horario ya armado en cuadrícula: código solo con números, nombre en varios renglones, salón entre corchetes y nota al pie
+const built = parseSchedule([page([
+  [["Código", 40], ["Asignatura", 100], ["Grupo", 330], ["Modalidad", 370], ["Lunes", 470], ["Martes", 540], ["Miércoles", 610], ["Jueves", 680], ["Viernes", 760]],
+  [["07992", 40], ["ARQUITECTURA DE", 100], ["61", 330], ["Presencial", 370], ["14-16", 540], ["14-16", 680]],
+  [["COMPUTADORES Y SISTEMAS", 100], ["[5-211 ]", 540], ["[5-207 ]", 680]],
+  [["OPERATIVOS", 100]],
+  [["07328", 40], ["LIBRE ELECCIÓN: GENOCIDIO", 100], ["2", 330], ["Presencial", 370], ["14-16", 760]],
+  [["[]", 760]],
+  [["* Este horario está sujeto a modificaciones por parte de la Facultad.", 40]],
+])])
+assert.deepEqual(built.map((c) => [c.code, c.name, c.groups[0].g, c.groups[0].ses.map((s) => [s.d, s.s, s.room])]), [
+  ["07992", "Arquitectura de Computadores y Sistemas Operativos", "61", [[1, 840, "5-211"], [3, 840, "5-207"]]],
+  ["07328", "Libre Elección: Genocidio", "2", [[4, 840, undefined]]],
+])
+assert.ok(isBuilt(built))
+
+// Horario ya armado en fichas: «Día · hora» arriba, «código · nombre», docente y salón debajo; una ficha sigue en la otra página
+const at = (t: string, x: number, y: number) => cell(t, x, y)
+const cards = parseCards([
+  [at("Lunes", 150, 700), at("Martes", 290, 700), at("Miércoles", 430, 700), at("Jueves", 570, 700),
+    at("Lunes · 08:00 - 09:59 hrs", 94, 650), at("01/02/2027 - 06/06/2027", 94, 640), at("XRCD03 · CÁLCULO DIFERENCIAL", 92, 630), at("Docente por asignar", 92, 620), at("Bloque: C · Salón: 304", 92, 610),
+    at("Martes · 10:00 - 11:59 hrs", 236, 600), at("100202001 · INTRODUCCIÓN A LA FORMACIÓN", 234, 590), at("PROFESIONAL", 234, 580), at("Docente: Ana Ruiz", 234, 570),
+    at("20:00 - 21:59", 520, 40)],
+  [at("01/02/2027 - 06/06/2027", 520, 690), at("100403002 · ALGORITMIA Y PROGRAMACIÓN", 518, 680), at("Bloque: H · Salón: 406", 518, 670)],
+])
+assert.deepEqual(cards.map((c) => [c.code, c.name, c.groups[0].teacher, c.groups[0].ses.map((s) => [s.d, s.s, s.e, s.room])]), [
+  ["XRCD03", "Cálculo Diferencial", undefined, [[0, 480, 600, "Bloque C, Salón 304"]]],
+  ["100202001", "Introducción a la Formación Profesional", "Ana Ruiz", [[1, 600, 720, undefined]]],
+  ["100403002", "Algoritmia y Programación", undefined, [[3, 1200, 1320, "Bloque H, Salón 406"]]],
+])
 
 // Optimizador: Física solo cabe el lunes 7-9 → Cálculo debe tomar el grupo 02
 const r = solve(list, DEFAULT_PREFS, {})

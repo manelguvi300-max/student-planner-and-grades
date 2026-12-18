@@ -184,7 +184,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
             <Plus className="size-5" /> Agregar clases a mano
           </button>
         </div>
-        <p className="mx-auto mt-3 max-w-sm text-xs text-muted-foreground">Sirve la oferta de horarios que publica tu universidad, en PDF o en fotos. La app te propone combinaciones sin cruces.</p>
+        <p className="mx-auto mt-3 max-w-sm text-xs text-muted-foreground">Sirve tu horario inscrito o la oferta de grupos de tu universidad, en PDF o en fotos. Con la oferta te proponemos combinaciones sin cruces.</p>
       </section>
     )
   }

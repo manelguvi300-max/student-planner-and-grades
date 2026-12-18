@@ -151,7 +151,7 @@ function Encaja({ children }: { children: ReactNode }) {
 }
 
 const PANTALLAS: { dia: string; color: number; title: string; text: string; Icon: LucideIcon; how: ReactNode; Dibujo: () => ReactNode }[] = [
-  { dia: "L", color: 0, title: "Arma tu horario sin cruces", text: "Sube el PDF o fotos de la oferta y elige la combinación que más te guste.", Icon: CalendarDays, how: <>Está en <b>Horario</b>, en «Armar horario».</>, Dibujo: Horario },
+  { dia: "L", color: 0, title: "Arma tu horario sin cruces", text: "Sube tu horario inscrito y queda listo, o la oferta y elige la combinación que más te guste.", Icon: CalendarDays, how: <>Está en <b>Horario</b>, en «Armar horario».</>, Dibujo: Horario },
   { dia: "M", color: 1, title: "Sabe qué nota necesitas", text: "Tu promedio al día y cuánto te falta para pasar cada materia.", Icon: BookOpen, how: <>Está en <b>Materias</b>, en Notas.</>, Dibujo: Notas },
   { dia: "X", color: 2, title: "Que nada se te pase", text: "Parciales, entregas y faltas, con lo más cercano primero.", Icon: ClipboardList, how: <>En <b>Agenda</b>, toca + para anotar algo.</>, Dibujo: Agenda },
   { dia: "J", color: 5, title: "Estudia, solo o con amigos", text: "Un temporizador con racha, y las horas libres que compartes con tus amigos.", Icon: Timer, how: <>Está en <b>Enfoque</b> y en <b>Amigos</b>.</>, Dibujo: Estudio },

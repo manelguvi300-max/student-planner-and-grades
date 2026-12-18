@@ -48,9 +48,9 @@ export function LeerFotos({ photos, onPick, onDone, onCancel }: { photos: Return
         <p aria-live="polite" className="mt-1 text-sm text-pretty text-muted-foreground">
           {getting ? "Preparando el lector. Solo pasa la primera vez (unos 9 MB)."
             : busy ? "Se leen en tu dispositivo. Puedes ir agregando más mientras tanto."
-            : courses.length ? "Si falta una parte de la oferta, agrega más fotos. Lo que no se vea claro te lo pregunto después."
+            : courses.length ? "Si falta una parte, agrega más fotos. Lo que no se vea claro te lo pregunto después."
             : broken ? "Mira abajo qué pasó con cada foto."
-            : "Prueba con fotos donde se vean los nombres de las columnas, o con un pantallazo de la oferta."}
+            : "Prueba con fotos donde se vean los días y las horas, o con un pantallazo del horario o la oferta."}
         </p>
       </div>
 

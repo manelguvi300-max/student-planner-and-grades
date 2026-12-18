@@ -405,7 +405,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       <header className="flex items-end justify-between gap-3 max-sm:gap-0">
         <div className="min-w-0">
           <h2 className="text-xl font-semibold tracking-tight">Armar horario</h2>
-          <p className="hidden text-muted-foreground md:block">Desde la oferta de tu universidad, con la menor cantidad de huecos.</p>
+          <p className="hidden text-muted-foreground md:block">Desde tu horario inscrito, o desde la oferta de tu universidad sin cruces.</p>
         </div>
         {plan?.courses.length ? (
           <Button onClick={() => setPlanning(false)} variant="ghost" size="sm"><ArrowLeft className="mr-1 size-4" />{classes.length ? "Mi horario" : "Salir"}</Button>
@@ -448,7 +448,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
               <IconTile Icon={CalendarCog} />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">Armar otro horario</span>
-                <span className="block text-xs text-muted-foreground">Con la oferta de tu universidad</span>
+                <span className="block text-xs text-muted-foreground">Con tu horario inscrito o la oferta</span>
               </span>
               <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             </button>
@@ -558,11 +558,11 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       {classes.length === 0 && (
         <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr]">
           <section className="rounded-xl border bg-card p-5 sm:p-6">
-            <h3 className="text-lg font-semibold">{plan?.courses.length ? "Sigue armando tu horario" : "Ármalo con la oferta de tu universidad"}</h3>
+            <h3 className="text-lg font-semibold">{plan?.courses.length ? "Sigue armando tu horario" : "Pásalo desde tu universidad"}</h3>
             <p className="mt-1 max-w-md text-muted-foreground">
               {plan?.courses.length
                 ? `Elegiste ${plural(plan.sel.length, "materia", "materias")} de la oferta${plan.file ? ` (${plan.file})` : ""}. Retoma donde ibas.`
-                : "Sube el PDF o unas fotos de los horarios que publica tu universidad, marca tus materias y elige la combinación con menos huecos."}
+                : "Sube el PDF o un pantallazo de tu horario inscrito y lo pasamos tal cual. Si aún no inscribes, sube la oferta de grupos y te proponemos semanas sin cruces."}
             </p>
             {resetAsk ? (
               <div role="alert" className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted p-3">

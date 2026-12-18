@@ -9,7 +9,7 @@ import type { PCourse, PdfItem, PGroup, PSession } from "./schedule-planner"
 // @ts-expect-error -- Node ejecuta el .ts directamente (sin compilar)
 import { PX, lineHits, rules } from "./ocr.ts"
 // @ts-expect-error -- Node ejecuta el .ts directamente (sin compilar)
-import { finish, franja, letters, looksCode, parseRanges, parseSchedule } from "./schedule-planner.ts"
+import { finish, franja, letters, looksCode, parseCards, parseRanges, parseSchedule } from "./schedule-planner.ts"
 
 export type PhotoPage = { id: string; words: Word[]; sheet?: Sheet }
 
@@ -252,7 +252,11 @@ function bandsOf(cells: Cell[], marks: Cell[]): { y0: number; y1: number }[] {
     }
     return cut
   })
-  const limits = [at[0] + Math.max(typical, 12) * (centered ? 0.9 : 0.45), ...cuts, at.at(-1)! - Math.max(typical, 22) * 0.9]
+  // la última fila llega hasta donde siguen renglones seguidos (un nombre en tres renglones no se corta)
+  const lead = med(levels.slice(1).map((y, i) => levels[i] - y).filter((g) => g > 4)) || 14
+  let end = at.at(-1)!
+  for (const y of levels) if (y < end - 0.5) { if (end - y <= lead * 1.4) end = y; else if (y < at.at(-1)!) break }
+  const limits = [at[0] + Math.max(typical, 12) * (centered ? 0.9 : 0.45), ...cuts, Math.min(at.at(-1)! - Math.max(typical, 22) * 0.9, end - lead * 0.5)]
   return at.map((_, i) => ({ y1: limits[i], y0: limits[i + 1] }))
 }
 
@@ -604,7 +608,8 @@ export function parsePhotos(pages: PhotoPage[]): PCourse[] {
   const out: PCourse[] = []
   let before: Head[] = [], last: Last = null
   for (const page of pages) {
-    const rows = rowsOf(page.words).filter((r, i, l) => (i && i < l.length - 1) || med(r.map((c) => c.q)) > 0.5), seen = headOf(rows), body = rows.flat().filter((c) => !seen || c.y < seen.y - 1), s = page.sheet
+    // sin las notas al pie («* Este horario está sujeto a…»)
+    const rows = rowsOf(page.words).filter((r, i, l) => ((i && i < l.length - 1) || med(r.map((c) => c.q)) > 0.5) && !/^\*/.test([...r].sort((a, b) => a.x0 - b.x0)[0]?.t ?? "")), seen = headOf(rows), body = rows.flat().filter((c) => !seen || c.y < seen.y - 1), s = page.sheet
     if (!body.length) continue
     const ys = body.map((c) => c.y), tries: { list: PCourse[]; last: Last; head: Head[]; bySession: boolean }[] = []
     const vs = s ? rules(s, "v", lineHits(s, "v", Math.min(...ys) - 3, seen ? seen.top : Math.max(...ys) + 3), 0.45).filter((x) => body.filter((c) => c.x0 < x - 3 && c.x1 > x + 3).length < Math.max(2, rows.length * 0.12)) : []
@@ -629,11 +634,12 @@ export function parsePhotos(pages: PhotoPage[]): PCourse[] {
   return finish(flagOdd(byName(twins(out))).filter((c) => c.groups.length && letters(c.name) >= 2 && c.name.length < 150))
 }
 
-/** Un PDF con texto: el lector de siempre (lib/schedule-planner.ts) o este, si entiende bastantes más grupos. */
+/** Un PDF con texto: el lector de siempre (lib/schedule-planner.ts), este, o el de fichas de un horario ya armado: el que entienda bastantes más grupos. */
 export function parsePdf(pages: PdfItem[][]): PCourse[] {
   const good = (l: PCourse[]) => l.reduce((s, c) => s + c.groups.filter((g) => g.ses.length).length * (looksCode(c.code) && letters(c.name) >= 4 ? 1 : 0.2), 0)
-  const usual = parseSchedule(pages), other = parseItems(pages)
-  return good(other) > Math.max(1, good(usual) * 1.2) ? other : usual
+  const usual = parseSchedule(pages), other = parseItems(pages), cards = parseCards(pages)
+  const best = good(other) > Math.max(1, good(usual) * 1.2) ? other : usual
+  return good(cards) > Math.max(1, good(best) * 1.2) ? cards : best
 }
 const parseItems = (pages: PdfItem[][]): PCourse[] => {
   const k = 9 / (med(pages.flat().map((i) => i.h)) || 9)

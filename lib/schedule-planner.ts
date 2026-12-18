@@ -88,7 +88,8 @@ const DAY_WORD = /(?<!\p{L})(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bad
 const DAY_OF: Record<string, number> = { lu: 0, ma: 1, mi: 2, ju: 3, vi: 4, sa: 5, sá: 5 }
 const dayIndex = (w: string) => DAY_OF[w.toLowerCase().slice(0, 2)] ?? -1
 const T = String.raw`(\d{1,2})(?:[:.h]?(\d{2}))?\s*([ap]\.?\s?m\.?)?`
-const RANGE = new RegExp(`${T}\\s*(?:-|–|—|a|al|to|hasta)\\s*${T}`, "gi")
+// sin dígitos pegados a los lados: «[15-209]» es un salón, no de 3 a 8
+const RANGE = new RegExp(`(?<!\\d)${T}\\s*(?:-|–|—|a|al|to|hasta)\\s*${T}(?!\\d)`, "gi")
 const SINGLE = new RegExp(`^${T}$`, "i")
 
 const toMin = (h: string, m: string | undefined, ap: string | undefined) => {
@@ -106,7 +107,8 @@ export function parseRanges(text: string): [number, number][] {
   const out: [number, number][] = []
   for (const m of text.matchAll(RANGE)) {
     const ap2 = m[6], ap1 = m[3] ?? (ap2 && Number(m[1]) <= Number(m[4]) ? ap2 : undefined)
-    const r = franja(toMin(m[1], m[2], ap1), toMin(m[4], m[5], ap2))
+    const e = toMin(m[4], m[5], ap2)
+    const r = franja(toMin(m[1], m[2], ap1), e % 60 === 59 ? e + 1 : e) // «08:00 - 09:59» es de 8 a 10
     if (r) out.push(r)
   }
   return out
@@ -192,6 +194,7 @@ function readRow(cells: Cell[], cols: Col[], grid: boolean): Row {
   let pendingStart: number | null = null
   for (const c of cells) {
     const near = nearest(cols, c.x)
+    if (grid && /^\[.*\]$/.test(c.t) && c.x > firstDayX - 30) { const t = c.t.slice(1, -1).trim(); if (t) r.dayText.push({ d: nearest(dayCols, c.x)!.d!, t }); continue }
     const ranges = parseRanges(c.t)
     if (grid && ranges.length && c.x > firstDayX - 30) {
       const d = nearest(dayCols, c.x)!.d!
@@ -264,6 +267,8 @@ export function finish(courses: PCourse[]): PCourse[] {
   const anyCat = cats.some(Boolean)
   return courses.map((c, i) => {
     const p = cats[i]
+    // «[14-216 ]» → «14-216»; «[]» es que no hay salón
+    for (const g of c.groups) for (const s of g.ses) if (s.room) s.room = s.room.replace(/^\[\s*|\s*\]$/g, "") || undefined
     const cat = p ? p[1].trim().toLowerCase().replace(/^\p{L}/u, (a) => a.toUpperCase()) : anyCat ? "Del programa" : undefined
     return { ...c, name: tidyName(p ? p[2] : c.name) || c.code, cat }
   })
@@ -285,11 +290,11 @@ function parseWith(pages: PdfItem[][], grid: boolean): PCourse[] {
         if (grid) continue
         cols = [] // lista sin encabezado: todo se reconoce por la forma del texto
       }
-      if (row.some((c) => /^(p[aá]gina|page)\b/i.test(c.t) || /:\s*(modalidad|periodicidad|presencial)/i.test(c.t))) break // pie de página
+      if (row.some((c) => /^(p[aá]gina|page)\b|^\*/i.test(c.t) || /:\s*(modalidad|periodicidad|presencial)/i.test(c.t))) break // pie de página
       const r = readRow(row, cols, grid)
       const name = r.name.join(" ").trim()
       const key = r.code || (!cols.some((c) => c.kind === "code") ? name : "")
-      const isNew = key && /\p{L}/u.test(key) && (looksCode(r.code) || !r.code) && key !== (r.code ? cur?.code : cur?.name)
+      const isNew = key && (/\p{L}/u.test(key) || looksCode(r.code)) && (looksCode(r.code) || !r.code) && key !== (r.code ? cur?.code : cur?.name)
       if (isNew) {
         cur = out.find((c) => (r.code ? c.code === r.code : c.name === name)) ?? null
         if (!cur) { cur = { code: r.code || name, name, groups: [] }; out.push(cur) }
@@ -315,6 +320,73 @@ function parseWith(pages: PdfItem[][], grid: boolean): PCourse[] {
   }
   return out.filter((c) => c.groups.length && (c.groups.some((g) => g.ses.length) || c.groups.some((g) => g.virtual)))
 }
+
+/* ───────────── Horario ya armado, en fichas ─────────────
+ * Muchos portales entregan el horario inscrito como una semana con una ficha por clase: arriba «Lunes · 08:00 - 09:59», y
+ * debajo «CÓDIGO · NOMBRE», el docente y el salón. Cada ficha se lee hacia abajo en su columna, y si la página la corta,
+ * sigue arriba de la siguiente. Si la ficha no dice el día, lo da la columna. */
+
+const DAY_LONG = /(?<!\p{L})(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado)(?!\p{L})/giu
+const DATE = /\d{1,2}\/\d{1,2}\/\d{2,4}/
+
+export function parseCards(pages: PdfItem[][]): PCourse[] {
+  // renglón por renglón, con los trozos pegados ya unidos («Lunes ·» + «08:00 - 09:59»): «r» es el orden de arriba abajo
+  const all = pages.flatMap((items, p) => {
+    const h = [...items.map((i) => i.h)].sort((x, y) => x - y)[items.length >> 1] ?? 8
+    return rowsOf(items).flatMap((row, r) => row.map((c) => ({ t: c.t, x0: c.x0, x1: c.x1, y: -r, h, p })))
+  })
+  let heads: { x: number; d: number }[] = []
+  for (const row of pages.flatMap(rowsOf)) {
+    const h = row.map((c) => ({ x: c.x, d: DAY_HEAD.findIndex((re) => re.test(c.t)) })).filter((h) => h.d >= 0)
+    if (new Set(h.map((x) => x.d)).size >= 3) { heads = h; break }
+  }
+  const daysOf = (i: PdfItem) => {
+    if (!parseRanges(i.t).length || letters(i.t.replace(DAY_LONG, "").replace(/\b(hrs?|horas?|de|a)\b/gi, "")) > 3) return null
+    const named = [...i.t.matchAll(DAY_LONG)].map((m) => dayIndex(m[1]))
+    if (named.length) return named
+    const x = (i.x0 + i.x1) / 2, near = heads.reduce<{ x: number; d: number } | null>((b, h) => (!b || Math.abs(h.x - x) < Math.abs(b.x - x) ? h : b), null)
+    return near ? [near.d] : null
+  }
+  const out: PCourse[] = []
+  all.forEach((a, k) => {
+    const days = daysOf(a)
+    if (!days) return
+    const tol = Math.max(10, a.h * 2), lines: string[] = []
+    for (const i of all.slice(k + 1)) {
+      if (Math.abs(i.x0 - a.x0) > tol) continue
+      if (daysOf(i) || lines.length >= 8 || /^(p[aá]gina|page)\b/i.test(i.t)) break
+      lines.push(i.t)
+    }
+    let code = "", name = "", room = "", teacher = "", group = "", open = false
+    for (const t of lines) {
+      if (DATE.test(t) && letters(t) < 4) { open = false; continue }
+      if (/^(docente|profesor|instructor)/i.test(t)) { open = false; if (!/por asignar|sin asignar/i.test(t)) teacher = t.replace(/^[^:]*:\s*/, ""); continue }
+      if (/sal[oó]n|aula|bloque|edificio|laboratorio/i.test(t)) { open = false; room = t.replace(/\s*:\s*/g, " ").replace(/\s*[·•]\s*/g, ", "); continue }
+      const g = /^(grupo|gr\.?|secci[oó]n)\s*:?\s*(\S+)/i.exec(t)
+      if (g) { open = false; group = g[2]; continue }
+      if (!name) {
+        const m = /^(\S{3,})\s*[·•|–—-]\s*(.+)$/u.exec(t)
+        if (m && looksCode(m[1])) { code = m[1]; name = m[2] } else if (letters(t) >= 4) name = t
+        open = !!name
+        continue
+      }
+      // el nombre largo sigue en el renglón de abajo, en mayúsculas y sin números
+      if (open && letters(t) >= 3 && !/\d/.test(t) && t === t.toUpperCase()) name += " " + t
+      else open = false
+    }
+    if (!name) return
+    const key = code || name
+    const c = out.find((x) => x.code === key) ?? (out[out.push({ code: key, name, groups: [{ g: group || "1", ses: [] }] }) - 1])
+    const gr = c.groups[0]
+    if (teacher) gr.teacher = teacher
+    for (const [s, e] of parseRanges(a.t)) for (const d of days) if (!gr.ses.some((x) => x.d === d && x.s === s)) gr.ses.push({ d, s, e, room: room || undefined })
+  })
+  for (const c of out) c.groups[0].ses.sort((a, b) => a.d - b.d || a.s - b.s)
+  return finish(out)
+}
+
+/** Un horario ya armado: cada materia viene con un solo grupo, así que no hay nada que combinar. */
+export const isBuilt = (courses: PCourse[]) => courses.length > 0 && courses.length <= 14 && courses.every((c) => c.groups.length === 1) // ponytail: una oferta chica de un grupo por materia también entra marcada; se desmarca a mano
 
 /* ───────────── Optimizador ───────────── */
 

@@ -10,7 +10,7 @@ import { usePhotos } from "@/lib/use-photos"
 import { addPhotos, parsePdf } from "@/lib/photo-table"
 import { Button } from "@/components/ui/button"
 import { COLORS_PALETTE, DAY_SHORT, subjectVars, titleCase, type ClassSession, type ColorSwatch, type Subject } from "@/lib/horario-data"
-import { DEFAULT_PREFS, MIN_GAP, clash, optionsOf, pdfImages, readPdf, solve, type FreeDay, type Opt, type Proposal, type PCourse, type PlanPrefs, type SavedPlan, type WeightKey } from "@/lib/schedule-planner"
+import { DEFAULT_PREFS, MIN_GAP, clash, isBuilt, optionsOf, pdfImages, readPdf, solve, type FreeDay, type Opt, type Proposal, type PCourse, type PlanPrefs, type SavedPlan, type WeightKey } from "@/lib/schedule-planner"
 import { cn, fmt } from "@/lib/utils"
 
 const SHORT = DAY_SHORT
@@ -62,7 +62,8 @@ type Props = {
   timeLabel: (min: number) => string
 }
 
-/** Arma el horario del semestre desde el PDF de oferta: eliges materias y te propone las mejores combinaciones de grupos. */
+/** Arma el horario del semestre desde el PDF de oferta (eliges materias y te propone las mejores combinaciones de grupos)
+ * o lo pasa tal cual desde el horario que ya inscribiste (cada materia trae un solo grupo). */
 export function ArmarHorario({ plan, subjects, classes, onChange, onApply, onClose, timeLabel }: Props) {
   const [reading, setReading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -81,7 +82,8 @@ export function ArmarHorario({ plan, subjects, classes, onChange, onApply, onClo
 
   function use(courses: PCourse[], file: string) {
     // al cambiar de oferta se conserva lo que ya estaba elegido (si los códigos siguen existiendo)
-    const keep = (plan?.sel ?? []).filter((k) => courses.some((c) => c.code === k))
+    // un horario ya armado entra con todo marcado: solo queda revisarlo y usarlo
+    const keep = isBuilt(courses) ? courses.map((c) => c.code) : (plan?.sel ?? []).filter((k) => courses.some((c) => c.code === k))
     onChange({ courses, sel: keep, pins: {}, prefs: plan?.prefs ?? DEFAULT_PREFS, links: plan?.links ?? {}, file })
   }
   function shoot(list: Parameters<typeof photos.add>[0], mode: "nueva" | "sumar") {
@@ -94,7 +96,7 @@ export function ArmarHorario({ plan, subjects, classes, onChange, onApply, onClo
     if (!files?.length) return
     setError(null)
     const all = [...files], pdf = all.find((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name)), pics = all.filter((f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif|gif|bmp|avif)$/i.test(f.name))
-    if (!pdf && !pics.length) return setError("Ese archivo no es un PDF ni una foto. Sube la oferta de horarios en PDF, o fotos o pantallazos de ella.")
+    if (!pdf && !pics.length) return setError("Ese archivo no es un PDF ni una foto. Sube tu horario o la oferta en PDF, o fotos o pantallazos.")
     if (!pdf) return shoot(pics.map((src) => ({ name: src.name, src })), sumar ? "sumar" : "nueva")
     setReading(pdf.name)
     try {
@@ -102,7 +104,7 @@ export function ArmarHorario({ plan, subjects, classes, onChange, onApply, onClo
       const courses = parsePdf(pages).map((c) => ({ ...c, name: titleCase(c.name) }))
       if (!courses.length) {
         // casi sin texto: está escaneado, y sus páginas se leen como fotos
-        if (pages.flat().length > pages.length * 25) throw new Error("No encontré materias con horario en ese PDF. Busca el de la oferta de grupos, con días y horas.")
+        if (pages.flat().length > pages.length * 25) throw new Error("No encontré materias con horario en ese PDF. Sube tu horario inscrito o la oferta de grupos, donde se vean días y horas.")
         return shoot((await pdfImages(await pdf.arrayBuffer())).slice(0, 30).map((src) => ({ name: pdf.name, src })), "nueva")
       }
       use(courses, pdf.name)
@@ -134,10 +136,10 @@ export function ArmarHorario({ plan, subjects, classes, onChange, onApply, onClo
 
 /* ───────────── Paso 1: subir la oferta ───────────── */
 
-const HOW = [
-  ["Sube la oferta", "En PDF, o en fotos o pantallazos si tu universidad no da PDF. Suele estar en el portal, en matrícula u oferta académica."],
-  ["Marca tus materias", "Solo las que vas a ver este semestre."],
-  ["Elige tu semana", "Comparas propuestas sin cruces y te quedas con una."],
+// lo que se puede subir: las dos cosas están en el portal de la universidad
+const KINDS = [
+  [CalendarCheck, "¿Ya inscribiste?", "Sube tu horario, el que muestra el portal con tus materias. Lo pasamos tal cual y solo lo revisas."],
+  [ListChecks, "¿Aún no?", "Sube la oferta de grupos (matrícula u oferta académica). Marcas tus materias y te proponemos semanas sin cruces."],
 ] as const
 
 function Upload({ reading, error, onFile, onClose, hasClasses }: { reading: string | null; error: string | null; onFile: (f: FileList | null) => void; onClose: () => void; hasClasses: boolean }) {
@@ -168,8 +170,8 @@ function Upload({ reading, error, onFile, onClose, hasClasses }: { reading: stri
           </>
         ) : (
           <>
-            <h3 className="text-lg font-semibold text-balance">Sube la oferta de horarios de tu universidad</h3>
-            <p className="mx-auto mt-1.5 max-w-sm text-sm text-pretty text-muted-foreground">Un PDF, o varias fotos o pantallazos donde se vean los grupos y las horas. Todo se lee aquí mismo: no sale de tu dispositivo.</p>
+            <h3 className="text-lg font-semibold text-balance">Sube tu horario o la oferta de tu universidad</h3>
+            <p className="mx-auto mt-1.5 max-w-sm text-sm text-pretty text-muted-foreground">Un PDF, o fotos o pantallazos donde se vean los días y las horas. Todo se lee aquí mismo: no sale de tu dispositivo.</p>
             <span className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground transition-opacity group-hover:opacity-90">
               <FileUp className="size-4" /> Elegir PDF o fotos
             </span>
@@ -196,17 +198,17 @@ function Upload({ reading, error, onFile, onClose, hasClasses }: { reading: stri
         </div>
       )}
 
-      <ol className="grid gap-4 sm:grid-cols-3 sm:gap-6">
-        {HOW.map(([title, text], i) => (
-          <li key={title} className="flex gap-3 sm:flex-col sm:gap-2">
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold tabular-nums">{i + 1}</span>
+      <ul className="grid gap-4 sm:grid-cols-2 sm:gap-6">
+        {KINDS.map(([Icon, title, text]) => (
+          <li key={title} className="flex gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted"><Icon aria-hidden className="size-4" /></span>
             <span>
               <span className="block text-sm font-semibold">{title}</span>
-              <span className="block text-sm text-muted-foreground">{text}</span>
+              <span className="block text-sm text-pretty text-muted-foreground">{text}</span>
             </span>
           </li>
         ))}
-      </ol>
+      </ul>
       <Tips />
 
       <button type="button" onClick={onClose} className="flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
@@ -223,6 +225,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, crops, reading, er
   onFile: (f: FileList | null, sumar?: boolean) => void; crops: ReturnType<typeof usePhotos>["crops"]; reading: string | null; error: string | null; timeLabel: (m: number) => string
 }) {
   const { courses, sel, pins } = plan
+  const built = isBuilt(courses) // horario ya inscrito: nada que combinar
   // memorizado: un objeto nuevo en cada render hacía recalcular todas las combinaciones (y reacomodar la propuesta) con cualquier cambio, hasta al pasar el mouse
   const prefs = useMemo(() => ({ ...DEFAULT_PREFS, ...plan.prefs, w: { ...DEFAULT_PREFS.w, ...plan.prefs?.w } }), [plan.prefs])
   const set = (p: Partial<SavedPlan>) => onChange({ ...plan, ...p })
@@ -479,7 +482,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, crops, reading, er
           )}
           <label className="flex min-h-11 cursor-pointer items-center gap-2 transition-colors focus-within:text-foreground hover:text-foreground lg:min-h-9">
             <FileUp aria-hidden className="size-4 shrink-0" />
-            <span className="truncate">{reading ? `Leyendo ${reading}…` : <>{plan.file ?? "PDF cargado"} · <span className="font-medium text-foreground underline underline-offset-4">Cambiar oferta</span></>}</span>
+            <span className="truncate">{reading ? `Leyendo ${reading}…` : <>{plan.file ?? "PDF cargado"} · <span className="font-medium text-foreground underline underline-offset-4">Cambiar archivo</span></>}</span>
             <input type="file" accept={`application/pdf,${PHOTOS}`} multiple className="sr-only" onChange={(e) => { onFile(e.target.files); e.target.value = "" }} />
           </label>
         </div>
@@ -510,7 +513,9 @@ function Planner({ plan, subjects, onChange, onApply, onFile, crops, reading, er
           <ArrowLeft aria-hidden className="size-4" /> Tus materias
           <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs text-brand-foreground">{sel.length}</span>
         </button>
-        <PrefsBar prefs={prefs} setPrefs={setPrefs} timeLabel={timeLabel} onPriorities={() => setPrioOpen(true)} onOpen={() => setPrefsOpen(true)} />
+        {built
+          ? <p className="flex items-start gap-2.5 rounded-xl border bg-card px-4 py-3 text-sm text-pretty"><CalendarCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" /><span>Leímos tu horario tal como lo inscribiste. Revisa que cada clase esté en su día y hora, y úsalo.</span></p>
+          : <PrefsBar prefs={prefs} setPrefs={setPrefs} timeLabel={timeLabel} onPriorities={() => setPrioOpen(true)} onOpen={() => setPrefsOpen(true)} />}
 
         {unsure.length > 0 && (
           <button type="button" onClick={() => setFixing(unsure)} className="lift flex min-h-14 w-full items-center gap-3 rounded-xl border border-warning/40 bg-warning/[0.07] px-4 py-2.5 text-left">
@@ -548,7 +553,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, crops, reading, er
           <>
             {/* una sola tarjeta: qué propuesta es, sus datos clave, las demás en miniatura y la semana */}
             <div className="overflow-hidden rounded-xl border bg-card">
-              <ProposalHeader result={result} idx={idx} go={go} prefs={prefs} timeLabel={timeLabel} onApply={apply} slow={slow} />
+              <ProposalHeader result={result} idx={idx} go={go} prefs={prefs} timeLabel={timeLabel} onApply={apply} slow={slow} built={built} />
               {result.list.length > 1 && <Strip result={result} idx={idx} go={go} chosen={shown} colors={colors} sat={sat} timeLabel={timeLabel} />}
               <div {...swipe} className="touch-pan-y border-t">
                 <div ref={weekRef}>
@@ -557,7 +562,7 @@ function Planner({ plan, subjects, onChange, onApply, onFile, crops, reading, er
               </div>
             </div>
             <p className="text-center text-sm text-muted-foreground">
-              {result.list.length > 1 && <span className="lg:hidden">Desliza la semana para ver otra propuesta. </span>}Toca una clase para cambiar su grupo.
+              {built ? "¿Algo no cuadra? Corrígelo después en tu horario." : <>{result.list.length > 1 && <span className="lg:hidden">Desliza la semana para ver otra propuesta. </span>}Toca una clase para cambiar su grupo.</>}
             </p>
 
             {/* lo que vas a inscribir: materia, código y grupo */}
@@ -808,8 +813,8 @@ function PriorityRows({ prefs, setPrefs }: { prefs: PlanPrefs; setPrefs: (p: Par
 
 /* ───────────── Encabezado de la propuesta: cuál es, qué la distingue, sus datos clave y cómo moverse ───────────── */
 
-function ProposalHeader({ result, idx, go, prefs, timeLabel, onApply, slow }: {
-  result: ReturnType<typeof solve>; idx: number; go: (i: number) => void; prefs: PlanPrefs; timeLabel: (m: number) => string; onApply: () => void; slow: boolean
+function ProposalHeader({ result, idx, go, prefs, timeLabel, onApply, slow, built }: {
+  result: ReturnType<typeof solve>; idx: number; go: (i: number) => void; prefs: PlanPrefs; timeLabel: (m: number) => string; onApply: () => void; slow: boolean; built: boolean
 }) {
   const p = result.list[idx], m = p.m
   const facts: { Icon: typeof Clock; ok: boolean | null; text: string }[] = [
@@ -822,11 +827,12 @@ function ProposalHeader({ result, idx, go, prefs, timeLabel, onApply, slow }: {
     <div className="px-4 pt-3 pb-3.5">
       <div className="flex items-center gap-3">
         <h3 className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 leading-snug">
+          {built ? <span className="font-semibold">Tu horario</span> : <>
           <span className="font-semibold">Propuesta <span className="num">{idx + 1}</span> <span className="font-normal text-muted-foreground">de <span className="num">{result.list.length}</span></span></span>
-          <span className={cn("text-sm font-medium", idx === 0 ? "text-brand" : "text-muted-foreground")}>{slow ? <span className="animate-fade-in text-muted-foreground">Calculando…</span> : idx === 0 ? "La mejor" : diffTrait(p, result.list[0], timeLabel)}</span>
+          <span className={cn("text-sm font-medium", idx === 0 ? "text-brand" : "text-muted-foreground")}>{slow ? <span className="animate-fade-in text-muted-foreground">Calculando…</span> : idx === 0 ? "La mejor" : diffTrait(p, result.list[0], timeLabel)}</span></>}
         </h3>
       <div className="flex shrink-0 items-center gap-1.5">
-        {([[-1, ArrowLeft, "Propuesta anterior"], [1, ArrowRight, "Siguiente propuesta"]] as const).map(([d, Icon, label]) => (
+        {!built && ([[-1, ArrowLeft, "Propuesta anterior"], [1, ArrowRight, "Siguiente propuesta"]] as const).map(([d, Icon, label]) => (
           <button key={label} type="button" onClick={() => go(idx + d)} disabled={idx + d < 0 || idx + d >= result.list.length} aria-label={label}
             className="grid size-11 place-items-center rounded-full border transition-colors hover:bg-foreground hover:text-background disabled:pointer-events-none disabled:opacity-30 sm:size-10">
             <Icon className="size-4" />
