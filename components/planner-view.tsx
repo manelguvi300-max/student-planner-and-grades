@@ -1,5 +1,6 @@
 "use client"
 
+import { useClock } from "@/lib/use-clock"
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useDeferredValue, useSyncExternalStore, type ReactNode, type RefObject } from "react"
 import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, FocusClock, FocusPill } from "@/components/focus"
 import { LogoMark } from "@/app/components/logo-mark"
@@ -422,10 +423,8 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   const initialLetter = (userName || userEmail || "?").trim().charAt(0).toUpperCase()
   const firstName = userName ? userName.split(" ")[0] : ""
   // se calcula tras montar para evitar diferencias servidor/cliente por zona horaria
-  const [today, setToday] = useState("")
-  useEffect(() => {
-    setToday(new Date().toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" }))
-  }, [])
+  const clock = useClock() // el mismo reloj de Hoy y Horario: se pone al día al volver a la pestaña (antes se leía una vez al abrir)
+  const today = clock ? clock.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" }) : ""
 
   const mainRef = useRef<HTMLElement>(null) // el menú lateral la desliza al contraerse (ver Rail)
 
@@ -524,8 +523,8 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
             {/* en el celular, mientras corre el enfoque su reloj ocupa el sitio del semestre */}
             <div className={cn("contents", focus.run && tab !== "enfoque" && "max-sm:hidden")}>{semesterSwitcher()}</div>
             <button type="button" onClick={() => go("amigos")} aria-current={tab === "amigos" ? "page" : undefined} aria-label={api.pending ? `Amigos, ${api.pending} por responder` : "Amigos"}
-              className={cn("relative grid size-11 shrink-0 place-items-center rounded-full transition-colors", tab === "amigos" ? "bg-brand/10 text-brand" : "text-muted-foreground")}>
-              <Users className="size-[22px]" />
+              className={cn("relative grid size-11 shrink-0 place-items-center rounded-full border transition-colors active:bg-muted", tab === "amigos" ? "border-brand/50 bg-brand/15 text-brand" : "border-foreground/20 bg-muted text-foreground")}>
+              <Users className="size-5" />
               {api.pending > 0 && <Count n={api.pending} className="absolute -right-0.5 top-0 ring-2 ring-background" />}
             </button>
             <button
@@ -533,10 +532,12 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               onClick={() => go(inSettings ? beforeSettings.current : "ajustes")}
               aria-label={inSettings ? "Cerrar ajustes" : `Tu cuenta y ajustes${appVieja ? ", hay una versión nueva de la app" : ""}`}
               aria-pressed={inSettings}
-              className="relative grid size-11 shrink-0 place-items-center rounded-full"
+              className="relative ml-0.5 grid size-11 shrink-0 place-items-center rounded-full"
             >
               {appVieja && !inSettings && <span aria-hidden className="absolute right-0.5 top-0.5 z-10 size-3 rounded-full bg-brand ring-2 ring-background" />}
-              <span className={cn("grid size-9 place-items-center overflow-hidden rounded-full text-sm font-semibold ring-2 transition", inSettings ? "ring-brand" : "ring-transparent")}>
+              {/* el engranaje dice que tu foto abre Ajustes */}
+              <span aria-hidden className="absolute bottom-0 right-0 z-10 grid size-[18px] place-items-center rounded-full border bg-card text-foreground"><Settings className="size-3" /></span>
+              <span className={cn("grid size-10 place-items-center overflow-hidden rounded-full text-sm font-semibold ring-2 transition", inSettings ? "ring-brand" : "ring-foreground/20")}>
                 {userImage && !imgFailed
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={userImage} alt="" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} className="size-full object-cover" />

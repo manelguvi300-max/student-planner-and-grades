@@ -449,3 +449,7 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
   /* se ancla al borde real de la hoja (el diálogo tiene relleno inferior: con bottom:0 el contenido asomaba por debajo) */
   bottom: calc(-1 * var(--sheet-pb, 1rem));
 }
+
+/* Celular: con botón flotante «+», el final de cada vista sube lo que mide el botón (56 px + su margen), para que nunca tape
+   la última fila de Horario, «Ocultar» en Materias o Faltas, ni el contenido de Agenda y Amigos */
+@media (max-width: 767px) { body:has(.fab) .pb-nav { padding-bottom: calc(10.5rem + env(safe-area-inset-bottom)); } }

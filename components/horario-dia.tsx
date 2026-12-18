@@ -81,7 +81,7 @@ export function HorarioDia({ day, date, now, classes, plans, events, subjects, k
     const body = done ? (
       <button type="button" data-ver={c.id} onClick={() => onClass(c)} className="lift flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-muted-foreground">
         <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: subject.border }} />
-        <span className="min-w-0 flex-1 truncate">{subject.name}</span>
+        <span className="line-clamp-2 min-w-0 flex-1 leading-snug">{subject.name}</span>
         <Check aria-hidden className="size-4 shrink-0" /><span className="sr-only">Terminó</span>
       </button>
     ) : (

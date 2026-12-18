@@ -74,6 +74,7 @@ const TONE: Record<Tone, { icon?: React.ComponentType<{ className?: string }>; t
 
 export function FaltasTab({ subjects, absences, classes, setAbsences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoMaterias }: Props) {
   const wide = useWide()
+  const cols = useWide(1280) ? 3 : 2 // PC grande: tres columnas de tarjetas
   const toast = useToast()
   // «Anotar falta»: desde el botón flotante (eliges la materia) o desde una materia
   const [sheet, setSheet] = useState({ open: false, subjectId: "", fixed: false })
@@ -366,22 +367,28 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
             aria-expanded={isExpanded}
             aria-controls={bodyId}
             data-ver={subject.id}
-            className="lift flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-3 text-left sm:h-[5.875rem]"
+            className="lift flex w-full flex-col gap-2 px-4 py-3.5 text-left"
           >
-            <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: subject.border }} />
-            <span className="min-w-0 flex-1">
-              <span className="line-clamp-2 font-semibold leading-snug hyphens-auto">{subject.name}</span>
-              <span className={cn("mt-0.5 block text-sm sm:truncate", t.text)}>
-                {t.icon && <t.icon aria-hidden className="mr-1.5 inline size-4 align-[-3px]" />}{status}
-              </span>
+            {/* Arriba la materia; abajo cómo vas, en palabras, y una barra de lo usado. Color e ícono solo si algo va mal. */}
+            <span className="flex w-full items-start gap-3">
+              <span aria-hidden className="mt-1.5 size-3 shrink-0 rounded-full" style={{ background: subject.border }} />
+              <span className="line-clamp-2 min-w-0 flex-1 font-semibold leading-snug hyphens-none sm:min-h-[2.75em]">{subject.name}</span>
+              <ChevronDown aria-hidden className={cn("mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform duration-200", isExpanded && "rotate-180")} />
             </span>
-            {remaining !== null && !cancelled && (
-              <span className={cn("shrink-0 text-right leading-none", tone === "warn" && "text-warning")}>
-                <span className="num block text-xl font-semibold">{u(remaining)}</span>
-                <span className={cn("mt-1 block text-xs", tone !== "warn" && "text-muted-foreground")}>{remaining === 1 ? "queda" : "quedan"}</span>
+            <span className="flex w-full items-baseline gap-3 pl-6 text-sm">
+              <span className={cn("min-w-0 flex-1 truncate", t.text)}>{t.icon && <t.icon aria-hidden className="mr-1.5 inline size-4 align-[-3px]" />}{status}</span>
+              {remaining !== null && !cancelled && (
+                <span className={cn("shrink-0", tone === "warn" ? "font-medium text-warning" : "text-muted-foreground")}>
+                  {remaining === 1 ? "Queda" : "Quedan"} <span className="num text-base font-semibold text-foreground">{u(remaining)}</span>
+                </span>
+              )}
+            </span>
+            {limit !== null && limit > 0 && (
+              <span aria-hidden className="ml-6 block h-1.5 w-[calc(100%-1.5rem)] overflow-hidden rounded-full bg-foreground/10">
+                <span className={cn("block h-full rounded-full transition-[width] duration-300", cancelled ? "bg-destructive" : atRisk ? "bg-warning" : "bg-brand")}
+                  style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
               </span>
             )}
-            <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-muted-foreground transition-transform duration-200", isExpanded && "rotate-180")} />
           </button>
         </h3>
 
@@ -500,7 +507,7 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
                 className={cn("flex h-11 max-w-full items-center gap-2 rounded-lg border px-3 text-sm transition-colors sm:max-w-64",
                   i.marked ? "border-transparent bg-foreground font-medium text-background" : "border-input hover:bg-foreground/5")}>
                 {i.marked ? <Check aria-hidden className="size-4 shrink-0" /> : <ColorDot s={i.subject} />}
-                <span className="min-w-0 truncate">{i.subject.name}</span>
+                <span className="min-w-0 truncate text-left">{i.subject.name}</span>
                 {seen[i.subject.id] > 0 && <span className="num shrink-0 text-xs">{label(i.cls.startTime)}</span>}
               </button>
             ))}
@@ -515,9 +522,9 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
 
       {/* 3. Cada materia. Móvil: una lista. PC: dos columnas independientes (izquierda, derecha, izquierda…) */}
       {wide !== true && <div className="stagger rows sm:hidden">{visible.map((s) => renderCard(s, "m"))}</div>}
-      {wide !== false && <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-start">
-        <div className="stagger space-y-4">{visible.filter((_, i) => i % 2 === 0).map((s) => renderCard(s, "d"))}</div>
-        <div className="stagger space-y-4">{visible.filter((_, i) => i % 2 === 1).map((s) => renderCard(s, "d"))}</div>
+      {/* desde 1280 px, tres columnas: el ancho se usa en vez de dejar espacio vacío */}
+      {wide !== false && <div className={cn("hidden gap-4 sm:grid sm:items-start", cols === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+        {Array.from({ length: cols }, (_, c) => <div key={c} className="stagger space-y-4">{visible.filter((_, i) => i % cols === c).map((s) => renderCard(s, "d"))}</div>)}
       </div>}
 
       {/* 4. Lo que casi no se toca: solo texto, al final */}

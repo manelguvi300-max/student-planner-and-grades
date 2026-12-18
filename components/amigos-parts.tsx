@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { clockParts, useClock } from "@/lib/use-clock"
+import { useMemo, useState } from "react"
 import { CalendarDays, Repeat, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { COLORS_PALETTE, initials, subjectVars, type ClassSession, type ColorSwatch, type Subject } from "@/lib/horario-data"
@@ -51,14 +52,8 @@ export const planTagText = (plan: Pick<Plan, "weekly" | "date">) =>
 
 /** Fecha y minutos de ahora, cada 30 s. null hasta montar (el servidor no sabe tu zona horaria). */
 export function useNow() {
-  const [now, setNow] = useState<{ date: string; day: number; min: number } | null>(null)
-  useEffect(() => {
-    const tick = () => { const d = new Date(); setNow({ date: ymd(d), day: (d.getDay() + 6) % 7, min: d.getHours() * 60 + d.getMinutes() }) }
-    tick()
-    const id = setInterval(tick, 30_000)
-    return () => clearInterval(id)
-  }, [])
-  return now
+  const d = useClock()
+  return useMemo(() => (d ? clockParts(d) : null), [d])
 }
 
 export type Action = { Icon: LucideIcon; title: string; sub?: string; run: () => void; danger?: boolean; /** Pregunta antes de hacerlo */ confirm?: string }

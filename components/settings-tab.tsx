@@ -25,7 +25,7 @@ import type { Avisos } from "@/lib/use-avisos"
 import { useToast } from "@/components/toast"
 import { useParam } from "@/lib/use-param"
 import { useWide } from "@/lib/use-wide"
-import { calendarioNativo, conectar, desconectar, enAndroid, verWidgets, widgetsConectados } from "@/lib/android"
+import { SIN_APK, calendarioNativo, conectar, desconectar, enAndroid, verWidgets, widgetsConectados } from "@/lib/android"
 
 const rowPad = "px-4 py-4 sm:px-5"
 
@@ -197,6 +197,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
   const pc = useWide(1024)
   const [leaving, setLeaving] = useState(false)
   const [conWidgets, setConWidgets] = useState(widgetsConectados)
+  const android = enAndroid()
   const [calOpen, setCalOpen] = useState(false)
   const initial = (userName || userEmail || "?").trim().charAt(0).toUpperCase()
   const changed = (Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]).some((k) => k !== "customColors" && settings[k] !== DEFAULT_SETTINGS[k])
@@ -274,7 +275,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
       id: "horario", title: "Horario", Icon: CalendarDays, now: `${settings.timeFormat === "24h" ? "24 horas" : "12 horas"} · Desde el ${settings.weekStart === "mon" ? "lunes" : "domingo"}`,
       body: (
         <Group>
-          <Row title="Formato de hora" note={`Así se ven: ${t(14 * 60 + 30)}`}>
+          <Row title="Formato de hora" note={`Así se ven: ${[7 * 60, 14 * 60 + 30, 21 * 60].map(t).join(" · ")}`}>
             <Seg label="Formato de hora" value={settings.timeFormat} onChange={(v) => set("timeFormat", v)} options={[{ value: "24h", label: "24 h" }, { value: "12h", label: "12 h" }]} />
           </Row>
           <div className="sm:hidden">
@@ -285,7 +286,11 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
           <Row title="La semana empieza en">
             <Seg label="Inicio de semana" value={settings.weekStart} onChange={(v) => set("weekStart", v)} options={[{ value: "mon", label: "Lunes" }, { value: "sun", label: "Domingo" }]} />
           </Row>
-          <Row title="Altura de las filas" note="Más altas se leen mejor; más bajas dejan ver más horas.">
+          <Row title="Altura de las filas" note={{
+            compact: "Compacta: ves casi todo el día sin desplazarte; las clases cortas muestran solo el nombre.",
+            normal: "Normal: el nombre, la hora y el salón de cada clase.",
+            roomy: "Amplia: todo se lee holgado; ves menos horas a la vez.",
+          }[settings.rowHeight]}>
             <Seg label="Altura de las filas" value={settings.rowHeight} onChange={(v) => set("rowHeight", v)} options={[{ value: "compact", label: "Compacta" }, { value: "normal", label: "Normal" }, { value: "roomy", label: "Amplia" }]} />
           </Row>
         </Group>
@@ -296,14 +301,14 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
       body: (
         <Group>
           <Row inline title="Semestre" note="Cada uno guarda aparte sus materias, notas, agenda y faltas.">{semester}</Row>
-          <Row title="Marcar eventos como hechos" note={{
+          <Row title="¿Qué se marca como hecho al pasar su hora?" note={{
             auto: "Todos, al pasar su hora. Si algo no lo hiciste, lo desmarcas.",
             eventos: "Al pasar su hora, menos las tareas y entregas: esas las marcas tú.",
             manual: "Ninguno: tú marcas cada evento cuando lo hagas.",
           }[settings.eventDone]}>
-            <Seg label="Qué eventos se marcan solos" value={settings.eventDone} onChange={(v) => set("eventDone", v)} options={[{ value: "auto", label: "Todos" }, { value: "eventos", label: "Exámenes" }, { value: "manual", label: "Ninguno" }]} />
+            <Seg label="Qué eventos se marcan solos" value={settings.eventDone} onChange={(v) => set("eventDone", v)} options={[{ value: "auto", label: "Todo" }, { value: "eventos", label: "Solo exámenes" }, { value: "manual", label: "Nada" }]} />
           </Row>
-          <Row inline title="Tu promedio" note={`Qué materias cuentan y cuánto pesa cada una. Ahora: ${settings.average === "creditos" ? "por créditos" : "todas igual"}.`}>
+          <Row inline title={`Tu promedio: ${settings.average === "creditos" ? "por créditos" : "todas pesan igual"}`} note={settings.average === "creditos" ? "Cada materia pesa según sus créditos; sin créditos cuenta como 1. Aquí eliges cuáles cuentan." : "Todas las materias pesan lo mismo. Aquí eliges cuáles cuentan y sus créditos."}>
             <Button type="button" variant="outline" size="sm" onClick={onPromedio}>Elegir</Button>
           </Row>
           <Row inline title="Materias ocultas" note={hiddenCount ? `${hiddenCount} en Notas, Agenda o Faltas` : "Ninguna. Puedes ocultarlas al final de Notas, Faltas o Agenda, o desde la ficha de cada materia."}>
@@ -378,15 +383,17 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
               <span aria-hidden className="brand-fill grid size-14 shrink-0 place-items-center rounded-full text-xl font-semibold">{initial}</span>
             )}
             <div className="min-w-0">
-              <p className="truncate text-lg font-semibold leading-tight">{userName || "Tu cuenta"}</p>
-              <p className="truncate text-sm text-muted-foreground">{userEmail || "Sin correo"}</p>
+              <p className="break-words text-lg font-semibold leading-tight">{userName || "Tu cuenta"}</p>
+              {/* correo largo: salta en la @ y en los puntos, no a mitad de palabra (solo parte una palabra si no cabe sola) */}
+              <p className="break-words text-sm text-muted-foreground">{userEmail ? userEmail.split(/(?=[@.])/).map((part, i) => <span key={i}>{i > 0 && <wbr />}{part}</span>) : "Sin correo"}</p>
             </div>
           </div>
 
           <ActualizarApp />
 
           <nav aria-label="Secciones de Ajustes" className="space-y-5">
-            {[{ title: "Personalizar", ids: ["apariencia", "horario", "agenda"] }, { title: "Avisos y datos", ids: ["avisos", "widgets", "datos"] }].map((g) => (
+            {/* interfaz, reglas académicas, avisos y privacidad; la app y los widgets aparte, no junto al café */}
+            {[{ title: "Personalizar", ids: ["apariencia", "horario"] }, { title: "Reglas académicas", ids: ["agenda"] }, { title: "Avisos y privacidad", ids: ["avisos", "datos"] }].map((g) => (
             <section key={g.title}>
             <h3 className="mb-2 px-1 font-semibold">{g.title}</h3>
             <ul className={cardList}>
@@ -399,7 +406,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
                       <IconTile Icon={Icon} />
                       <span className="min-w-0 flex-1">
                         <span className={cn("block font-medium", on && "text-brand")}>{title}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{now}</span>
+                        <span className="block text-xs text-muted-foreground">{now}</span>
                       </span>
                       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground lg:hidden" />
                     </button>
@@ -411,10 +418,32 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
             ))}
           </nav>
 
+          {/* Apps y widgets: dentro de la app, el estado de widgets y calendario; fuera, la app (misma cuenta, sincronizada) */}
+          <section className={cn(!android && SIN_APK)}>
+            <h3 className="mb-2 px-1 font-semibold">Apps y widgets</h3>
+            <ul className={cardList}>
+              {android ? sections.filter((s) => s.id === "widgets").map(({ id, title, Icon, now }) => {
+                const on = pc && current?.id === id
+                return (
+                  <li key={id}>
+                    <button type="button" onClick={() => select(id, pc === true)} aria-current={on ? "true" : undefined}
+                      className={cn("lift flex min-h-15 w-full items-center gap-3 px-4 py-2.5 text-left", on && "bg-brand/10 hover:bg-brand/10")}>
+                      <IconTile Icon={Icon} />
+                      <span className="min-w-0 flex-1">
+                        <span className={cn("block font-medium", on && "text-brand")}>{title}</span>
+                        <span className="block text-xs text-muted-foreground">{now}</span>
+                      </span>
+                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground lg:hidden" />
+                    </button>
+                  </li>
+                )
+              }) : <li><DescargarApp /></li>}
+            </ul>
+          </section>
+
           <section>
             <h3 className="mb-2 px-1 font-semibold">Más</h3>
             <div className={cardList}>
-              <DescargarApp />
               <InvitameCafe />
               <OtherApps />
             </div>

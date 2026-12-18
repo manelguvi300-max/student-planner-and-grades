@@ -41,3 +41,33 @@ assert.equal(generalRule(s("y"), { [SEMESTERS_KEY]: { semesters: { list: [], act
 assert.equal(absenceStatus(undefined, generalRule(s("x", { extra: true }), cfg), list).cancelled, false)
 assert.equal(absenceStatus({ custom: true, mode: "manual", maxAbsences: 1 }, generalRule(s("x", { extra: true }), cfg), list).cancelled, true)
 console.log("promedio: ok")
+
+// ── Notas: promedio de lo evaluado, acumulado, lo que falta y riesgo (una sola regla para Notas, Hoy y avisos) ──
+import { accumulatedPoints, goalPlan, gradeStatus, gradedAverage, needsAttention, shortName } from "./horario-data"
+const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`)
+const arq: Grade[] = [{ id: "p1", name: "Parcial", score: 2, weight: 30 }] // el caso real: 2,0 en el 30 %
+close(gradedAverage(arq)!, 2) // promedio de lo evaluado
+close(accumulatedPoints(arq), 0.6) // aporte al semestre
+close(goalPlan(arq, 3).needed, 2.4 / 0.7) // 3,43 en el 70 % que falta
+close(goalPlan(arq, 3).maxPossible, 0.6 + 3.5) // máximo posible 4,10
+assert.equal(gradeStatus(arq).state, "risk") // bajo 3,0: en riesgo, aunque no haga falta un 4
+assert.ok(needsAttention(gradeStatus(arq).state))
+assert.equal(gradeStatus([{ id: "a", name: "a", score: 3, weight: 30 }]).state, "ok") // justo en 3,0: bien
+assert.equal(gradeStatus([{ id: "a", name: "a", score: 5, weight: 60 }]).state, "secured")
+assert.equal(gradeStatus([{ id: "a", name: "a", score: 0, weight: 60 }]).state, "out") // necesitaría 7,5
+assert.equal(gradeStatus([{ id: "a", name: "a", score: 2.9, weight: 100 }]).state, "lost")
+assert.equal(gradeStatus([{ id: "a", name: "a", score: 3.2, weight: 100 }]).state, "done")
+assert.equal(gradeStatus([]).state, "none")
+assert.ok(!needsAttention("ok") && !needsAttention("secured") && !needsAttention("none"))
+// promedio del semestre por créditos: evaluado y acumulado
+const two = { a: arq, b: [{ id: "b", name: "b", score: 4, weight: 50 }] }
+const r = averageOf([s("a", { credits: 3 }), s("b", { credits: 1 })], two)
+close(r.graded!, (2 * 3 + 4 * 1) / 4)
+close(r.avg!, (0.6 * 3 + 2 * 1) / 4)
+
+// nombres cortos para la semana del celular: sin cortar dentro de una palabra
+assert.equal(shortName("Arquitectura de Computadores y Sistemas Operativos"), "Arq. Comp. Sist. Oper.")
+assert.equal(shortName("Formulación de Proyectos"), "Form. Proy.")
+assert.equal(shortName("Cálculo III"), "Cálculo III")
+assert.equal(shortName("Desarrollo Web"), "Des. Web")
+console.log("notas y nombres cortos: ok")

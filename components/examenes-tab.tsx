@@ -275,8 +275,6 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind,  onSa
   const [notes, setNotes] = useState(initial?.notes ?? "")
   const [tried, setTried] = useState(false)
   const { settings } = useSettings()
-  // modalidad, cuánto vale y notas: abiertos solo si el evento ya tiene algo ahí
-  const [more, setMore] = useState(Boolean(initial && (initial.group === "grupal" || initial.weight > 0 || initial.notes?.trim())))
 
   const snap = JSON.stringify([subjectId, title.trim(), date, time, kind, group, weight.trim(), notes.trim()])
   const [initialSnap] = useState(snap)
@@ -290,7 +288,7 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind,  onSa
   function submit(ev: React.FormEvent) {
     ev.preventDefault()
     setTried(true)
-    if (weightBad && kind !== "reunion") { setMore(true); return }
+    if (weightBad && kind !== "reunion") return
     if (dateBad || subjectBad) return
     onSave({
       id: initial?.id,
@@ -328,9 +326,8 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind,  onSa
         </FieldRow>
       </FieldGroup>
 
-      {/* Lo demás, plegado hasta que haga falta */}
-      {more ? (
-        <FieldGroup className="animate-fade-in">
+      {/* Cómo se hace, cuánto vale y notas: a la vista, sin pasos extra */}
+      <FieldGroup>
           <FieldRow icon={group === "grupal" ? <Users /> : <User />} label="Se hace">
             <Seg label="Se hace" value={group} onChange={setGroup} options={[
               { value: "individual", label: "Solo", icon: User },
@@ -354,13 +351,6 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind,  onSa
               placeholder="Notas: temas, materiales, salón, enlace…" className="w-full resize-none bg-transparent py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:shadow-none" />
           </FieldRow>
         </FieldGroup>
-      ) : (
-        <button type="button" onClick={() => setMore(true)} aria-expanded={false}
-          className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-left text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground">
-          <Plus aria-hidden className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1">{kind === "reunion" ? "Solo o en grupo, y notas" : "Solo o en grupo, cuánto vale y notas"}</span>
-        </button>
-      )}
 
       {calendarUrl && (
         <a href={calendarUrl} target="_blank" rel="noopener noreferrer"
@@ -418,7 +408,7 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
         <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: subject?.border ?? KIND_COLORS[kind.color] }} />
         <span className="min-w-0 flex-1">
           <span className={cn("line-clamp-2 font-medium", exam.done && "text-muted-foreground line-through")}>{title}</span>
-          <span className="mt-0.5 block truncate text-sm text-muted-foreground sm:whitespace-normal">
+          <span className="mt-0.5 block text-sm text-muted-foreground">
             {overdue && <span className="text-destructive">venció el {fmtDate(dateOf(exam.date))} · </span>}
             {showDate && !overdue && <span className="text-foreground/80">{fmtDate(dateOf(exam.date))} · </span>}
             {time && !overdue && <span className="num text-foreground/80 sm:hidden">{time} · </span>}
@@ -448,11 +438,11 @@ function WeekStrip({ days, active, onPick }: { days: StripDay[]; active: string 
     <nav aria-label="Próximos 7 días"
       className="tight:hidden sticky top-[var(--appbar-h)] z-20 -mx-4 border-b bg-background px-3 py-2 sm:-mx-6 sm:px-5 lg:static lg:mx-0 lg:flex-1 lg:rounded-xl lg:border lg:bg-card lg:p-3">
       <p className="mb-2 hidden font-semibold lg:block">Próximos 7 días</p>
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1 lg:gap-0 lg:divide-x">
         {days.map((d) => (
           <button key={d.date} type="button" disabled={d.count === 0} onClick={() => onPick(d.date)} aria-current={d.today ? "date" : undefined}
             aria-label={`${d.today ? "Hoy, " : ""}${d.label} ${d.num}: ${d.count === 0 ? "sin eventos" : d.count === 1 ? "1 evento" : `${d.count} eventos`}`}
-            className={cn("flex flex-col items-center gap-1 rounded-lg py-1 transition-colors enabled:hover:bg-muted disabled:cursor-default", d.count === 0 && "text-muted-foreground")}>
+            className={cn("flex flex-col items-center gap-1 rounded-lg py-1 transition-colors enabled:hover:bg-muted disabled:cursor-default lg:rounded-none", d.count === 0 && "text-muted-foreground")}>
             <span className="text-xs font-medium">{d.label}</span>
             <span className={cn("num grid size-9 place-items-center rounded-full font-semibold transition-colors duration-200", d.date === active || (d.today && !active) ? "bg-brand text-brand-foreground" : d.today && "bg-brand/12 text-brand")}>{d.num}</span>
             <span aria-hidden className="flex h-2 items-center gap-0.5">{d.dots.slice(0, 4).map((c, i) => <span key={i} className="size-1.5 rounded-full" style={{ background: c }} />)}</span>

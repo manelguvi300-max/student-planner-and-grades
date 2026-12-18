@@ -31,11 +31,13 @@ export function ClockField({ id, value, onChange, label, disabled, empty, boxed,
     <span aria-hidden className={cn("hidden truncate text-base tabular-nums pointer-coarse:block", boxed ? "pr-6" : "text-right", none ? "text-muted-foreground" : "font-semibold")}>
       {none ? empty?.text ?? "—" : label(value)}
     </span>
-    {none && empty && <span aria-hidden className="text-muted-foreground pointer-coarse:hidden">{empty.text}</span>}
+    {/* PC sin hora: solo «Sin hora» (el campo vacío del navegador, «--:-- -----», parecía un error); al enfocarlo aparece para escribir */}
     <input id={id} {...aria} type="time" required={!empty} disabled={disabled} value={none || typing ? "" : minutesToTime(value)} onBlur={() => setTyping(false)}
       onChange={(e) => { setTyping(!e.target.value); if (e.target.value) onChange(timeToMinutes(e.target.value)); else empty?.onClear() }}
-      className={cn("block cursor-pointer bg-transparent text-base tabular-nums outline-none focus-visible:shadow-none disabled:cursor-default disabled:opacity-100 disabled:[&::-webkit-calendar-picker-indicator]:hidden pointer-coarse:absolute pointer-coarse:inset-0 pointer-coarse:z-10 pointer-coarse:h-full pointer-coarse:w-full pointer-coarse:opacity-0 pointer-coarse:disabled:opacity-0",
-        boxed ? "h-full w-full min-w-0" : "h-12", none ? "text-muted-foreground" : "font-semibold text-foreground")} />
+      className={cn("peer block cursor-pointer bg-transparent text-base tabular-nums outline-none focus-visible:shadow-none disabled:cursor-default disabled:opacity-100 disabled:[&::-webkit-calendar-picker-indicator]:hidden pointer-coarse:absolute pointer-coarse:inset-0 pointer-coarse:z-10 pointer-coarse:h-full pointer-coarse:w-full pointer-coarse:opacity-0 pointer-coarse:disabled:opacity-0",
+        boxed ? "h-full w-full min-w-0" : "h-12", none ? "text-muted-foreground" : "font-semibold text-foreground",
+        none && empty && !typing && "pointer-fine:w-0 pointer-fine:opacity-0 pointer-fine:focus:w-auto pointer-fine:focus:opacity-100")} />
+    {none && empty && !typing && <span aria-hidden className="text-muted-foreground peer-focus:hidden pointer-coarse:hidden">{empty.text}</span>}
   </>
   if (boxed) return (
     <span className={cn("relative flex h-10 min-w-0 items-center rounded-lg border px-3 transition-colors pointer-coarse:h-11", disabled ? "border-transparent px-0" : "border-input bg-card focus-within:border-ring", className)}>

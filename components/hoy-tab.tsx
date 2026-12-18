@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useClock } from "@/lib/use-clock"
+import { useState } from "react"
 import { AlertTriangle, ArrowRight, BookCheck, Check, CheckCircle2, ChevronRight, CircleAlert, ClipboardList, FileUp, Flame, Play, Plus, Timer, UserX } from "lucide-react"
 import { Ring } from "@/components/ui/ring"
 import { CountUp } from "@/components/ui/count-up"
@@ -17,7 +18,7 @@ import {
   kindsFromConfigs,
   KIND_COLORS,
   PASSING_GRADE,
-  goalPlan,
+  gradeStatus,
   resolveDone,
   absenceStatus,
   generalRule,
@@ -61,16 +62,6 @@ const dayName = (i: number) => (DAYS[i] ?? "").toLowerCase()
 /** Lo que se necesita se redondea hacia arriba (mostrar 2,9 cuando hace falta 2,93 haría perder la materia) */
 const up = (n: number) => Math.ceil(n * 10 - 1e-6) / 10
 
-/** Fecha/hora actual, refrescada cada 30 s. null hasta montar (evita diferencias servidor/cliente). */
-function useNow() {
-  const [now, setNow] = useState<Date | null>(null)
-  useEffect(() => {
-    setNow(new Date())
-    const id = setInterval(() => setNow(new Date()), 30_000)
-    return () => clearInterval(id)
-  }, [])
-  return now
-}
 
 /** Título de cada bloque, con un enlace discreto a la vista completa */
 function Heading({ id, title, action, onAction }: { id: string; title: string; action?: string; onAction?: () => void }) {
@@ -94,7 +85,7 @@ const tile = "surface lift min-w-0 rounded-xl border bg-card p-4 text-left"
 
 export function HoyTab({ subjects, classes, grades, exams: savedExams, absences, subjectConfigs, hiddenNotas, onNavigate, onFocus, onPlan, plans, onOpenPlan }: Props) {
   const { settings } = useSettings()
-  const now = useNow()
+  const now = useClock() // el mismo reloj que la cabecera y Horario
   const [allAlerts, setAllAlerts] = useState(false)
   const label = (m: number) => minutesToLabel(m, settings.timeFormat)
 
@@ -159,9 +150,9 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
     if (hiddenNotas.includes(s.id) || isSideActivity(s)) continue
     const g = grades[s.id] ?? []
     if (coveredWeight(g) > 0) {
-      const plan = goalPlan(g, PASSING_GRADE)
+      const plan = gradeStatus(g) // la misma regla que Notas
       if (plan.state === "out" || plan.state === "lost") { gradeRisk++; alerts.push({ id: `n${s.id}`, level: "bad", tag: "Notas", title: s.name, text: `ya no alcanzas el ${fmt(PASSING_GRADE)}`, tab: "notas", ver: s.id }) }
-      else if (plan.state === "open" && plan.needed >= 4) { gradeRisk++; alerts.push({ id: `n${s.id}`, level: "warn", tag: "Notas", title: s.name, text: `necesitas ${fmt(up(plan.needed))} en el ${plan.remaining} % que falta`, tab: "notas", ver: s.id }) }
+      else if (plan.state === "risk") { gradeRisk++; alerts.push({ id: `n${s.id}`, level: "warn", tag: "Notas", title: s.name, text: `necesitas ${fmt(up(plan.needed))} en el ${plan.remaining} % que falta`, tab: "notas", ver: s.id }) }
     }
   }
   alerts.sort((a, b) => (a.level === b.level ? 0 : a.level === "bad" ? -1 : 1))
@@ -290,7 +281,9 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
       {teaser && (() => {
         const n = daysUntil(teaser.date)
         return (
-          <button type="button" onClick={() => onNavigate("examenes", teaser.id)} className="lift relative flex min-h-12 w-full items-center gap-3 border-t px-4 py-3 text-left tight:flex-wrap tight:gap-y-1 lg:hidden">
+          <button type="button" onClick={() => onNavigate("examenes", teaser.id)} className={cn("lift relative flex min-h-12 w-full items-center gap-3 border-t px-4 py-3 text-left tight:flex-wrap tight:gap-y-1 lg:hidden",
+              // con el marco de color (un contorno por dentro), el fondo al pasar el mouse lo tapaba: la fila queda 2 px adentro
+              tint && "mx-0.5 mb-0.5 w-[calc(100%-4px)] rounded-b-[calc(var(--radius-xl)-2px)]")}>
             <ClipboardList aria-hidden className="size-4 shrink-0 text-muted-foreground" /><span className="sr-only">Agenda: </span>
             <span className={cn("shrink-0 text-sm font-semibold", n <= 1 && "text-warning")}>{dueLabel(n)}</span>
             <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: eventColor(teaser) }} />
@@ -313,12 +306,12 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Promedio</span>
             <span className={cn("block text-sm", gradeRisk ? "font-medium text-warning" : "text-muted-foreground")}>
-              {notas.avg === null ? "Aún sin notas" : gradeRisk ? `${gradeRisk} en riesgo` : "Con lo acumulado"}
+              {notas.avg === null ? "Aún sin notas" : gradeRisk ? `${gradeRisk} en riesgo` : `De lo calificado · acumulado ${fmt(notas.avg, 2)}`}
             </span>
           </span>
-          {notas.avg === null
+          {notas.graded === null
             ? <span className="text-xl font-semibold text-muted-foreground">—</span>
-            : <CountUp value={notas.avg} decimals={2} className="num text-xl font-semibold" />}
+            : <CountUp value={notas.graded} decimals={2} className="num text-xl font-semibold" />}
           <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
         <button type="button" onClick={() => onNavigate("faltas")} className={cn(row, "min-h-16")}>
@@ -355,11 +348,11 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
       <div className="hidden grid-cols-3 gap-3 md:grid">
         <button type="button" onClick={() => onNavigate("notas")} className={tile}>
           <span className="flex items-center justify-between text-sm text-muted-foreground">Promedio <BookCheck aria-hidden className="size-4 text-brand" /></span>
-          {notas.avg === null
+          {notas.graded === null
             ? <span className="mt-1 block text-2xl font-semibold">—</span>
-            : <CountUp value={notas.avg} decimals={2} className="mt-1 block text-2xl font-semibold" />}
+            : <CountUp value={notas.graded} decimals={2} className="mt-1 block text-2xl font-semibold" />}
           <span className="block text-xs text-muted-foreground">
-            {notas.graded === null ? "Aún sin notas" : `Con lo acumulado · de lo calificado ${fmt(notas.graded, 2)}`}
+            {notas.avg === null ? "Aún sin notas" : `De lo calificado · acumulado ${fmt(notas.avg, 2)}`}
           </span>
           {gradeRisk > 0 && <span className="mt-1 flex items-center gap-1 text-xs font-medium text-warning"><AlertTriangle aria-hidden className="size-3.5" />{gradeRisk} {gradeRisk === 1 ? "materia" : "materias"} en riesgo</span>}
         </button>

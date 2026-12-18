@@ -100,7 +100,7 @@ export function SubjectPicker({ id, subjects, value, onChange, invalid, hint, no
             )}
             {matches.map((s, k) => (
               <li key={s.id} role="none"><button id={optId(first + k)} type="button" role="option" aria-selected={s.id === value} tabIndex={-1} onClick={() => choose(s.id)} className={row(first + k, s.id === value)}>
-                <Dot s={s} /><span className="min-w-0 flex-1 truncate">{s.name}</span>
+                <Dot s={s} /><span className="line-clamp-2 min-w-0 flex-1 leading-snug">{s.name}</span>
                 {hint && <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{hint(s)}</span>}
                 {s.id === value && <Check aria-hidden className="size-4 shrink-0 text-brand" />}
               </button></li>

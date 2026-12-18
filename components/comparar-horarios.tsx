@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Plus, Users } from "lucide-react"
-import { DAYS, DAY_SHORT, hourLabel, minutesToLabel, subjectVars, type ColorSwatch } from "@/lib/horario-data"
+import { DAYS, DAY_SHORT, hourLabel, minutesToLabel, shortName, subjectVars, type ColorSwatch } from "@/lib/horario-data"
 import { addDays, dateOf, freeSpans, placeDay, weekdayOf, FREE_FROM, FREE_TO, type Block, type Occurrence, type Person, type Placed, type Plan } from "@/lib/social"
 import { AvatarStack, durText, planTagText, PersonAvatar, PlanTag } from "@/components/amigos-parts"
 import { useSettings } from "@/lib/settings"
@@ -105,8 +105,8 @@ export function CompararHorarios({ rows, days, only, monday, plans, now, px, onF
               {isFree(rows, d, dayPlans).map((s) => (
                 <button key={s.start} type="button" onClick={() => onFree(date, s.start, s.end)}
                   aria-label={`${DAYS[d]}, libres de ${label(s.start)} a ${label(s.end)}. Agendar algo`} title={`Libres de ${label(s.start)} a ${label(s.end)}: agendar algo`}
-                  className={cn("group/free absolute grid place-items-center overflow-hidden rounded-md bg-brand/[0.06] text-xs font-medium text-brand transition-colors hover:bg-brand/[0.14] focus-visible:bg-brand/[0.14] active:bg-brand/[0.18]", compact ? "inset-x-0.5 bg-brand/[0.09]" : "inset-x-1")}
-                  style={{ top: top(s.start) + 1, height: ((s.end - s.start) / 60) * px - 3 }}>
+                  className={cn("group/free absolute grid place-items-center overflow-hidden rounded-md bg-brand/[0.06] text-xs font-medium text-brand transition-colors hover:bg-brand/[0.14] focus-visible:bg-brand/[0.14] active:bg-brand/[0.18]", compact ? "inset-x-1 place-items-start justify-center bg-brand/[0.07] pt-1 text-[11px]" : "inset-x-1")}
+                  style={{ top: top(s.start) + (compact ? 3 : 1), height: ((s.end - s.start) / 60) * px - (compact ? 7 : 3) }}>
                   {/* en reposo dice cuánto hay; al acercarse, qué pasa si lo tocas */}
                   <span className="whitespace-nowrap px-0.5 group-hover/free:hidden group-focus-visible/free:hidden">{single ? `${durText(s.end - s.start)} libres, ${range(label(s.start), label(s.end), " – ")}` : compact ? (s.end - s.start >= 60 ? durText(s.end - s.start) : "") : `${durText(s.end - s.start)} libres`}</span>
                   <span className="hidden items-center gap-1 whitespace-nowrap px-0.5 group-hover/free:flex group-focus-visible/free:flex"><Plus aria-hidden className="size-3.5 shrink-0" />Agendar</span>
@@ -143,7 +143,7 @@ export function CompararHorarios({ rows, days, only, monday, plans, now, px, onF
                       left: open ? 4 : `calc(${p.col} * (100% - 8px) / ${p.cols} + 4px)`, width: open ? "calc(100% - 8px)" : `calc(${p.span} * (100% - 8px) / ${p.cols} - ${p.col + p.span < p.cols ? 2 : 0}px)`,
                     }}>
                     {/* celular: solo el nombre; si va al lado de otra, solo el color. Tocarla abre ese día en detalle */}
-                    {compact && !open ? (narrow ? null : <span lang="es" className="block font-semibold hyphens-auto [overflow-wrap:anywhere]" style={clamp(Math.max(1, Math.floor((h - 6) / 13)))}>{together && <Users aria-hidden className="mr-0.5 inline size-3 -translate-y-px" />}{name}</span>)
+                    {compact && !open ? (narrow ? null : <span className="block font-semibold hyphens-none [overflow-wrap:anywhere]" style={clamp(Math.max(1, Math.floor((h - 6) / 13)))}>{together && <Users aria-hidden className="mr-0.5 inline size-3 -translate-y-px" />}{shortName(name, 6)}</span>)
                     : sliver ? <span className="max-h-full truncate py-1 font-semibold [writing-mode:vertical-rl]">{name}</span> : <>
                     <span className="font-semibold" style={open ? { display: "block" } : clamp(narrow ? lines - (lines > 2 ? 1 : 0) : h < (plan ? 88 : 70) ? 1 : 2)}>
                       {together && <Users aria-hidden className="mr-1 inline size-3 -translate-y-px" />}{name}

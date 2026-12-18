@@ -25,6 +25,7 @@ import {
   generalRule,
   isSideActivity,
   goalPlan,
+  gradeStatus,
   coveredWeight,
   accumulatedPoints,
   type Absence,
@@ -72,19 +73,22 @@ const RANK: Record<Tone, number> = { bad: 0, warn: 1, ok: 2, good: 3, none: 4 }
 
 /** Cómo va una materia frente al 3,0, en palabras (el color solo acompaña). Mismo criterio de riesgo que en Hoy. */
 function verdictOf(grades: Grade[]): { tone: Tone; text: string } {
-  if (coveredWeight(grades) <= 0) return { tone: "none", text: "Sin notas aún" }
-  const p = goalPlan(grades, PASSING_GRADE)
-  if (p.state === "out") return { tone: "bad", text: `Ya no alcanza el ${fmtN(PASSING_GRADE)}` }
-  if (p.state === "lost") return { tone: "bad", text: `Terminó en ${fmt(p.points)}: no aprobó` }
-  if (p.state === "done") return { tone: "good", text: `Aprobada con ${fmt(p.points)}` }
-  if (p.state === "secured") return { tone: "good", text: `Ya tienes el ${fmtN(PASSING_GRADE)} asegurado` }
-  return p.needed >= 4
-    ? { tone: "warn", text: `En riesgo: necesitas ${fmt(up(p.needed))}` }
-    : { tone: "ok", text: `Necesitas sacar ${fmt(up(p.needed))}` }
+  const p = gradeStatus(grades)
+  switch (p.state) {
+    case "none": return { tone: "none", text: "Sin notas aún" }
+    case "out": return { tone: "bad", text: `Ya no alcanza el ${fmtN(PASSING_GRADE)}` }
+    case "lost": return { tone: "bad", text: `Terminó en ${fmt(p.points)}: no aprobó` }
+    case "done": return { tone: "good", text: `Aprobada con ${fmt(p.points)}` }
+    case "secured": return { tone: "good", text: `Ya tienes el ${fmtN(PASSING_GRADE)} asegurado` }
+    // bajo la mínima en lo calificado: hace falta más que la mínima en lo que queda
+    case "risk": return { tone: "warn", text: `En riesgo: necesitas ${fmt(up(p.needed))} en el ${pctN(p.remaining)} % que falta` }
+    default: return { tone: "ok", text: `Necesitas sacar ${fmt(up(p.needed))}` }
+  }
 }
 
 export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs, setSubjectConfigs, hiddenSubjects, onToggleHidden, onGoMaterias, onPromedio }: Props) {
   const wide = useWide()
+  const cols = useWide(1280) ? 3 : 2 // PC grande: tres columnas de tarjetas
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const toggleExpanded = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
 
@@ -181,9 +185,8 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
   // Móvil: una lista. PC: dos columnas independientes (izquierda, derecha, izquierda…) para que al abrir una no se estire la de al lado.
   const cards = (list: Subject[]) => list.length > 0 && <>
     {wide !== true && <div className="stagger rows sm:hidden">{list.map(card)}</div>}
-    {wide !== false && <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-start">
-      <div className="stagger space-y-4">{list.filter((_, i) => i % 2 === 0).map(card)}</div>
-      <div className="stagger space-y-4">{list.filter((_, i) => i % 2 === 1).map(card)}</div>
+    {wide !== false && <div className={cn("hidden gap-4 sm:grid sm:items-start", cols === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+      {Array.from({ length: cols }, (_, c) => <div key={c} className="stagger space-y-4">{list.filter((_, i) => i % cols === c).map(card)}</div>)}
     </div>}
   </>
 
@@ -202,8 +205,8 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
             {/* el anillo se llena hasta tu promedio (sobre 5). El color dice si vas aprobando lo calificado: el acumulado
                 queda bajo 3,0 casi todo el semestre aunque vayas bien, porque lo que falta calificar cuenta como 0 */}
             {/* 76 px: la cifra con dos decimales («4,03», 46 px) queda con ~9 px de aire a cada lado; con 64 quedaba con 3 */}
-            <Ring value={avg / 5} size={76} stroke={6} className={graded >= PASSING_GRADE ? "text-success" : "text-warning"}>
-              <CountUp value={avg} decimals={2} className="text-lg font-semibold" />
+            <Ring value={graded / 5} size={76} stroke={6} className={graded >= PASSING_GRADE ? "text-success" : "text-warning"}>
+              <CountUp value={graded} decimals={2} className="text-lg font-semibold" />
             </Ring>
             <span className="min-w-0 flex-1 tight:order-last tight:basis-full">
               <span className="block text-2xl font-semibold tracking-tight">Tu promedio</span>
@@ -214,17 +217,18 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
                 ].filter(Boolean).reduce<React.ReactNode[]>((acc, el, i) => (i ? [...acc, " · ", el] : [el]), [])}
                 {lost === 0 && gradeRisk === 0 && "Ninguna materia en riesgo"}
               </span>
+              <span className="mt-0.5 block text-sm text-muted-foreground">De lo calificado · acumulado <span className="num">{fmt(avg)}</span> de 5</span>
             </span>
             <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
           </summary>
           <div className="mt-3 space-y-1 text-sm text-muted-foreground">
             <p>
-              <b className="num font-semibold text-foreground">{fmt(avg)}</b> es el promedio de la nota acumulada de cada materia{weighted ? ", por créditos" : ""}.
-              Lo que aún no te califican cuenta como 0, así que sube a medida que te califican; con todo calificado, es tu promedio del semestre.
+              <b className="num font-semibold text-foreground">{fmt(graded)}</b> es tu promedio de lo que ya te calificaron{weighted ? ", por créditos" : ""}: dice cómo vas.
             </p>
             <p>
-              De lo que ya te calificaron vas con <b className="num font-semibold text-foreground">{fmt(graded)}</b>.
+              <b className="num font-semibold text-foreground">{fmt(avg)}</b> es lo que ya llevas ganado del semestre: lo que aún no te califican cuenta como 0, así que sube a medida que te califican. Con todo calificado, las dos cifras son iguales.
             </p>
+            <p>Una materia está en riesgo si vas por debajo de {fmtN(PASSING_GRADE)} en lo calificado: en lo que falta necesitarías más de {fmtN(PASSING_GRADE)}.</p>
             <Button type="button" variant="outline" onClick={onPromedio} className="mt-2 h-11 text-foreground"><SlidersHorizontal className="size-4" />Elegir qué cuenta y sus créditos</Button>
           </div>
         </details>

@@ -41,8 +41,8 @@ export function DescargarApp() {
     <a href={APK} download={ARCHIVO} onClick={() => toast(AYUDA)} className={cn("lift flex min-h-15 items-center gap-3 px-4 py-2.5", SIN_APK)}>
       <IconTile Icon={Smartphone} />
       <span className="min-w-0 flex-1">
-        <span className="block font-medium">App para Android</span>
-        <span className="block text-xs text-muted-foreground">Con widgets · 1 MB</span>
+        <span className="block font-medium">App para Android (sincronizada)</span>
+        <span className="block text-xs text-muted-foreground">Tu misma cuenta con widgets en pantalla de inicio · 1 MB</span>
       </span>
       <Download aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </a>

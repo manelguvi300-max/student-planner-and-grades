@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { getPlannerData, migrateFromLocal, savePlannerData, type PlannerState } from "@/app/actions/planner"
 import { DEFAULT_CLASSES, NO_HIDDEN, normalizeHidden, migrateTeachers, teachersFromConfigs, withDirectory, kindsFromConfigs, withKinds, semestersFromConfigs, withSemesters, vividColors, withTimes, SEMESTERS_KEY, TEACHERS_KEY, PLAN_KEY, type SemesterData, type Teacher, type EventKind, type ClassSession, type Exam, type Grade, type Absence, type SubjectConfig, type HiddenMap } from "@/lib/horario-data"
 import type { Subject } from "@/lib/horario-data"
-import { enAndroid } from "@/lib/android"
 import { staleVersion } from "@/lib/nueva-version"
 
 const LOCAL_KEYS = {
@@ -235,10 +234,10 @@ export function usePlanner(initial: PlannerState, owner: string) {
     }
   }, [])
 
-  // App de Android: con ella en segundo plano se pudo marcar una tarea desde un widget. Al volver se trae lo último; si no,
-  // el próximo guardado (que va completo) desharía esa marca.
+  // Al volver a la app se trae lo último de la cuenta: mientras tanto pudo cambiar en otro dispositivo (una nota desde el
+  // celular con el computador abierto) o desde un widget. Si no, el próximo guardado (que va completo) lo desharía sin avisar.
+  // Nunca pisa lo que está pendiente de subir aquí.
   useEffect(() => {
-    if (!enAndroid()) return
     const onShow = async () => {
       if (document.visibilityState !== "visible" || !navigator.onLine || dirty.current || inFlight.current) return
       const antes = latest.current, d = await getPlannerData().catch(() => null)

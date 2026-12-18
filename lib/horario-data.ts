@@ -296,6 +296,31 @@ export function goalPlan(grades: Grade[], goal: number) {
   return { state, needed, points, remaining, maxPossible }
 }
 
+/** Cómo va una materia frente a la nota mínima. Una sola regla para Notas, Hoy y los avisos:
+ *  en riesgo si en lo que falta necesitas más que la mínima (es lo mismo que ir por debajo de ella en lo calificado). */
+export type GradeState = "none" | "lost" | "out" | "risk" | "ok" | "secured" | "done"
+export function gradeStatus(grades: Grade[], pass = PASSING_GRADE) {
+  const graded = gradedAverage(grades)
+  const p = goalPlan(grades, pass)
+  const state: GradeState = graded === null ? "none" : p.state === "open" ? (p.needed > pass + 1e-9 ? "risk" : "ok") : p.state
+  return { ...p, state, graded }
+}
+/** Perdida, sin alcance o en riesgo: lo que cuenta como «en riesgo» en los resúmenes */
+export const needsAttention = (s: GradeState) => s === "risk" || s === "out" || s === "lost"
+
+const STOP = new Set(["de", "del", "la", "las", "el", "los", "y", "e", "en", "a", "al", "para", "por", "con", "o", "u"])
+const VOWEL = /[aeiouáéíóúü]/i
+/** Nombre corto para columnas angostas, sin partir palabras: «Arquitectura de Computadores» → «Arq. Comp.».
+ *  Cada palabra larga se corta antes de su segunda vocal (tras una consonante), como se abrevia a mano. */
+export function shortName(name: string, keep = 7): string {
+  const words = name.split(/\s+/).filter((w) => w && !STOP.has(w.toLowerCase()))
+  return words.map((w) => {
+    if (w.length <= keep || /\d/.test(w)) return w
+    for (let i = 3; i < w.length - 2; i++) if (VOWEL.test(w[i]) && !VOWEL.test(w[i - 1])) return `${w.slice(0, i)}.`
+    return w
+  }).join(" ")
+}
+
 export const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 export const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 

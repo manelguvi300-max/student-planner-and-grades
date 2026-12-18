@@ -232,13 +232,9 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
         {!stats && <p className="text-muted-foreground">Estudia por bloques: elige cuánto tiempo y empieza.</p>}
       </header>
 
-      {study.length === 0 && !run && (
-        <p className="max-w-prose text-muted-foreground">Enfoque es un temporizador para estudiar sin distracciones. Elige cuántos minutos y de qué materia, y empieza: lo que estudies se suma a tu meta del día. Si sales de la app, el tiempo sigue.</p>
-      )}
-
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
         {/* Sesión: nueva o en curso */}
-        <section className={cn(card, "relative md:sticky md:top-20 lg:top-10")}>
+        <section className={cn(card, "relative md:sticky md:top-20 lg:top-10", stats && "md:mt-7")}>
           {run ? (
             <div className="relative flex flex-col items-center gap-4 p-5 text-center">
               <p className="text-sm font-semibold text-muted-foreground">{run.kind === "break" ? "Descanso en curso" : run.pausedAt ? "En pausa" : "Sesión en curso"}</p>
@@ -332,11 +328,8 @@ export function FocusTab({ focus, subjects, subjectConfigs, onGoal }: {
                   <div className="mt-1.5 flex gap-2">
                     {stats.days.map((d, i) => <span key={d.key} aria-hidden className={cn("flex-1 text-center text-xs uppercase", i === 6 ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.letter}</span>)}
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">La línea punteada es tu meta diaria; a color lleno, los días que la cumpliste.</p>
                 </div>
-                {subjectsShown.length === 0 ? (
-                  <p className="border-t px-4 py-3 text-sm text-muted-foreground">Cuando termines una sesión verás aquí a qué materia le dedicas más tiempo.</p>
-                ) : (
+                {subjectsShown.length === 0 ? null : (
                   <ul aria-label="Por materia" className="space-y-3 border-t p-4">
                     {subjectsShown.map(([id, min]) => {
                       const s = subjects.find((x) => x.id === id)

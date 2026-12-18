@@ -1,10 +1,11 @@
 "use client"
 
+import { clockParts, useClock } from "@/lib/use-clock"
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
 import { Plus, CalendarPlus, ChevronRight, FileText, Ellipsis, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, Share2, AlertTriangle, Ticket } from "lucide-react"
 import { ArmarHorario, type PlanPick } from "./armar-horario"
 import { pickDefaultColor } from "./materias-tab"
-import { withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
+import { shortName, withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
 import type { SavedPlan } from "@/lib/schedule-planner"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useSheetBack } from "@/lib/use-sheet-back"
@@ -95,14 +96,8 @@ const norm = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 /** Minutos desde medianoche "ahora", refrescado cada 30 s (null hasta montar, para no romper la hidratación). */
 function useNowMinutes() {
-  const [now, setNow] = useState<number | null>(null)
-  useEffect(() => {
-    const tick = () => { const d = new Date(); setNow(d.getHours() * 60 + d.getMinutes()) }
-    tick()
-    const id = setInterval(tick, 30_000)
-    return () => clearInterval(id)
-  }, [])
-  return now
+  const d = useClock() // el mismo reloj de toda la app: al volver a la pestaña, Horario y la cabecera cambian de día juntos
+  return d ? clockParts(d).min : null
 }
 
 export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, exams, kinds, onNavigate, setExams, setAbsences, setSubjectConfigs, semesters, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, hidden, onToggleHidden, onPromedio }: Props) {
@@ -298,7 +293,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
           // Al pasar el cursor: se levanta un poco (2 px, 3 % más grande, sombra de elemento flotante); al tocar, se hunde apenas
           "subject-fill absolute animate-scale-in overflow-hidden rounded-md border text-left text-xs leading-tight transition-[filter,scale,translate,box-shadow] duration-200 ease-out",
           "hover:z-20 hover:-translate-y-0.5 hover:scale-[1.03] hover:shadow-[var(--float-shadow)] hover:brightness-[0.98] dark:hover:brightness-110 active:translate-y-0 active:scale-[0.985]",
-          tight ? "hyphens-auto px-1 py-1 [overflow-wrap:anywhere]" : narrow ? "hyphens-auto px-1.5 py-1 [overflow-wrap:anywhere]" : "px-2 py-1.5",
+          tight ? "hyphens-none px-1 py-1 [overflow-wrap:anywhere]" : narrow ? "hyphens-auto px-1.5 py-1 [overflow-wrap:anywhere]" : "px-2 py-1.5",
           st === "done" && "opacity-70",
           st === "live" && "z-10 ring-2 ring-now ring-offset-1 ring-offset-card",
         )}
@@ -309,7 +304,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       >
         <span className={cn("block font-semibold", !narrow && (compact ? "line-clamp-1" : "line-clamp-2"))}
           style={narrow ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.floor((h - 8) / 16)), overflow: "hidden" } : undefined}>
-          {subject.name}
+          {/* semana del celular: nombre abreviado por palabras («Arq. Comp.») en vez de partirlo por sílabas; tocarla abre la ficha */}
+          {tight ? shortName(subject.name, 6) : subject.name}
         </span>
         {!compact && <span className="mt-0.5 block tabular-nums opacity-80">{time}</span>}
         {!compact && c.room && h >= 90 && <span className="block truncate opacity-80">{c.room}</span>}
