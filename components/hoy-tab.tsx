@@ -351,7 +351,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           {notas.graded === null
             ? <span className="mt-1 block text-2xl font-semibold">—</span>
             : <CountUp value={notas.graded} decimals={2} className="mt-1 block text-2xl font-semibold" />}
-          <span className="block text-xs text-muted-foreground">
+          <span className="mt-1.5 block text-xs text-muted-foreground">
             {notas.avg === null ? "Aún sin notas" : `De lo calificado · acumulado ${fmt(notas.avg, 2)}`}
           </span>
           {gradeRisk > 0 && <span className="mt-1 flex items-center gap-1 text-xs font-medium text-warning"><AlertTriangle aria-hidden className="size-3.5" />{gradeRisk} {gradeRisk === 1 ? "materia" : "materias"} en riesgo</span>}
@@ -362,7 +362,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
             <Ring value={studied / studyGoal} size={30} stroke={4} className={goalMet ? "text-success" : "text-brand"} />
             <span className="whitespace-nowrap text-2xl font-semibold">{fmtMin(studied)}</span>
           </span>
-          <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+          <span className="mt-1.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
             {goalMet ? "Meta cumplida" : `Meta: ${fmtMin(studyGoal)}`}
             {streak > 1 && <> · <Flame aria-hidden className="size-3.5 text-warning" />{streak} días</>}
           </span>
@@ -370,7 +370,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
         <button type="button" onClick={() => onNavigate("faltas")} className={tile}>
           <span className="flex items-center justify-between text-sm text-muted-foreground">Faltas <UserX aria-hidden className="size-4 text-brand" /></span>
           <span className="mt-1 block text-2xl font-semibold"><CountUp value={absences.length} /></span>
-          <span className={cn("flex items-center gap-1 text-xs", faltasTone !== "ok" ? cn("font-medium", faltasInk) : "text-muted-foreground")}>
+          <span className={cn("mt-1.5 flex items-center gap-1 text-xs", faltasTone !== "ok" ? cn("font-medium", faltasInk) : "text-muted-foreground")}>
             {(faltasTone !== "ok" || absLimit) && <FaltasIcon aria-hidden className={cn("size-3.5 shrink-0", faltasTone === "ok" && "text-success")} />}{faltasText}
           </span>
         </button>
