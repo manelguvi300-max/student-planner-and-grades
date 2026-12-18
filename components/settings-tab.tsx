@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ArrowLeft, Bell, CalendarDays, Check, ChevronRight, LayoutGrid, LogOut, ListChecks, Loader2, Palette, ShieldCheck, type LucideIcon } from "lucide-react"
+import { ArrowLeft, Bell, CalendarDays, Check, ChevronRight, Ellipsis, LayoutGrid, LogOut, ListChecks, Loader2, Palette, ShieldCheck, type LucideIcon } from "lucide-react"
 import { ACCENTS, DEFAULT_SETTINGS, useSettings, type Settings } from "@/lib/settings"
 import { minutesToLabel } from "@/lib/horario-data"
 import { cn } from "@/lib/utils"
@@ -359,6 +359,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
       id: "datos", title: "Privacidad y datos", Icon: ShieldCheck, now: "Descargar, restablecer o eliminar",
       body: <DataGroup userName={userName} userEmail={userEmail} onRelogin={logout} onReset={changed ? restore : undefined} />,
     },
+    ...(pc ? [{ id: "mas", title: "Más", Icon: Ellipsis, now: "Invítame un café y otras apps", body: <div className={cardList}><InvitameCafe /><OtherApps /></div> }] : []),
   ]
 
   // PC: secciones a la izquierda y siempre una abierta. Celular y tablet: primero la lista; al tocar, entra la sección
@@ -374,16 +375,16 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
   return (
     <div className="lg:grid lg:grid-cols-[18rem_minmax(0,42rem)] lg:items-start lg:gap-10">
       {(pc || !current) && (
-        <div className="space-y-5 max-lg:mx-auto max-lg:max-w-xl max-lg:animate-fade-in">
-          <div className="flex items-center gap-3.5 px-1 py-1">
+        <div className="space-y-5 max-lg:mx-auto max-lg:max-w-xl max-lg:animate-fade-in lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:space-y-4 lg:overflow-y-auto lg:pb-2">
+          <div className="flex items-center gap-3.5 px-1 py-1 lg:gap-3">
             {userImage && !imgFailed ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={userImage} alt="" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} className="size-14 shrink-0 rounded-full object-cover" />
+              <img src={userImage} alt="" referrerPolicy="no-referrer" onError={() => setImgFailed(true)} className="size-14 shrink-0 rounded-full object-cover lg:size-11" />
             ) : (
-              <span aria-hidden className="brand-fill grid size-14 shrink-0 place-items-center rounded-full text-xl font-semibold">{initial}</span>
+              <span aria-hidden className="brand-fill grid size-14 shrink-0 place-items-center rounded-full text-xl font-semibold lg:size-11 lg:text-lg">{initial}</span>
             )}
             <div className="min-w-0">
-              <p className="break-words text-lg font-semibold leading-tight">{userName || "Tu cuenta"}</p>
+              <p className="break-words text-lg font-semibold leading-tight lg:text-base">{userName || "Tu cuenta"}</p>
               {/* correo largo: salta en la @ y en los puntos, no a mitad de palabra (solo parte una palabra si no cabe sola) */}
               <p className="break-words text-sm text-muted-foreground">{userEmail ? userEmail.split(/(?=[@.])/).map((part, i) => <span key={i}>{i > 0 && <wbr />}{part}</span>) : "Sin correo"}</p>
             </div>
@@ -391,22 +392,23 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
 
           <ActualizarApp />
 
-          <nav aria-label="Secciones de Ajustes" className="space-y-5">
+          <nav aria-label="Secciones de Ajustes" className="space-y-5 lg:space-y-4">
             {/* interfaz, reglas académicas, avisos y privacidad; la app y los widgets aparte, no junto al café */}
-            {[{ title: "Personalizar", ids: ["apariencia", "horario"] }, { title: "Reglas académicas", ids: ["agenda"] }, { title: "Avisos y privacidad", ids: ["avisos", "datos"] }].map((g) => (
-            <section key={g.title}>
-            <h3 className="mb-2 px-1 font-semibold">{g.title}</h3>
-            <ul className={cardList}>
+            {[{ title: "Personalizar", ids: ["apariencia", "horario"] }, { title: "Reglas académicas", ids: ["agenda"] }, { title: "Avisos y privacidad", ids: ["avisos", "datos"] },
+              ...(android ? [{ title: "Apps y widgets", ids: ["widgets"] }] : [])].map((g) => (
+            <section key={g.ids[0]}>
+            {g.title && <h3 className={groupTitle}>{g.title}</h3>}
+            <ul className={navList}>
               {sections.filter((s) => g.ids.includes(s.id)).map(({ id, title, Icon, now }) => {
                 const on = pc && current?.id === id
                 return (
                   <li key={id}>
                     <button type="button" onClick={() => select(id, pc === true)} aria-current={on ? "true" : undefined}
-                      className={cn("lift flex min-h-15 w-full items-center gap-3 px-4 py-2.5 text-left", on && "bg-brand/10 hover:bg-brand/10")}>
+                      className={cn("lift flex min-h-15 w-full items-center gap-3 px-4 py-2.5 text-left lg:min-h-10 lg:rounded-lg lg:px-2.5 lg:py-1.5", on && "bg-brand/10 hover:bg-brand/10")}>
                       <IconTile Icon={Icon} />
                       <span className="min-w-0 flex-1">
                         <span className={cn("block font-medium", on && "text-brand")}>{title}</span>
-                        <span className="block text-xs text-muted-foreground">{now}</span>
+                        <span className="block text-xs text-muted-foreground lg:hidden">{now}</span>
                       </span>
                       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground lg:hidden" />
                     </button>
@@ -416,32 +418,29 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
             </ul>
             </section>
             ))}
-          </nav>
-
-          {/* Apps y widgets: dentro de la app, el estado de widgets y calendario; fuera, la app (misma cuenta, sincronizada) */}
-          <section className={cn(!android && SIN_APK)}>
-            <h3 className="mb-2 px-1 font-semibold">Apps y widgets</h3>
-            <ul className={cardList}>
-              {android ? sections.filter((s) => s.id === "widgets").map(({ id, title, Icon, now }) => {
-                const on = pc && current?.id === id
-                return (
+            {/* Fuera de la app: la app de Android (misma cuenta, sincronizada) */}
+            {!android && (
+              <section className={SIN_APK}>
+                <h3 className={groupTitle}>Apps y widgets</h3>
+                <ul className={navList}><li><DescargarApp /></li></ul>
+              </section>
+            )}
+            {/* Computador: «Más» se abre a la derecha como las demás secciones */}
+            {pc && (
+              <ul className={navList}>
+                {sections.filter((x) => x.id === "mas").map(({ id, title, Icon }) => (
                   <li key={id}>
-                    <button type="button" onClick={() => select(id, pc === true)} aria-current={on ? "true" : undefined}
-                      className={cn("lift flex min-h-15 w-full items-center gap-3 px-4 py-2.5 text-left", on && "bg-brand/10 hover:bg-brand/10")}>
-                      <IconTile Icon={Icon} />
-                      <span className="min-w-0 flex-1">
-                        <span className={cn("block font-medium", on && "text-brand")}>{title}</span>
-                        <span className="block text-xs text-muted-foreground">{now}</span>
-                      </span>
-                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground lg:hidden" />
+                    <button type="button" onClick={() => select(id, true)} aria-current={current?.id === id ? "true" : undefined}
+                      className={cn("lift flex min-h-10 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left", current?.id === id && "bg-brand/10 hover:bg-brand/10")}>
+                      <IconTile Icon={Icon} /><span className={cn("font-medium", current?.id === id && "text-brand")}>{title}</span>
                     </button>
                   </li>
-                )
-              }) : <li><DescargarApp /></li>}
-            </ul>
-          </section>
+                ))}
+              </ul>
+            )}
+          </nav>
 
-          <section>
+          <section className="lg:hidden">
             <h3 className="mb-2 px-1 font-semibold">Más</h3>
             <div className={cardList}>
               <InvitameCafe />
@@ -449,10 +448,10 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
             </div>
           </section>
 
-          <Button type="button" variant="outline" onClick={logout} disabled={leaving} className="h-11 w-full">
+          <Button type="button" variant="outline" onClick={logout} disabled={leaving} className="h-11 w-full lg:h-10">
             {leaving ? <Loader2 aria-hidden className="animate-spin" /> : <LogOut aria-hidden />}{leaving ? "Saliendo…" : "Cerrar sesión"}
           </Button>
-          <p className="flex justify-center gap-2 text-sm text-muted-foreground">
+          <p className="flex justify-center gap-2 text-sm text-muted-foreground lg:-mt-2">
             <a href="/terminos.html" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center px-2 underline underline-offset-4">Términos</a>
             <a href="/privacidad.html" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center px-2 underline underline-offset-4">Privacidad</a>
           </p>
@@ -484,3 +483,6 @@ const MiniApp = ({ dark }: { dark?: boolean }) => (
 
 type Section = { id: string; title: string; Icon: LucideIcon; /** Cómo está ahora, para saberlo sin entrar */ now: string; body: React.ReactNode }
 const cardList = "surface divide-y overflow-hidden rounded-xl border bg-card"
+// menú de Ajustes: en el celular, tarjetas con su descripción; en el computador, una lista compacta sin tarjeta
+const navList = cn(cardList, "lg:space-y-0.5 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none")
+const groupTitle = "mb-2 px-1 font-semibold lg:mb-1 lg:px-2.5 lg:text-xs lg:font-medium lg:text-muted-foreground"

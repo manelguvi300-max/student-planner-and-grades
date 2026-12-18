@@ -38,11 +38,12 @@ export function TarjetaApp({ className }: { className?: string }) {
 export function DescargarApp() {
   const toast = useToast()
   return (
-    <a href={APK} download={ARCHIVO} onClick={() => toast(AYUDA)} className={cn("lift flex min-h-15 items-center gap-3 px-4 py-2.5", SIN_APK)}>
+    <a href={APK} download={ARCHIVO} onClick={() => toast(AYUDA)} className={cn("lift flex min-h-15 items-center gap-3 px-4 py-2.5 lg:min-h-10 lg:rounded-lg lg:px-2.5 lg:py-1.5", SIN_APK)}>
       <IconTile Icon={Smartphone} />
       <span className="min-w-0 flex-1">
-        <span className="block font-medium">App para Android (sincronizada)</span>
-        <span className="block text-xs text-muted-foreground">Tu misma cuenta con widgets en pantalla de inicio · 1 MB</span>
+        <span className="block font-medium">App para Android<span className="lg:hidden"> (sincronizada)</span></span>
+        <span className="block text-xs text-muted-foreground lg:hidden">Tu misma cuenta con widgets en pantalla de inicio · 1 MB</span>
+        <span className="block text-xs text-muted-foreground max-lg:hidden">Sincronizada, con widgets · 1 MB</span>
       </span>
       <Download aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </a>

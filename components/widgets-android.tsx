@@ -17,6 +17,14 @@ export function WidgetsAndroid() {
     // se tocó un widget sin conectar: la app abre con ?widgets=1 (lo anota app/layout.tsx). Se olvida al cerrar, no al leerlo: se puede montar dos veces
     return !!sessionStorage.getItem("ms.widgets") || (!localStorage.getItem(NO) && !widgetsConectados())
   })
+  // con la bienvenida abierta (primera vez, ya con sesión: components/bienvenida-app.tsx) espera a que termine
+  const [intro, setIntro] = useState(() => document.documentElement.dataset.intro !== undefined)
+  useEffect(() => {
+    if (!intro) return
+    const mo = new MutationObserver(() => { if (document.documentElement.dataset.intro === undefined) setIntro(false) })
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-intro"] })
+    return () => mo.disconnect()
+  }, [intro])
   // ya entró en este celular: si cierra sesión no vuelve a salir la bienvenida (components/bienvenida.tsx)
   useEffect(() => { try { localStorage.setItem("ms.intro", "1") } catch {} }, [])
   const close = () => { sessionStorage.removeItem("ms.widgets"); localStorage.setItem(NO, "1"); setOpen(false) }
@@ -26,7 +34,7 @@ export function WidgetsAndroid() {
     setBusy(false)
   }
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) close() }}>
+    <Dialog open={open && !intro} onOpenChange={(o) => { if (!o) close() }}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader className="items-center text-center">
           <span aria-hidden className="grid size-14 place-items-center rounded-full bg-brand/10 text-brand"><LayoutGrid className="size-7" /></span>

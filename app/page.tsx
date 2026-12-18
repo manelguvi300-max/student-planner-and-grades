@@ -8,14 +8,15 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { PlannerView } from "@/components/planner-view"
 import { Landing } from "@/app/components/landing"
+import { BienvenidaApp } from "@/components/bienvenida-app"
 
 export const metadata: Metadata = { alternates: { canonical: "/" } }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string; pwa?: string; codigo?: string; app?: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() })
+  const { tab, pwa, codigo, app } = await searchParams
   if (!session?.user) {
     // La app instalada y sus atajos (/?pwa=1, /?tab=…) van directo al acceso; el resto ve la presentación.
-    const { tab, pwa, codigo, app } = await searchParams
     if (codigo && CODE_RE.test(codigo)) redirect(`/sign-in?codigo=${codigo}`) // el código del amigo no se pierde al entrar
     if (tab || pwa) redirect(`/sign-in?${new URLSearchParams({ ...(pwa && { pwa: "1" }), ...(app && { app }) })}`) // pwa: la app de Android muestra la bienvenida la primera vez
     return <Landing />
@@ -36,7 +37,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   return (
     <>
       {seed && <script dangerouslySetInnerHTML={{ __html: seed }} />}
-      <PlannerView initial={initial} social={social} userName={session.user.name ?? ""} userEmail={session.user.email ?? ""} userImage={session.user.image ?? ""} />
+      {pwa && <BienvenidaApp />}
+      <div className="[[data-intro]_&]:hidden">
+        <PlannerView initial={initial} social={social} userName={session.user.name ?? ""} userEmail={session.user.email ?? ""} userImage={session.user.image ?? ""} />
+      </div>
     </>
   )
 }

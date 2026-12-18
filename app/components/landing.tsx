@@ -1,8 +1,8 @@
 import Link from "next/link"
-import { ClipboardList, Download, FileUp, House, Smartphone, Target, Timer, UserX, Users, WifiOff, type LucideIcon } from "lucide-react"
+import { ClipboardList, Contact, Download, FileUp, House, Layers, LayoutGrid, Smartphone, Target, Timer, UserX, Users, WifiOff, type LucideIcon } from "lucide-react"
 import { Brand, Week } from "@/app/components/sign-in-card"
 import { TarjetaApp } from "@/components/app-android"
-import { Muestrario } from "@/components/bienvenida"
+import { Escaparate, Muestrario } from "@/components/bienvenida"
 import { LogoMark } from "@/app/components/logo-mark"
 import { APK, ARCHIVO, SIN_APK } from "@/lib/android"
 import { COLORS_PALETTE } from "@/lib/horario-data"
@@ -11,22 +11,27 @@ import { cn, SITE_URL } from "@/lib/utils"
 /* Página pública de "/" para quien no ha iniciado sesión: es lo que leen Google y quien llega por un enlace. */
 
 const FEATURES: [LucideIcon, string, string][] = [
-  [FileUp, "Arma tu horario sin cruces", "Sube el PDF o unas fotos de la oferta de horarios de tu universidad, elige materias y grupos, y compara combinaciones sin cruces: sin huecos, saliendo temprano, sin madrugar o con días libres."],
-  [Target, "Calculadora de notas", "Registra cada evaluación con su porcentaje, mira tu acumulado y tu promedio ponderado por créditos, y descubre qué nota necesitas para alcanzar tu meta."],
-  [ClipboardList, "Agenda de exámenes y tareas", "Exámenes, entregas, tareas y presentaciones en lista o calendario, con filtros por materia y avisos de lo que se acerca."],
+  [FileUp, "Importa tu horario o la oferta", "¿Ya inscribiste? Sube tu horario y queda armado. ¿Aún no? Sube la oferta, elige materias y grupos, y compara combinaciones sin cruces: sin huecos, saliendo temprano, sin madrugar o con días libres. Sirve el PDF oficial, un pantallazo o una foto nítida."],
+  [Target, "Calculadora de notas", "Registra cada evaluación con su porcentaje y mira tu promedio de lo calificado, lo que llevas acumulado, la nota que necesitas en lo que falta y qué materias están en riesgo."],
+  [ClipboardList, "Agenda de exámenes y tareas", "Exámenes, entregas, tareas y presentaciones en lista o calendario, con filtros por materia y lo más cercano primero."],
   [UserX, "Control de faltas", "Lleva las faltas de cada materia con límites calculados por horas de clase o puestos a mano, para que ninguna se te pase."],
   [House, "Tu día de un vistazo", "Al abrir la app ves la clase en curso, la siguiente y lo que tienes pendiente para hoy."],
-  [Timer, "Modo enfoque", "Temporizador de estudio por materia con descansos, objetivo diario, racha y resumen de la semana."],
-  [Users, "Profesores y asesorías", "El contacto de cada profesor, las materias que dicta y sus horarios de asesoría."],
-  [Download, "Exporta tu horario", "Pásalo a Google Calendar, Apple Calendar u Outlook con un archivo .ics, o descárgalo en PDF."],
+  [Timer, "Modo enfoque", "Temporizador de estudio por materia con descansos, meta diaria, racha y resumen de la semana."],
+  [Users, "Amigos y planes", "Agrega a tus amigos con un código o en grupos, compara sus horarios por día o por semana, mira quién está libre ahora y armen planes en sus horas libres. Te avisa de planes nuevos y solicitudes."],
+  [Contact, "Profesores y asesorías", "El contacto de cada profesor, las materias que dicta y sus horarios de asesoría."],
+  [LayoutGrid, "Widgets en Android", "Tu próxima clase, tu día, tus notas y el día de tus amigos en la pantalla de inicio, sin abrir la app."],
+  [Download, "Tu horario en tu calendario", "Pásalo a Google Calendar, Apple Calendar u Outlook, o descárgalo en PDF. En Android queda en el calendario del celular."],
+  [Layers, "Varios semestres", "Crea, cambia y archiva semestres; cada uno guarda aparte sus materias, notas, agenda, faltas y profesores."],
   [WifiOff, "En el celular, también sin internet", "Descarga la app de Android, o agrégala al inicio en iPhone y el computador. Sin conexión ves tu última versión y los cambios se sincronizan al volver."],
 ]
 
 const FAQ: [string, string][] = [
   ["¿Mi semestre es gratis?", "Sí. Es gratuita, no tiene publicidad y no vendemos tus datos."],
-  ["¿Cómo armo mi horario universitario sin cruces?", "Sube el PDF o unas fotos de la oferta de horarios de tu universidad, elige las materias y los grupos que te sirven, y la app te muestra las combinaciones sin cruces ordenadas según lo que prefieras: evitar huecos, salir temprano, no madrugar o tener días libres. Todo se lee en tu dispositivo: ni el PDF ni las fotos se suben a ningún lado. Si algo no se lee con claridad, la app te lo muestra para que lo corrijas."],
+  ["¿Qué puedo subir para importar mi horario?", "Tu horario ya inscrito o la oferta de materias de tu universidad, en el formato que tengas: el PDF oficial, un pantallazo o una foto. Si es foto, que sea nítida y con buena luz, donde se vean bien los días y las horas. Todo se lee en tu dispositivo."],
+  ["¿Cómo armo mi horario universitario sin cruces?", "Sube la oferta de horarios de tu universidad (PDF, pantallazos o fotos), elige las materias y los grupos que te sirven, y la app te muestra las combinaciones sin cruces ordenadas según lo que prefieras: evitar huecos, salir temprano, no madrugar o tener días libres. Todo se lee en tu dispositivo: ni el PDF ni las fotos se suben a ningún lado. Si algo no se lee con claridad, la app te lo muestra para que lo corrijas."],
   ["¿Cómo sé qué nota necesito para pasar una materia?", "Registra cada evaluación con su porcentaje. Mi semestre calcula tu acumulado y te dice qué nota necesitas en lo que falta para alcanzar la meta que te pongas."],
   ["¿Puedo pasar mi horario a Google Calendar?", "Sí. Exporta el horario y la agenda en formato .ics, compatible con Google Calendar, Apple Calendar y Outlook. El horario también se puede descargar en PDF."],
+  ["¿Qué puedo hacer con mis amigos?", "Agrégalos con tu código o armen un grupo. Puedes comparar sus horarios con el tuyo por día o por semana, ver quién está libre ahora y proponer planes en las horas libres que comparten."],
   ["¿Cómo se cuentan las faltas?", "Por materia. Puedes usar un límite calculado a partir de las horas de clase, poner un límite a mano o solo llevar la cuenta, en clases o en horas."],
   ["¿Funciona en el celular?", "Sí. Funciona en el navegador del celular y del computador, y la puedes agregar al inicio en iPhone, Windows o Mac. Para Android está la app oficial, con widgets: descárgala desde esta página, ábrela al terminar y, si te lo pide, permite instalar apps desde tu navegador."],
   ["¿Puedo llevar varios semestres?", "Sí. Crea, cambia y archiva semestres; cada uno guarda aparte sus materias, horario, notas, agenda, faltas y profesores."],
@@ -63,26 +68,28 @@ const primary =
 const secondary =
   "inline-flex h-12 items-center justify-center rounded-xl border px-6 font-medium transition hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-[0.98]"
 
-// En celular, estas ya se ven en el Muestrario
-const EN_MUESTRARIO = new Set([0, 1, 2, 3, 5])
+// Estas ya se ven arriba con su dibujo (Muestrario en celular, Escaparate en computador)
+const CON_DIBUJO = new Set(["Importa tu horario o la oferta", "Calculadora de notas", "Agenda de exámenes y tareas", "Modo enfoque", "Amigos y planes", "Widgets en Android"])
 
-/** Portada en celular: la app contestando, en el mismo orden, las tres preguntas del texto de arriba. El único color es el de la materia. */
+/** Portada en celular: la app contestando, en el mismo orden, las tres preguntas del texto de arriba. Se ve como la app en
+ *  modo oscuro (la portada en celular es de noche en los dos temas): la materia translúcida con borde de su color. */
 function Celular() {
-  const fila = "flex items-center justify-between gap-3 border-t border-black/10 py-4 text-left"
+  const fila = "flex items-center justify-between gap-3 border-t border-white/10 py-4 text-left"
+  const c = COLORS_PALETTE[0]
   return (
-    <div aria-hidden className="mx-auto w-full max-w-sm animate-rise rounded-t-[2.5rem] border-x-[7px] border-t-[7px] border-[#2d2d36] bg-[#f7f6f3] px-5 pb-6 pt-6 text-[#17171c] [animation-delay:120ms]">
+    <div aria-hidden className="mx-auto w-full max-w-sm animate-rise rounded-t-[2.5rem] border-x-[7px] border-t-[7px] border-[#2d2d36] bg-[#1b1b22] px-5 pb-6 pt-6 text-white [animation-delay:120ms]">
       <p className="text-xl font-semibold tracking-tight">Hoy</p>
-      <div className="mt-3 rounded-xl p-4" style={{ background: COLORS_PALETTE[0].bg }}>
-        <p className="text-[13px] font-medium">Sigue en <span className="num">25</span> min</p>
+      <div className="mt-3 rounded-xl border-[1.5px] p-4" style={{ background: `color-mix(in oklab, ${c.bg} 22%, #1b1b22)`, borderColor: c.border }}>
+        <p className="text-[13px] font-medium text-white/75">Sigue en <span className="num">25</span> min</p>
         <p className="mt-1 text-2xl font-semibold leading-tight tracking-tight">Cálculo II</p>
-        <p className="mt-1 text-sm"><span className="num">14:00</span> a <span className="num">16:00</span>, salón B-201</p>
+        <p className="mt-1 text-sm text-white/75"><span className="num">14:00</span> a <span className="num">16:00</span>, salón B-201</p>
       </div>
       <div className={cn(fila, "mt-2 border-t-0")}>
-        <p><span className="block font-semibold leading-tight">Nota que necesitas</span><span className="mt-0.5 block text-[13px] text-[#5c5c66]">En el final, para pasar</span></p>
+        <p><span className="block font-semibold leading-tight">Nota que necesitas</span><span className="mt-0.5 block text-[13px] text-white/60">En el final, para pasar</span></p>
         <span className="num text-2xl font-semibold">3,3</span>
       </div>
       <div className={fila}>
-        <p><span className="block font-semibold leading-tight">Faltas que te quedan</span><span className="mt-0.5 block text-[13px] text-[#5c5c66]">Llevas 2 de 5</span></p>
+        <p><span className="block font-semibold leading-tight">Faltas que te quedan</span><span className="mt-0.5 block text-[13px] text-white/60">Llevas 2 de 5</span></p>
         <span className="num text-2xl font-semibold">3</span>
       </div>
     </div>
@@ -109,7 +116,7 @@ export function Landing() {
             </h1>
             <p className="mt-4 text-pretty text-muted-foreground lg:hidden">Abre la app y sabes qué clase sigue, qué nota necesitas y cuántas faltas te quedan.</p>
             <p className="mt-5 max-w-xl text-lg text-muted-foreground max-lg:hidden">
-              Arma tu horario sin cruces desde el PDF o las fotos de la oferta de tu universidad, calcula la nota que necesitas para pasar y lleva tus exámenes y faltas al día. En el celular y en el computador.
+              Importa tu horario o la oferta de tu universidad desde el PDF, un pantallazo o una foto, calcula la nota que necesitas para pasar, lleva tus exámenes y faltas al día y organízate con tus amigos. En el celular y en el computador.
             </p>
             <div className="mt-8 flex flex-wrap gap-3 max-lg:mt-7">
               <Link href="/sign-in?modo=crear" className={cn(primary, "max-lg:w-full")}>Crear cuenta gratis</Link>
@@ -136,9 +143,11 @@ export function Landing() {
             <p className={cn(kicker, "max-lg:hidden")}>Funciones</p>
             <h2 id="funciones" className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight">Todo lo que necesitas para organizar tu semestre</h2>
             <div className="-mx-4 mt-6 sm:-mx-8 lg:hidden"><Muestrario /></div>
-            <ul className="mt-10 grid gap-4 max-lg:mt-8 max-lg:gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map(([Icon, title, text], i) => (
-                <li key={title} className={cn("max-lg:grid max-lg:grid-cols-[auto_1fr] max-lg:gap-x-4 lg:rounded-2xl lg:border lg:bg-card lg:p-6 lg:shadow-(--card-shadow)", EN_MUESTRARIO.has(i) && "max-lg:hidden")}>
+            <div className="mt-14 hidden lg:block"><Escaparate /></div>
+            <h3 className="mt-24 text-xl font-semibold tracking-tight max-lg:hidden">Y además</h3>
+            <ul className="mt-6 grid gap-4 max-lg:mt-8 max-lg:gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {FEATURES.filter(([, title]) => !CON_DIBUJO.has(title)).map(([Icon, title, text]) => (
+                <li key={title} className="max-lg:grid max-lg:grid-cols-[auto_1fr] max-lg:gap-x-4 lg:rounded-2xl lg:border lg:bg-card lg:p-6 lg:shadow-(--card-shadow)">
                   <span className="grid size-10 place-items-center rounded-xl bg-brand/10 text-brand max-lg:row-span-2 max-lg:size-6 max-lg:bg-transparent"><Icon className="size-5" aria-hidden /></span>
                   <h3 className="font-semibold lg:mt-4">{title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground max-lg:mt-1">{text}</p>

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
-import { ArrowRight, BookOpen, CalendarDays, Check, ClipboardList, FileUp, LayoutGrid, Timer, type LucideIcon } from "lucide-react"
+import { ArrowRight, BookOpen, CalendarDays, Check, ClipboardList, FileUp, Flame, LayoutGrid, Timer, Users, type LucideIcon } from "lucide-react"
 import { LogoMark } from "@/app/components/logo-mark"
 import { COLORS_PALETTE, subjectVars } from "@/lib/horario-data"
 import { useThemeColor } from "@/lib/use-theme-color"
@@ -37,7 +37,7 @@ function Horario() {
           </div>
         </div>
       </div>
-      <div {...pieza(90)} className="intro-pieza absolute bottom-0 left-3 tight:hidden"><p className={cn(card, "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold")}><FileUp className="size-4 text-brand" />Oferta.pdf</p></div>
+      <div {...pieza(90)} className="intro-pieza absolute bottom-0 left-3 tight:hidden"><p className={cn(card, "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold")}><FileUp className="size-4 text-brand" />PDF o foto</p></div>
       <div {...pieza(140)} className="intro-pieza absolute bottom-0 right-3"><p className={cn(card, "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold")}><Check className="size-4 text-success" />Sin cruces</p></div>
     </div>
   )
@@ -103,10 +103,35 @@ function Estudio() {
         </div>
       </div>
       <div {...pieza(110)}>
+        <p className={cn(card, "mx-auto flex w-fit items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold")}><Flame aria-hidden className="size-4 text-warning" /><span className="num">5</span> días seguidos</p>
+      </div>
+    </div>
+  )
+}
+
+function Amigos() {
+  const persona = (l: string, c: number) => <span key={l} className="grid size-10 place-items-center rounded-full border-2 border-card font-semibold text-[oklch(0.19_0_0)]" style={{ background: COLORS_PALETTE[c].bg }}>{l}</span>
+  return (
+    <div className="space-y-3">
+      <div {...pieza(30)}>
+        <div className={cn(card, "p-3.5")}>
+          <p className="text-xs font-semibold text-muted-foreground">Jueves</p>
+          {([["Tú", [[0, 2, 0], [4, 2, 5]]], ["Ana", [[1, 2, 2], [4, 1, 6]]]] as const).map(([n, bl]) => (
+            <div key={n} className="mt-2 flex items-center gap-2">
+              <span className="w-8 shrink-0 text-xs font-semibold">{n}</span>
+              <span className="relative h-6 flex-1">{bl.map(([a, h, c]) => <span key={a} className="subject-fill absolute inset-y-0 rounded-md border" style={{ ...tint(c), left: `${a * 14}%`, width: `${h * 14 - 2}%` }} />)}<span className="absolute inset-y-0 left-[42%] w-[14%] rounded-md border border-dashed border-brand bg-brand/10" /></span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div {...pieza(80)}>
         <div className={cn(card, "flex items-center gap-3 p-3.5")}>
-          <span className="flex -space-x-2">{([["A", 2], ["L", 7]] as const).map(([l, c]) => <span key={l} className="grid size-10 place-items-center rounded-full border-2 border-card font-semibold text-[oklch(0.19_0_0)]" style={{ background: COLORS_PALETTE[c].bg }}>{l}</span>)}</span>
+          <span className="flex -space-x-2">{persona("A", 2)}{persona("L", 7)}</span>
           <p className="min-w-0"><span className="block font-semibold">Ana y Leo están libres</span><span className="text-xs text-muted-foreground">Igual que tú, de <span className="num">12:00</span> a <span className="num">14:00</span></span></p>
         </div>
+      </div>
+      <div {...pieza(130)}>
+        <p className={cn(card, "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold")}><Check className="size-4 text-success" />Almuerzo juntos · <span className="num">12:30</span></p>
       </div>
     </div>
   )
@@ -151,11 +176,12 @@ function Encaja({ children }: { children: ReactNode }) {
 }
 
 const PANTALLAS: { dia: string; color: number; title: string; text: string; Icon: LucideIcon; how: ReactNode; Dibujo: () => ReactNode }[] = [
-  { dia: "L", color: 0, title: "Arma tu horario sin cruces", text: "Sube tu horario inscrito y queda listo, o la oferta y elige la combinación que más te guste.", Icon: CalendarDays, how: <>Está en <b>Horario</b>, en «Armar horario».</>, Dibujo: Horario },
-  { dia: "M", color: 1, title: "Sabe qué nota necesitas", text: "Tu promedio al día y cuánto te falta para pasar cada materia.", Icon: BookOpen, how: <>Está en <b>Materias</b>, en Notas.</>, Dibujo: Notas },
-  { dia: "X", color: 2, title: "Que nada se te pase", text: "Parciales, entregas y faltas, con lo más cercano primero.", Icon: ClipboardList, how: <>En <b>Agenda</b>, toca + para anotar algo.</>, Dibujo: Agenda },
-  { dia: "J", color: 5, title: "Estudia, solo o con amigos", text: "Un temporizador con racha, y las horas libres que compartes con tus amigos.", Icon: Timer, how: <>Está en <b>Enfoque</b> y en <b>Amigos</b>.</>, Dibujo: Estudio },
-  { dia: "V", color: 6, title: "Todo en tu pantalla de inicio", text: "Widgets con tu próxima clase, tu día, tu semana y tus notas, sin abrir la app.", Icon: LayoutGrid, how: <>Al entrar, toca <b>Activar widgets</b>.</>, Dibujo: Widgets },
+  { dia: "L", color: 0, title: "Importa tu semestre en un momento", text: "Sube tu horario ya inscrito o la oferta de materias: sirve el PDF oficial, un pantallazo o una foto nítida. Con la oferta, eliges la combinación sin cruces.", Icon: CalendarDays, how: <>Está en <b>Horario</b>, en «Armar horario».</>, Dibujo: Horario },
+  { dia: "M", color: 1, title: "Sabe qué nota necesitas", text: "Tu promedio al día, qué nota necesitas en lo que falta y qué materias están en riesgo.", Icon: BookOpen, how: <>Está en <b>Materias</b>, en Notas.</>, Dibujo: Notas },
+  { dia: "X", color: 2, title: "Que nada se te pase", text: "Parciales, entregas y faltas, con lo más cercano primero. Y el contacto y las asesorías de tus profesores.", Icon: ClipboardList, how: <>En <b>Agenda</b>, toca + para anotar algo.</>, Dibujo: Agenda },
+  { dia: "J", color: 5, title: "Tu semestre con tus amigos", text: "Agrégalos con un código, compara sus horarios con el tuyo, mira quién está libre ahora y armen planes en sus horas libres.", Icon: Users, how: <>Está en <b>Amigos</b>, arriba a la derecha.</>, Dibujo: Amigos },
+  { dia: "V", color: 6, title: "Estudia sin distracciones", text: "Un temporizador por materia con descansos, meta diaria y racha.", Icon: Timer, how: <>Está en <b>Enfoque</b>.</>, Dibujo: Estudio },
+  { dia: "S", color: 3, title: "Todo en tu pantalla de inicio", text: "Widgets con tu próxima clase, tu día, tus notas y tus amigos, y tu horario en el calendario del celular.", Icon: LayoutGrid, how: <>Al entrar, toca <b>Activar widgets</b>.</>, Dibujo: Widgets },
 ]
 
 /** Las mismas pantallas como tarjetas que se deslizan, en la portada para celular (app/components/landing.tsx). */
@@ -174,7 +200,25 @@ export function Muestrario() {
   )
 }
 
-export function Bienvenida({ onDone }: { /** «up»: crear cuenta; «in»: ya tiene */ onDone: (mode: "in" | "up") => void }) {
+/** Las mismas pantallas en el computador (portada): texto y dibujo lado a lado, alternando el lado. */
+export function Escaparate() {
+  return (
+    <ul className="space-y-20">
+      {PANTALLAS.map(({ dia, title, text, Icon, Dibujo }, n) => (
+        <li key={dia} className="grid items-center gap-16 lg:grid-cols-2">
+          <div className={cn("max-w-md", n % 2 === 1 && "lg:order-last")}>
+            <Icon aria-hidden className="size-6 text-brand" />
+            <h3 className="mt-4 text-balance text-3xl font-semibold leading-tight tracking-tight">{title}</h3>
+            <p className="mt-3 text-pretty text-lg leading-relaxed text-muted-foreground">{text}</p>
+          </div>
+          <div aria-hidden className="grid h-96 place-items-center overflow-hidden rounded-3xl bg-muted px-10"><div className="w-full max-w-sm"><Dibujo /></div></div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function Bienvenida({ onDone, signedIn }: { /** «up»: crear cuenta; «in»: ya tiene */ onDone: (mode: "in" | "up") => void; /** ya tiene la sesión: al terminar entra a la app */ signedIn?: boolean }) {
   const track = useRef<HTMLDivElement>(null)
   const [i, setI] = useState(0)
   const [color, setColor] = useState<string | null>(null)
@@ -210,18 +254,18 @@ export function Bienvenida({ onDone }: { /** «up»: crear cuenta; «in»: ya ti
 
       <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto flex max-w-md items-center justify-between px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] text-(--subject-ink) *:pointer-events-auto">
         <span className="flex items-center gap-2.5 font-semibold"><LogoMark className="size-9" /><span className={cn(last && "max-[20rem]:hidden")}>Mi semestre</span></span>
-        <button type="button" onClick={() => done("in")} className="-mr-2 h-11 rounded-lg px-2 font-medium">{last ? "Ya tengo cuenta" : "Saltar"}</button>
+        <button type="button" onClick={() => done("in")} className="-mr-2 h-11 rounded-lg px-2 font-medium">{last && !signedIn ? "Ya tengo cuenta" : "Saltar"}</button>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-md items-center justify-between gap-3 px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-(--subject-ink)">
         <div role="group" aria-label="Pantallas" className="-ml-1.5 flex">
           {PANTALLAS.map((p, n) => (
-            <button key={p.dia} type="button" onClick={() => go(n)} aria-label={`Pantalla ${n + 1} de ${PANTALLAS.length}: ${p.title}`} aria-current={n === i ? "step" : undefined} className="grid h-12 w-[clamp(28px,9vw,36px)] place-items-center max-[20rem]:w-7">
+            <button key={p.dia} type="button" onClick={() => go(n)} aria-label={`Pantalla ${n + 1} de ${PANTALLAS.length}: ${p.title}`} aria-current={n === i ? "step" : undefined} className="grid h-12 w-[clamp(26px,8vw,36px)] place-items-center max-[20rem]:w-7">
               <span className={cn("grid size-[32px] place-items-center rounded-full text-[14px] font-semibold transition-[background-color,color] duration-200", n === i ? "bg-primary text-primary-foreground" : "opacity-60")}>{p.dia}</span>
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => (last ? done("up") : go(i + 1))} className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 tight:px-3 font-semibold min-[23rem]:px-5 text-primary-foreground">{last ? "Empezar" : "Siguiente"}<ArrowRight aria-hidden className="size-4 max-[20rem]:hidden" /></button>
+        <button type="button" onClick={() => (last ? done("up") : go(i + 1))} className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 tight:px-3 font-semibold min-[23rem]:px-5 text-primary-foreground">{last ? (signedIn ? "Entrar" : "Empezar") : "Siguiente"}<ArrowRight aria-hidden className="size-4 max-[20rem]:hidden" /></button>
       </div>
     </section>
   )
