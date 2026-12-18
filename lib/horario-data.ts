@@ -67,6 +67,8 @@ export const semestersFromConfigs = (c: Record<string, SubjectConfig>): Semester
 export const activeSemester = (m: SemestersMeta): Semester | undefined => m.list.find((s) => s.id === m.activeId)
 
 /** ¿Ese día cae fuera de las fechas de clases? Sin fechas puestas, nunca (el horario vale siempre). */
+/** Lo personal que aún no pasa (eventos sin materia, de hoy en adelante): al empezar otro semestre se va con la persona. */
+export const planesQueSiguen = (exams: Exam[], hoy: string) => exams.filter((e) => !e.subjectId && e.date >= hoy)
 export const enVacaciones = (s: Semester | undefined, fecha: string) => !!s && ((!!s.desde && fecha < s.desde) || (!!s.hasta && fecha > s.hasta))
 
 export const withSemesters = (c: Record<string, SubjectConfig>, semesters: SemestersMeta): Record<string, SubjectConfig> => ({ ...c, [SEMESTERS_KEY]: { semesters } })

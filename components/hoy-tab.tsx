@@ -57,7 +57,6 @@ type Props = {
   plans: PlanView[]
   onOpenPlan: (p: Plan) => void
   /** Abre «¿Cuándo tienes clases?» (fechas del semestre) */
-  onFechas: () => void
 }
 
 const fmtDur = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`)
@@ -87,7 +86,7 @@ const card = "surface overflow-hidden rounded-xl border bg-card"
 const row = "lift relative flex w-full items-center gap-3 px-4 py-3 text-left"
 const tile = "surface lift min-w-0 rounded-xl border bg-card p-4 text-left"
 
-export function HoyTab({ subjects, classes, grades, exams: savedExams, absences, subjectConfigs, hiddenNotas, onNavigate, onFocus, onPlan, plans, onOpenPlan, onFechas }: Props) {
+export function HoyTab({ subjects, classes, grades, exams: savedExams, absences, subjectConfigs, hiddenNotas, onNavigate, onFocus, onPlan, plans, onOpenPlan }: Props) {
   const { settings } = useSettings()
   const now = useClock() // el mismo reloj que la cabecera y Horario
   const [allAlerts, setAllAlerts] = useState(false)
@@ -240,7 +239,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const hero = (
     <section aria-labelledby="h-ahora" className={cn(card, tint && "border-0 outline-[1.6px] -outline-offset-[1.6px] outline-[color:var(--sb)] transition-colors duration-700")} style={tint}>
       <div className={cn("p-4 sm:p-6", tint && "subject-fill transition-colors duration-700")}>
-        <p className={cn("flex items-center gap-2 text-sm font-medium", current ? (tint ? "" : "text-foreground") : soft)}>
+        <p className={cn("flex items-center gap-2 text-sm font-medium", vac && !heroCls && "sr-only", current ? (tint ? "" : "text-foreground") : soft)}>
           {current && heroSubject && (
             <span aria-hidden className="relative flex size-2.5">
               <span className="absolute inset-0 animate-ping rounded-full opacity-60" style={{ background: heroSubject.border }} />
@@ -277,18 +276,18 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           vac && sem ? (
           <div className="mt-1">
             <h2 id="h-ahora" className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-              {sem.desde && ymd(now) < sem.desde ? `Tus clases empiezan el ${diaMes(sem.desde)}` : `El semestre terminó el ${diaMes(sem.hasta!)}`}
+              {sem.desde && ymd(now) < sem.desde ? `Tus clases empiezan el ${diaMes(sem.desde)}` : "Estás de vacaciones"}
             </h2>
-            <p className="mt-1 text-muted-foreground">Tu agenda sigue abierta para planes, citas, viajes y lo que quieras.</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => onNavigate("examenes")} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground transition-opacity hover:opacity-90">
-                <ClipboardList className="size-4" /> Abrir agenda
+            <p className="mt-1 text-muted-foreground">
+              {sem.desde && ymd(now) < sem.desde ? "" : `El semestre terminó el ${diaMes(sem.hasta!)}. `}Anota tus planes, citas y viajes: la agenda sigue contigo.
+            </p>
+            {/* una acción principal (anotar) y una discreta (ver las clases); las fechas se cambian en Horario o en Ajustes */}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => onNavigate("examenes", `nuevo:${ymd(now)}`)} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+                <Plus className="size-4" /> Anotar algo
               </button>
-              <button type="button" onClick={() => onNavigate("horario", "semestre")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-input bg-card px-4 font-medium transition-colors hover:bg-muted">
-                <CalendarDays className="size-4" /> Ver mi horario
-              </button>
-              <button type="button" onClick={onFechas} className="inline-flex h-11 items-center px-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline">
-                Cambiar fechas
+              <button type="button" onClick={() => onNavigate("horario", "semestre")} className="inline-flex h-11 items-center gap-2 px-2 font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                <CalendarDays className="size-4" /> Ver tus clases del semestre
               </button>
             </div>
           </div>
@@ -566,7 +565,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   return (
     <div className="stagger space-y-6">
       {hero}
-      {stats}
+      {!vac && stats}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
           {alertList && <div className="lg:hidden">{alertList}</div>}

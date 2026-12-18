@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { getPlannerData, migrateFromLocal, savePlannerData, type PlannerState } from "@/app/actions/planner"
-import { DEFAULT_CLASSES, NO_HIDDEN, normalizeHidden, migrateTeachers, teachersFromConfigs, withDirectory, kindsFromConfigs, withKinds, semestersFromConfigs, withSemesters, vividColors, withTimes, SEMESTERS_KEY, TEACHERS_KEY, PLAN_KEY, type SemesterData, type Teacher, type EventKind, type ClassSession, type Exam, type Grade, type Absence, type SubjectConfig, type HiddenMap } from "@/lib/horario-data"
+import { DEFAULT_CLASSES, NO_HIDDEN, normalizeHidden, migrateTeachers, teachersFromConfigs, withDirectory, kindsFromConfigs, withKinds, semestersFromConfigs, withSemesters, planesQueSiguen, vividColors, withTimes, SEMESTERS_KEY, TEACHERS_KEY, PLAN_KEY, type SemesterData, type Teacher, type EventKind, type ClassSession, type Exam, type Grade, type Absence, type SubjectConfig, type HiddenMap } from "@/lib/horario-data"
 import type { Subject } from "@/lib/horario-data"
 import { staleVersion } from "@/lib/nueva-version"
 
@@ -267,9 +267,9 @@ export function usePlanner(initial: PlannerState, owner: string) {
   const semesters = useMemo(() => semestersFromConfigs(subjectConfigs), [subjectConfigs])
 
   /** Guarda el semestre actual en el archivo y carga `target` (todo junto, para que se guarde una sola vez). */
-  function loadSemester(nextId: string, list: typeof semesters.list, target: SemesterData, archive: typeof semesters.archive) {
+  function loadSemester(nextId: string, list: typeof semesters.list, target: SemesterData, archive: typeof semesters.archive, keepExams = exams) {
     const current: SemesterData = {
-      subjects, classes, grades, exams, absences, hidden,
+      subjects, classes, grades, exams: keepExams, absences, hidden,
       subjectConfigs: Object.fromEntries(Object.entries(subjectConfigs).filter(([k]) => !isReserved(k) || perSemester(k))),
     }
     const nextArchive = { ...archive, [semesters.activeId]: current }
@@ -298,8 +298,11 @@ export function usePlanner(initial: PlannerState, owner: string) {
     const clean = name.trim()
     if (!clean) return
     const id = `s-${Date.now().toString(36)}`
-    const target = start ? { ...EMPTY_SEMESTER, subjects: start.subjects, classes: start.classes, subjectConfigs: {} } : EMPTY_SEMESTER
-    loadSemester(id, [...semesters.list, { id, name: clean }], target, semesters.archive)
+    // tus planes personales que vienen (un viaje, una cita) no se quedan en el semestre que termina: pasan contigo
+    const d = new Date(), hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+    const siguen = planesQueSiguen(exams, hoy), ids = new Set(siguen.map((e) => e.id))
+    const base = start ? { ...EMPTY_SEMESTER, subjects: start.subjects, classes: start.classes, subjectConfigs: {} } : EMPTY_SEMESTER
+    loadSemester(id, [...semesters.list, { id, name: clean }], { ...base, exams: siguen }, semesters.archive, exams.filter((e) => !ids.has(e.id)))
     return () => {
       setSubjects(subjects); setClasses(classes); setGrades(grades); setExams(exams)
       setAbsences(absences); setHidden(hidden); setSubjectConfigs(subjectConfigs)

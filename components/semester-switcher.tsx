@@ -136,7 +136,7 @@ export function SemesterSwitcher({ semesters, activeSubjectCount, onSwitch, onCr
                 <label htmlFor="new-semester" className="text-sm font-medium">Nombre del nuevo semestre</label>
                 <Input id="new-semester" autoFocus={autoFocusText()} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej. 2027-1" maxLength={24} />
               </div>
-              <p className="text-sm text-muted-foreground">Empieza vacío. Lo de {active.name} queda guardado: vuelves a verlo desde aquí cuando quieras.</p>
+              <p className="text-sm text-muted-foreground">Empieza vacío, pero tus planes y citas personales que vienen pasan contigo. Lo de {active.name} queda guardado: vuelves a verlo desde aquí cuando quieras.</p>
               <div className="flex justify-end gap-2">
                 <Button type="button" size="sm" variant="ghost" onClick={() => setCreating(false)}>Cancelar</Button>
                 <Button type="submit" size="sm" disabled={!newName.trim()}>Crear y empezar</Button>

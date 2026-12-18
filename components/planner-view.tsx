@@ -10,11 +10,11 @@ import { useAvisos } from "@/lib/use-avisos"
 import { setTracking, trackStudy } from "@/lib/actividad"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { HoyTab } from "@/components/hoy-tab"
-import { COLORS_PALETTE, NO_HIDDEN, activeSemester, enVacaciones, SETTINGS_ACCOUNT_KEY, addStudy, planFromConfigs, studyFromConfigs, withSettings, withStudy, withStudyGoal, type HiddenMap } from "@/lib/horario-data"
+import { COLORS_PALETTE, NO_HIDDEN, activeSemester, enVacaciones, nextSemesterName, SETTINGS_ACCOUNT_KEY, addStudy, planFromConfigs, studyFromConfigs, withSettings, withStudy, withStudyGoal, type HiddenMap } from "@/lib/horario-data"
 import dynamic from "next/dynamic"
 import type { PlannerState } from "@/app/actions/planner"
 import { SemesterSwitcher } from "@/components/semester-switcher"
-import { FechasSemestre } from "@/components/fechas-semestre"
+import { FechasSemestre, diaMes } from "@/components/fechas-semestre"
 import { usePlanner, type SaveStatus } from "@/lib/use-planner"
 import { useSocial } from "@/lib/use-social"
 import { CODE_RE, mergeSchedule, ymd, type Social } from "@/lib/social"
@@ -441,10 +441,23 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
     switchSemester(id)
     toast(`Ahora ves el semestre ${to?.name}.`, () => switchRef.current(semesters.activeId), `Volver a ${from?.name}`)
   }
+  // al guardar las fechas se dice qué pasa hoy con ellas
+  function guardarFechas(d?: string, h?: string) {
+    setSemesterDates(semesters.activeId, d, h)
+    const vac = enVacaciones({ id: "", name: "", desde: d, hasta: h }, ymd(new Date()))
+    toast(d && h ? `Listo: clases del ${diaMes(d)} al ${diaMes(h)}. ${vac ? "Hoy estás de vacaciones." : "Hoy estás en clases."}` : "Listo: tus clases salen todas las semanas.")
+  }
+  // terminado el semestre, empezar el siguiente es un toque: tus planes personales pasan contigo
+  function nuevoSemestre() {
+    const name = nextSemesterName(activeSemester(semesters)?.name ?? "")
+    const undo = createSemester(name)
+    setPlanning(false); go("horario"); setFechasOpen(true)
+    if (undo) toast(`Empezaste ${name}. Tus planes personales pasaron contigo.`, undo)
+  }
   const semesterSwitcher = (sidebar = false) => (
     <SemesterSwitcher className="max-sm:max-w-32" sidebar={sidebar} semesters={semesters} activeSubjectCount={subjects.length}
       onSwitch={changeSemester}
-      onCreate={(name) => { createSemester(name); setPlanning(false); go("horario") }} // semestre nuevo = horario vacío: Horario muestra las formas de llenarlo
+      onCreate={(name) => { createSemester(name); setPlanning(false); go("horario"); setFechasOpen(true) }} // semestre nuevo = horario vacío: Horario muestra las formas de llenarlo
       onRename={renameSemester} onDelete={deleteSemester} />
   )
 
@@ -624,7 +637,6 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               onOpenPlan={(plan) => openPlan({ plan })}
               onFocus={() => go("enfoque")}
               onPlan={startPlanning}
-              onFechas={() => setFechasOpen(true)}
             />
           </TabsContent>
           <TabsContent value="enfoque" className="animate-rise">
@@ -658,6 +670,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               onToggleHidden={toggleHidden}
               onPromedio={openPromedio}
               onFechas={() => setFechasOpen(true)}
+              onNuevoSemestre={nuevoSemestre}
             />
           </TabsContent>
           <TabsContent value="notas" className="animate-rise">
@@ -726,7 +739,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
 
         {android && <WidgetsAndroid />}
         {promedio !== null && <PromedioSheet open={promedio} onClose={() => setPromedio(false)} subjects={subjects} setSubjects={setSubjects} grades={grades} hiddenNotas={hiddenSubjectsByTab.notas} />}
-        {fechasOpen && activeSemester(semesters) && <FechasSemestre semester={activeSemester(semesters)!} onClose={() => setFechasOpen(false)} onSave={(d, h) => setSemesterDates(semesters.activeId, d, h)} />}
+        {fechasOpen && activeSemester(semesters) && <FechasSemestre semester={activeSemester(semesters)!} onClose={() => setFechasOpen(false)} onSave={guardarFechas} />}
         {codeWin && <CodeDialogs open={codeWin.open} window={codeWin.w} onClose={closeCode} api={api} subjects={subjects} semesters={semesters} hasClasses={classes.length > 0} onImport={importSchedule} />}
         {planWin && <PlanDialog open={planWin.open} window={planWin.w} api={api} mine={myBlocks(subjects, enVacaciones(activeSemester(semesters), ymd(new Date())) ? [] : classes)} onClose={() => setPlanWin((p) => p && { ...p, open: false })} onToast={toast} />}
 

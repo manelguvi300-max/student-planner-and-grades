@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FieldGroup, FieldRow } from "@/components/ui/field-group"
 import { Fecha } from "@/components/calendario-dialog"
 import { useSheetBack } from "@/lib/use-sheet-back"
-import type { Semester } from "@/lib/horario-data"
+import { enVacaciones, type Semester } from "@/lib/horario-data"
 import { addDays, dateOf, ymd } from "@/lib/social"
 
 /** «3 de febrero», para leer de corrido */
@@ -19,7 +19,7 @@ const corta = (f: string) => new Intl.DateTimeFormat("es-CO", { day: "numeric", 
 /** Cuándo empiezan y terminan las clases del semestre. Fuera de esas fechas son vacaciones. */
 export function FechasSemestre({ semester, onSave, onClose }: { semester: Semester; onSave: (desde?: string, hasta?: string) => void; onClose: () => void }) {
   const hoy = ymd(new Date())
-  const [desde, setDesde] = useState(semester.desde ?? hoy)
+  const [desde, setDesde] = useState(semester.desde ?? `${hoy.slice(0, 8)}01`)
   const [hasta, setHasta] = useState(semester.hasta ?? addDays(semester.desde ?? hoy, 16 * 7 - 1))
   useSheetBack(true, onClose)
   const done = (d?: string, h?: string) => { onSave(d, h); onClose() }
@@ -39,6 +39,10 @@ export function FechasSemestre({ semester, onSave, onClose }: { semester: Semest
             <Fecha id="sem-hasta" value={hasta} min={desde} onChange={setHasta} />
           </FieldRow>
         </FieldGroup>
+        {/* lo que pasa hoy con estas fechas, antes de guardar */}
+        <p className="-mt-1 text-sm text-muted-foreground" aria-live="polite">
+          Con estas fechas, hoy {enVacaciones({ ...semester, desde, hasta }, hoy) ? "estás de vacaciones: tus clases no salen." : "estás en clases."}
+        </p>
         <Button type="button" className="h-11 w-full" onClick={() => done(desde, hasta)}>Guardar fechas</Button>
         {semester.desde && (
           <Button type="button" variant="ghost" className="-mt-2 h-11 w-full text-muted-foreground" onClick={() => done()}>Quitar fechas (clases siempre)</Button>

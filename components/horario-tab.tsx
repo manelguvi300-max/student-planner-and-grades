@@ -2,11 +2,12 @@
 
 import { clockParts, useClock } from "@/lib/use-clock"
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
-import { Plus, CalendarPlus, FileText, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, Share2, AlertTriangle, Ticket } from "lucide-react"
+import { Seg } from "@/components/ui/seg"
+import { Plus, CalendarPlus, FileText, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, Share2, AlertTriangle, Ticket, ChevronRight } from "lucide-react"
 import { ArmarHorario, type PlanPick } from "./armar-horario"
 import { pickDefaultColor } from "./materias-tab"
-import { activeSemester, enVacaciones, shortName, withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
-import { diaMes, textoFechas } from "@/components/fechas-semestre"
+import { activeSemester, enVacaciones, nextSemesterName, shortName, withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
+import { textoFechas } from "@/components/fechas-semestre"
 import type { SavedPlan } from "@/lib/schedule-planner"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useSheetBack } from "@/lib/use-sheet-back"
@@ -93,6 +94,8 @@ type Props = {
   onPromedio: () => void
   /** Abre «¿Cuándo tienes clases?» (fechas del semestre) */
   onFechas: () => void
+  /** Empieza el semestre siguiente (en vacaciones, cuando el actual ya terminó) */
+  onNuevoSemestre: () => void
 }
 type HorarioView = "semana" | "materias" | "profesores"
 
@@ -104,7 +107,7 @@ function useNowMinutes() {
   return d ? clockParts(d).min : null
 }
 
-export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, exams, kinds, onNavigate, setExams, setAbsences, setSubjectConfigs, semesters, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, hidden, onToggleHidden, onPromedio, onFechas }: Props) {
+export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrades, exams, kinds, onNavigate, setExams, setAbsences, setSubjectConfigs, semesters, teachers, setTeachers, plan, planning, setPlanning, view, onView: changeView, plans, onOpenPlan, onCode, hidden, onToggleHidden, onPromedio, onFechas, onNuevoSemestre }: Props) {
   const { settings } = useSettings()
   const toast = useToast()
   const PX_PER_HOUR = ROW_PX[settings.rowHeight]
@@ -265,7 +268,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
 
   // vista móvil: la lista de un día, o la semana entera en pequeño (como en PC)
   const [chosenView, setMobileView] = useState<"lista" | "semana" | null>(null) // null = la de Ajustes
-  const mobileView = chosenView ?? (settings.scheduleView === "semana" ? "semana" : "lista")
+  const mobileView = chosenView ?? (conAgenda || settings.scheduleView !== "semana" ? "lista" : "semana")
   // fantasma "+" al pasar el cursor por un hueco de la semana (escritorio): clic = nueva clase ahí
   const [ghost, setGhost] = useState<{ day: number; min: number } | null>(null)
 
@@ -273,6 +276,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const durText = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`)
   const hoursText = (h: number) => (Number.isInteger(h) ? String(h) : fmt(h))
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  const vacResumen = (n: number) => `Vacaciones · ${n ? plural(n, "cosa anotada", "cosas anotadas") : "nada anotado"}`
 
   // número de cada día en la semana que se muestra
   // con el horario del semestre en vacaciones no van fechas: no son clases de esta semana
@@ -492,13 +496,14 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       {/* Cabecera */}
       <header className={cn("flex items-end justify-between gap-3 max-sm:gap-0", view !== "semana" && "max-md:sr-only")}>
         <div className="min-w-0">
-          <h2 className={cn("text-xl font-semibold tracking-tight", "max-lg:sr-only")}>{view === "semana" ? "Mi horario" : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
+          <h2 className={cn("text-xl font-semibold tracking-tight", "max-lg:sr-only")}>{view === "semana" ? (conAgenda ? "Tu semana" : "Mi horario") : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
           {/* en Materias la cuenta ya es el título de la lista */}
           <p className={cn("hidden tabular-nums text-muted-foreground", view !== "materias" && "md:block")}>
             {view === "profesores"
               ? plural(teachers.length, "profesor", "profesores")
               : classes.length === 0
               ? "Todavía no tienes clases."
+              : conAgenda ? <>Vacaciones · clases del {fechasLink}</>
               : <>
                   {plural(classes.length, "clase", "clases")} · {hoursText(totalHours)} h por semana · {fechasLink}
                   {clashCount > 0 && <> · <span aria-hidden className="inline-block size-2 -translate-y-px rounded-full bg-warning" /> {plural(clashCount, "cruce", "cruces")}</>}
@@ -523,7 +528,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
             </div>
             {/* armar el horario es lo principal de la app: con su nombre a la vista, no detrás de «⋯» */}
             <div className="flex gap-2">
-              <Button onClick={() => setPlanning(true)} variant="outline" className="h-11 px-3">
+              <Button onClick={() => setPlanning(true)} variant="outline" className={cn("h-11 px-3", conAgenda && "hidden")}>
                 <CalendarCog className="mr-1 size-4" />Armar<span className="max-[399px]:hidden">&nbsp;horario</span>
               </Button>
               <Button onClick={() => setExportOpen(true)} variant="outline" size="icon" aria-label="Compartir horario" className="size-11">
@@ -534,7 +539,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         )}
         {view === "semana" && classes.length > 0 && (
           <div className="flex items-center gap-2 max-sm:hidden">
-            <Button onClick={() => setPlanning(true)} variant="outline" size="sm">
+            <Button onClick={() => setPlanning(true)} variant="outline" size="sm" className={cn(conAgenda && "hidden")}>
               <CalendarCog className="mr-1 size-4" />Armar horario
             </Button>
             {/* Un solo botón para sacar el horario de la app: un amigo, el calendario o PDF */}
@@ -542,7 +547,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
               <Share className="size-4 sm:mr-1" />
               <span className="hidden sm:inline">Compartir</span>
             </Button>
-            <Button onClick={() => openNew()} size="sm" className="hidden md:inline-flex">
+            <Button onClick={() => openNew()} size="sm" className={cn("hidden", !conAgenda && "md:inline-flex")}>
               <Plus className="mr-1 size-4" /> Clase
             </Button>
           </div>
@@ -550,7 +555,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       </header>
       {/* Móvil: agregar con el botón flotante, como en la agenda */}
       {view === "semana" && classes.length > 0 && (vac && !plano
-        ? <Fab label="Anotar en la agenda" onClick={() => onNavigate("examenes", `nuevo:${today}`)} />
+        ? <Fab label="Anotar en la agenda" onClick={() => onNavigate("examenes", `nuevo:${week ? addDays(week.monday, day) : today}`)} />
         : <Fab label="Nueva clase" onClick={() => openNew()} />)}
       {view === "materias" && subjects.length > 0 && <Fab label="Nueva materia o actividad" onClick={() => setRequest({ kind: "new" })} />}
       {view === "profesores" && teachers.length > 0 && <Fab label="Nuevo profesor" onClick={() => setTeacherRequest({ kind: "new" })} />}
@@ -638,22 +643,24 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         </div>
       )}
 
-      {/* Vacaciones: qué se está viendo y cómo pasar a lo otro, en palabras simples */}
+      {/* Vacaciones: qué se está viendo y cómo pasar a lo otro, con las mismas dos palabras que en Ajustes */}
       {classes.length > 0 && vac && sem && (
-        <section aria-label="Vacaciones" className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border bg-card p-4 sm:px-5">
-          <div className="min-w-0 flex-1 basis-64">
-            <p className="font-semibold">{plano ? "Así queda tu horario del semestre" : "Estás de vacaciones"}</p>
-            <p className="text-sm text-muted-foreground">
-              {sem.desde && today! < sem.desde ? `Las clases empiezan el ${diaMes(sem.desde)}.` : `El semestre terminó el ${diaMes(sem.hasta!)}.`}
-              {plano ? "" : " Aquí ves tu agenda y tus planes de la semana."}
+        <section aria-label="Vacaciones" className="mb-3 space-y-3 rounded-xl border bg-card p-4 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            {/* las fechas son tocables (en el computador ya están bajo el título) */}
+            <p className="min-w-0 text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">Estás de vacaciones.</span> <span className="md:hidden">Clases: {fechasLink}</span>
             </p>
+            <div className="w-full sm:w-auto">
+              <Seg label="Qué ver" value={plano ? "horario" : "agenda"} onChange={setModo} options={[{ value: "agenda", label: "Tu semana" }, { value: "horario", label: "Tus clases" }]} />
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" className="h-10" onClick={() => setModo(plano ? "agenda" : "horario")}>
-              {plano ? "Ver mi semana" : "Ver horario del semestre"}
-            </Button>
-            <Button size="sm" variant="ghost" className="h-10 text-muted-foreground" onClick={onFechas}>Cambiar fechas</Button>
-          </div>
+          {sem.hasta && today! > sem.hasta && (
+            <button type="button" onClick={onNuevoSemestre} className="flex min-h-11 w-full items-center gap-2 border-t pt-3 text-start text-sm">
+              <span className="min-w-0 flex-1"><span className="font-medium">¿Ya viene el próximo semestre?</span> <span className="text-muted-foreground">Empieza {nextSemesterName(sem.name)}; tus planes personales pasan contigo.</span></span>
+              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            </button>
+          )}
         </section>
       )}
 
@@ -684,13 +691,14 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                     <span aria-hidden className="flex h-2 items-center gap-0.5">
                       {list.slice(0, 4).map((c) => <span key={c.id} className="size-1.5 rounded-full" style={{ background: getSubject(subjects, c.subjectId)?.border }} />)}
                       {np > 0 && <span className="size-1.5 rounded-full bg-brand" />}
+                      {conAgenda && ne > 0 && <span className="size-1.5 rounded-full bg-muted-foreground" />}
                       {clash && <AlertTriangle className="ml-0.5 size-3 text-warning" />}
                     </span>
                   </button>
                 )
               })}
             </div> : (
-              <p className="tabular-nums text-muted-foreground" aria-live="polite">{plural(classes.length, "clase", "clases")} · {hoursText(totalHours)}{" "}h por semana · {fechasLink}</p>
+              <p className="tabular-nums text-muted-foreground" aria-live="polite">{conAgenda ? <>Vacaciones · clases del {fechasLink}</> : <>{plural(classes.length, "clase", "clases")} · {hoursText(totalHours)}{" "}h por semana · {fechasLink}</>}</p>
             )}
 
             <div key={mobileView === "semana" ? "semana" : day} className={cn("touch-pan-y", mobileView === "semana" ? "animate-fade-in" : "animate-push pt-2")} style={{ "--push": `${slide * 24}px` } as React.CSSProperties}
@@ -700,7 +708,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                   subjects={subjects} kindName={(id) => findKind(kinds, id).name} clashes={clashes} teacherOf={teacherOf} timeLabel={timeLabel} durText={durText}
                   next={[1, 2, 3, 4, 5, 6].flatMap((n) => classesForDay((day + n) % 7))[0]}
                   onClass={openEdit} onPlan={onOpenPlan} onEvent={(e) => onNavigate("examenes", e.id)} onDay={pickDay}
-                  {...(vac && !plano ? { onNew: () => onNavigate("examenes", `nuevo:${addDays(week!.monday, day)}`), newLabel: "Anotar algo este día" } : { onNew: () => openNew() })} />
+                  {...(conAgenda ? { onNew: () => {}, newLabel: "", resumen: vacResumen(eventsOn(day).length) } : { onNew: () => openNew() })} />
               ) : (
                 // La semana entera en pequeño: mismos bloques y la misma línea de «ahora» que en PC
                 <div className="overflow-hidden rounded-xl border bg-card">

@@ -35,6 +35,8 @@ type Props = {
   onNew: () => void
   /** Texto del botón para agregar (en vacaciones se anota en la agenda, no una clase) */
   newLabel?: string
+  /** Lo que se dice bajo el día en lugar del resumen de clases (en vacaciones: lo anotado) */
+  resumen?: string
   onDay: (d: number) => void
 }
 
@@ -42,7 +44,7 @@ type Props = {
  * El día en el celular, como una línea de tiempo: la hora a la izquierda y cada clase en su bloque de color.
  * Lo que ya pasó se encoge, la clase de ahora crece (con su barra y lo que falta) y los ratos libres dicen cuánto duran.
  */
-export function HorarioDia({ day, date, now, classes, plans, events, subjects, kindName, clashes, teacherOf, timeLabel, durText, next, onClass, onPlan, onEvent, onNew, newLabel = "Agregar una clase este día", onDay }: Props) {
+export function HorarioDia({ day, date, now, classes, plans, events, subjects, kindName, clashes, teacherOf, timeLabel, durText, next, onClass, onPlan, onEvent, onNew, newLabel = "Agregar una clase este día", resumen, onDay }: Props) {
   const line = lineaDelDia(classes, plans, events, now)
 
   /** La hora en el margen: «10:00» y debajo «AM». */
@@ -124,7 +126,7 @@ export function HorarioDia({ day, date, now, classes, plans, events, subjects, k
     <section aria-labelledby="h-dia">
       <header className="mb-4">
         <h3 id="h-dia" className="text-2xl font-semibold tracking-tight">{now !== null ? "Hoy" : `${DAYS[day]} ${date ?? ""}`}</h3>
-        <p className="tabular-nums text-muted-foreground" aria-live="polite">{resumenDelDia(classes, now, timeLabel)}</p>
+        <p className="tabular-nums text-muted-foreground" aria-live="polite">{resumen ?? resumenDelDia(classes, now, timeLabel)}</p>
       </header>
 
       {line.length > 0 && (
@@ -173,7 +175,7 @@ export function HorarioDia({ day, date, now, classes, plans, events, subjects, k
               <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             </button>
           )}
-          {free && <Button variant="outline" onClick={onNew} className="h-11"><Plus className="mr-1.5 size-4" />{newLabel}</Button>}
+          {free && newLabel && <Button variant="outline" onClick={onNew} className="h-11"><Plus className="mr-1.5 size-4" />{newLabel}</Button>}
         </div>
       )}
     </section>
