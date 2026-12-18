@@ -201,7 +201,8 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
     if (!loaded) return
     const here = JSON.stringify(settings)
     if (!accountSettings) { synced.current = here; setSubjectConfigs((prev) => withSettings(prev, settings)); return } // primera vez: suben los de este navegador
-    let account = normalizeSettings(accountSettings)
+    // la altura de las filas del horario es de cada dispositivo (vive en la copia de este navegador): la de la cuenta no cuenta
+    let account = { ...normalizeSettings(accountSettings), rowHeight: settings.rowHeight }
     if (synced.current === null) {
       // al abrir: colores propios que solo estaban guardados en este navegador se suman a los de la cuenta
       const extra = settings.customColors.filter((c) => !account.customColors.some((a) => a.bg.toLowerCase() === c.bg.toLowerCase()))

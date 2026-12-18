@@ -290,7 +290,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
             compact: "Compacta: ves casi todo el día sin desplazarte; las clases cortas muestran solo el nombre.",
             normal: "Normal: el nombre, la hora y el salón de cada clase.",
             roomy: "Amplia: todo se lee holgado; ves menos horas a la vez.",
-          }[settings.rowHeight]}>
+          }[settings.rowHeight] + " Solo en este dispositivo."}>
             <Seg label="Altura de las filas" value={settings.rowHeight} onChange={(v) => set("rowHeight", v)} options={[{ value: "compact", label: "Compacta" }, { value: "normal", label: "Normal" }, { value: "roomy", label: "Amplia" }]} />
           </Row>
         </Group>
