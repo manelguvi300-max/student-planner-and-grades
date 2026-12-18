@@ -125,7 +125,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const eventName = (e: Exam) => e.title || getSubject(subjects, e.subjectId)?.name || findKind(kinds, e.kind).name
   const eventColor = (e: Exam) => getSubject(subjects, e.subjectId)?.border ?? KIND_COLORS[findKind(kinds, e.kind).color]
 
-  // notas: la misma cifra que «Tu promedio» en Notas (promedio de los acumulados, por créditos o simple según Ajustes),
+  // notas: la misma cifra que «Tu promedio» en Notas (el acumulado ponderado, por créditos o simple según Ajustes),
   // solo con las materias que cuentan; lo calificado va como dato secundario
   const notas = averageOf(subjects, grades, settings.average === "creditos", hiddenNotas)
 
@@ -306,12 +306,12 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Promedio</span>
             <span className={cn("block text-sm", gradeRisk ? "font-medium text-warning" : "text-muted-foreground")}>
-              {notas.avg === null ? "Aún sin notas" : gradeRisk ? `${gradeRisk} en riesgo` : `De lo calificado · acumulado ${fmt(notas.avg, 2)}`}
+              {notas.avg === null ? "Aún sin notas" : gradeRisk ? `${gradeRisk} en riesgo` : `Acumulado · de lo calificado ${fmt(notas.graded ?? 0, 2)}`}
             </span>
           </span>
-          {notas.graded === null
+          {notas.avg === null
             ? <span className="text-xl font-semibold text-muted-foreground">—</span>
-            : <CountUp value={notas.graded} decimals={2} className="num text-xl font-semibold" />}
+            : <CountUp value={notas.avg} decimals={2} className="num text-xl font-semibold" />}
           <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
         <button type="button" onClick={() => onNavigate("faltas")} className={cn(row, "min-h-16")}>
@@ -348,11 +348,11 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
       <div className="hidden grid-cols-3 gap-3 md:grid">
         <button type="button" onClick={() => onNavigate("notas")} className={tile}>
           <span className="flex items-center justify-between text-sm text-muted-foreground">Promedio <BookCheck aria-hidden className="size-4 text-brand" /></span>
-          {notas.graded === null
+          {notas.avg === null
             ? <span className="mt-1 block text-2xl font-semibold">—</span>
-            : <CountUp value={notas.graded} decimals={2} className="mt-1 block text-2xl font-semibold" />}
+            : <CountUp value={notas.avg} decimals={2} className="mt-1 block text-2xl font-semibold" />}
           <span className="mt-1.5 block text-xs text-muted-foreground">
-            {notas.avg === null ? "Aún sin notas" : `De lo calificado · acumulado ${fmt(notas.avg, 2)}`}
+            {notas.avg === null ? "Aún sin notas" : `Acumulado · de lo calificado ${fmt(notas.graded ?? 0, 2)}`}
           </span>
           {gradeRisk > 0 && <span className="mt-1 flex items-center gap-1 text-xs font-medium text-warning"><AlertTriangle aria-hidden className="size-3.5" />{gradeRisk} {gradeRisk === 1 ? "materia" : "materias"} en riesgo</span>}
         </button>

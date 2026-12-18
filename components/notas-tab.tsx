@@ -202,11 +202,11 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
         // Dos líneas: el promedio y cómo van las materias. Tocarla muestra de dónde sale la cifra.
         <details className="group">
           <summary className="flex cursor-pointer list-none items-center gap-4 rounded-xl tight:flex-wrap tight:justify-between [&::-webkit-details-marker]:hidden">
-            {/* el anillo se llena hasta tu promedio (sobre 5). El color dice si vas aprobando lo calificado: el acumulado
-                queda bajo 3,0 casi todo el semestre aunque vayas bien, porque lo que falta calificar cuenta como 0 */}
+            {/* la cifra es el acumulado ponderado (cada nota por su porcentaje): no infla cómo vas. El anillo se llena hasta
+                ahí (sobre 5); el color dice si vas aprobando lo calificado, porque el acumulado queda bajo 3,0 casi todo el semestre */}
             {/* 76 px: la cifra con dos decimales («4,03», 46 px) queda con ~9 px de aire a cada lado; con 64 quedaba con 3 */}
-            <Ring value={graded / 5} size={76} stroke={6} className={graded >= PASSING_GRADE ? "text-success" : "text-warning"}>
-              <CountUp value={graded} decimals={2} className="text-lg font-semibold" />
+            <Ring value={avg / 5} size={76} stroke={6} className={graded >= PASSING_GRADE ? "text-success" : "text-warning"}>
+              <CountUp value={avg} decimals={2} className="text-lg font-semibold" />
             </Ring>
             <span className="min-w-0 flex-1 tight:order-last tight:basis-full">
               <span className="block text-2xl font-semibold tracking-tight">Tu promedio</span>
@@ -217,16 +217,16 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
                 ].filter(Boolean).reduce<React.ReactNode[]>((acc, el, i) => (i ? [...acc, " · ", el] : [el]), [])}
                 {lost === 0 && gradeRisk === 0 && "Ninguna materia en riesgo"}
               </span>
-              <span className="mt-0.5 block text-sm text-muted-foreground">De lo calificado · acumulado <span className="num">{fmt(avg)}</span> de 5</span>
+              <span className="mt-0.5 block text-sm text-muted-foreground">Acumulado de 5 · de lo calificado <span className="num">{fmt(graded)}</span></span>
             </span>
             <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
           </summary>
           <div className="mt-3 space-y-1 text-sm text-muted-foreground">
             <p>
-              <b className="num font-semibold text-foreground">{fmt(graded)}</b> es tu promedio de lo que ya te calificaron{weighted ? ", por créditos" : ""}: dice cómo vas.
+              <b className="num font-semibold text-foreground">{fmt(avg)}</b> es tu promedio acumulado{weighted ? ", por créditos" : ""}: cada nota cuenta según su porcentaje (un 2 que vale 30 % suma 0,6) y lo que aún no te califican cuenta como 0. Sube con cada nota y al final es tu promedio del semestre.
             </p>
             <p>
-              <b className="num font-semibold text-foreground">{fmt(avg)}</b> es lo que ya llevas ganado del semestre: lo que aún no te califican cuenta como 0, así que sube a medida que te califican. Con todo calificado, las dos cifras son iguales.
+              <b className="num font-semibold text-foreground">{fmt(graded)}</b> es tu promedio de lo que ya te calificaron: si sigues igual, en eso terminarías. Con todo calificado, las dos cifras son iguales.
             </p>
             <p>Una materia está en riesgo si vas por debajo de {fmtN(PASSING_GRADE)} en lo calificado: en lo que falta necesitarías más de {fmtN(PASSING_GRADE)}.</p>
             <Button type="button" variant="outline" onClick={onPromedio} className="mt-2 h-11 text-foreground"><SlidersHorizontal className="size-4" />Elegir qué cuenta y sus créditos</Button>
