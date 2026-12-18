@@ -2,7 +2,7 @@ import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from "dri
 import { alias } from "drizzle-orm/pg-core"
 import { db } from "@/lib/db"
 import { friendGroup, friendGroupMember, friendship, plannerData, shareCode, sharedPlan, user } from "@/lib/db/schema"
-import { withTimes, type ClassSession, type Subject } from "@/lib/horario-data"
+import { activeSemester, enVacaciones, semestersFromConfigs, withTimes, type ClassSession, type Subject, type SubjectConfig } from "@/lib/horario-data"
 import { addDays, packed, ymd, type Answer, type Block, type Person, type SchedulePack, type Social } from "@/lib/social"
 
 /** Todo lo de Amigos de una cuenta: amistades, grupos, planes y horarios recibidos (sin los horarios, que pesan más). */
@@ -96,9 +96,13 @@ export async function loadSchedules(me: string): Promise<Record<string, Block[]>
   const friends = new Set(pairs.map((p) => (p.a === me ? p.b : p.a)))
   const ids = [...new Set([...friends, ...mates.map((m) => m.id)])].filter((id) => id !== me)
   if (!ids.length) return {}
-  const rows = await db.select({ id: plannerData.userId, subjects: plannerData.subjects, classes: plannerData.classes })
+  const rows = await db.select({ id: plannerData.userId, subjects: plannerData.subjects, classes: plannerData.classes, configs: plannerData.subjectConfigs })
     .from(plannerData).where(inArray(plannerData.userId, ids))
+  // quien está de vacaciones (fuera de las fechas de su semestre) no tiene clases: sale libre.
+  // ponytail: «hoy» con la hora de Colombia; si llegan usuarios de otras zonas, mandar la fecha desde el navegador
+  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date())
   return Object.fromEntries(rows.map((r) => {
+    if (enVacaciones(activeSemester(semestersFromConfigs(r.configs as Record<string, SubjectConfig>)), hoy)) return [r.id, []]
     const names = new Map((r.subjects as Subject[]).map((s) => [s.id, s.name]))
     const blocks = withTimes(r.classes as ClassSession[]).filter((c) => names.has(c.subjectId)).map((c): Block => {
       const when = { day: c.day, start: c.startTime, end: c.endTime }

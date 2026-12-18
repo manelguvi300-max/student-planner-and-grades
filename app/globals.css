@@ -221,7 +221,7 @@
 .bar-fill { transform-origin: left; animation: fill 0.3s var(--ease-out-soft) both; }
 @keyframes grow { from { transform: scaleY(0); } }
 @keyframes fill { from { transform: scaleX(0); } }
-@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 @layer base {
   * { @apply border-border; }
@@ -252,9 +252,12 @@
 
 @layer components {
   .num { font-family: var(--font-jb), ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-  .skeleton {
-    background: linear-gradient(90deg, transparent 0, var(--shine) 50%, transparent 100%), var(--muted);
-    background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
+  /* el brillo se desliza con transform (lo mueve la tarjeta gráfica); mover el fondo repintaba en cada cuadro.
+     relative/overflow ceden ante clases como «absolute» porque las utilidades van después */
+  .skeleton { position: relative; overflow: hidden; background: var(--muted); }
+  .skeleton::after {
+    content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--shine), transparent);
+    animation: shimmer 1.4s linear infinite;
   }
   /* Sello de la app (logo, avatar): índigo sólido, sin degradado */
   .brand-fill { background: var(--brand); color: var(--brand-foreground); }

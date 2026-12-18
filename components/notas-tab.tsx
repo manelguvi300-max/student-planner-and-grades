@@ -192,11 +192,11 @@ export function NotasTab({ subjects, grades, setGrades, absences, subjectConfigs
 
   return (
     <div className="space-y-6">
-      <h2 className="sr-only">Notas</h2>
+      <h2 className="text-2xl font-semibold tracking-tight max-lg:sr-only">Notas</h2>
       {graded === null || avg === null ? (
         <section className="surface rounded-xl border bg-card p-4 sm:p-6">
           <h2 className="text-xl font-semibold tracking-tight">Aún no tienes notas</h2>
-          <p className="mt-1 text-muted-foreground">Abre una materia y agrega su primera nota: aquí verás tu promedio y cuánto necesitas para aprobar.</p>
+          <p className="mt-1 text-muted-foreground">Toca una materia de abajo y agrega su primera nota: aquí verás tu promedio y cuánto necesitas para aprobar.</p>
         </section>
       ) : (
         // Dos líneas: el promedio y cómo van las materias. Tocarla muestra de dónde sale la cifra.

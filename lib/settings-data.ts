@@ -22,6 +22,8 @@ export type Settings = {
   /** Eventos de la agenda que cuentan como hechos al pasar su hora (salvo que los desmarques): "auto" = todos;
    *  "eventos" = exámenes, reuniones y demás, pero no tareas ni entregas; "manual" = solo al marcarlos */
   eventDone: "auto" | "eventos" | "manual"
+  /** Fuera de las fechas de clases, qué muestra Horario: la agenda de la semana o el horario del semestre igual */
+  vacaciones: "agenda" | "horario"
   accent: Accent
   /** Promedio del semestre: "creditos" = cada materia pesa según sus créditos (sin créditos cuenta como 1); "simple" = todas igual */
   average: "creditos" | "simple"
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scheduleView: "dia",
   startTab: "hoy",
   eventDone: "eventos",
+  vacaciones: "agenda",
   accent: "indigo",
   average: "creditos",
   activity: "off",

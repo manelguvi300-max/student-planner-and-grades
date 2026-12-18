@@ -32,6 +32,7 @@ const FAQ: [string, string][] = [
   ["¿Cómo sé qué nota necesito para pasar una materia?", "Registra cada evaluación con su porcentaje. Mi semestre calcula tu acumulado y te dice qué nota necesitas en lo que falta para alcanzar la meta que te pongas."],
   ["¿Puedo pasar mi horario a Google Calendar?", "Sí. Exporta el horario y la agenda en formato .ics, compatible con Google Calendar, Apple Calendar y Outlook. El horario también se puede descargar en PDF."],
   ["¿Qué puedo hacer con mis amigos?", "Agrégalos con tu código o armen un grupo. Puedes comparar sus horarios con el tuyo por día o por semana, ver quién está libre ahora y proponer planes en las horas libres que comparten."],
+  ["¿Y en vacaciones?", "Pones cuándo empiezan y terminan tus clases. Fuera de esas fechas las clases se esconden y la agenda sigue para tus citas, salidas, viajes y lo que quieras. Tu horario del semestre queda a un toque."],
   ["¿Cómo se cuentan las faltas?", "Por materia. Puedes usar un límite calculado a partir de las horas de clase, poner un límite a mano o solo llevar la cuenta, en clases o en horas."],
   ["¿Funciona en el celular?", "Sí. Funciona en el navegador del celular y del computador, y la puedes agregar al inicio en iPhone, Windows o Mac. Para Android está la app oficial, con widgets: descárgala desde esta página, ábrela al terminar y, si te lo pide, permite instalar apps desde tu navegador."],
   ["¿Puedo llevar varios semestres?", "Sí. Crea, cambia y archiva semestres; cada uno guarda aparte sus materias, horario, notas, agenda, faltas y profesores."],

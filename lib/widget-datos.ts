@@ -2,7 +2,7 @@
 import type { PlannerState } from "@/app/actions/planner"
 import {
   COLORS_PALETTE, NO_HIDDEN, PASSING_GRADE, TODO_KINDS, SETTINGS_ACCOUNT_KEY, absenceStatus, accumulatedPoints, averageOf, coveredWeight, dailyGoalOf, findKind, focusStats, generalRule,
-  getSubject, goalPlan, gradedAverage, isSideActivity, kindsFromConfigs, resolveDone, semestersFromConfigs, studyFromConfigs, vividColors, withTimes, minutesToTime,
+  activeSemester, enVacaciones, getSubject, goalPlan, gradedAverage, isSideActivity, kindsFromConfigs, resolveDone, semestersFromConfigs, studyFromConfigs, vividColors, withTimes, minutesToTime,
 } from "@/lib/horario-data"
 import { normalizeSettings, type Accent } from "@/lib/settings-data"
 import { addDays, occurrences, personColors, planPeople, planWith, ymd, type Block, type Social } from "@/lib/social"
@@ -42,7 +42,10 @@ export function datosWidget(p: PlannerState, social: Social | null, nombre: stri
   const prom = averageOf(p.subjects, p.grades, ajustes.average === "creditos", oculto.notas)
   const estudio = studyFromConfigs(c), est = focusStats(estudio, now)
   // Amigos: tú primero y cada amigo con su color (el mismo de la web), su foto y sus clases; y los planes de la semana con quién va
-  const clases = withTimes(p.classes).filter((x) => getSubject(p.subjects, x.subjectId)).sort((a, b) => a.day - b.day || a.startTime - b.startTime)
+  // en vacaciones el widget no muestra clases. ponytail: se decide con la fecha de hoy; el widget sincroniza cada 4 h,
+  // así que el día que empiezan o terminan las clases puede tardar unas horas en cambiar
+  const vac = enVacaciones(activeSemester(sem), hoy)
+  const clases = withTimes(vac ? [] : p.classes).filter((x) => getSubject(p.subjects, x.subjectId)).sort((a, b) => a.day - b.day || a.startTime - b.startTime)
   const amigos = social && horarios ? (() => {
     const ids = [social.me, ...social.friends], colores = personColors(ids, COLORS_PALETTE)
     const mias: Block[] = clases.map((x) => ({ day: x.day, start: x.startTime, end: x.endTime, name: getSubject(p.subjects, x.subjectId)?.name }))

@@ -54,7 +54,7 @@ const ink = (c: KindColor) => `color-mix(in oklab, ${KIND_COLORS[c]} 75%, var(--
 const NONE = "__none" // en los filtros: eventos sin materia
 /** Ejemplo de título según el tipo elegido */
 const TITLE_EXAMPLE: Record<string, string> = {
-  examen: "Parcial 1", presentacion: "Exposición del tema 2", tarea: "Taller 3", entrega: "Proyecto final", reunion: "Reunión de grupo", actividad: "Salida de campo",
+  examen: "Parcial 1", presentacion: "Exposición del tema 2", tarea: "Taller 3", entrega: "Proyecto final", reunion: "Reunión de grupo", actividad: "Salida de campo", personal: "Cita médica",
 }
 
 /** Colores de un evento: los de su materia o, si no tiene, los de su categoría. */
@@ -777,6 +777,8 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
     if (opened.current) return
     opened.current = true
     const id = new URL(window.location.href).searchParams.get("ver")
+    // ?ver=nuevo:AAAA-MM-DD (desde Horario en vacaciones): abre «Nuevo evento» en ese día
+    if (id?.startsWith("nuevo:")) { setDialog({ open: true, date: id.slice(6), kind: "personal" }); revealFromUrl(); return }
     const target = id ? exams.find((e) => e.id === id) : undefined
     if (!target) return
     if (target.date < todayStr && target.done) setShowPast(true)
@@ -855,12 +857,15 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
     {/* en PC, una sola columna centrada: con pocos eventos, la columna lateral quedaba vacía y todo se veía a la izquierda */}
     <div className="flex w-full flex-col gap-4 pb-20 animate-fade-in md:pb-0 lg:mx-auto lg:max-w-4xl lg:gap-5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 className="text-xl font-semibold tracking-tight max-lg:sr-only lg:text-2xl">Agenda</h2>
+        <div className="min-w-0">
+          <h2 className="text-xl font-semibold tracking-tight max-lg:sr-only lg:text-2xl">Agenda</h2>
+          <p className="text-sm text-muted-foreground lg:text-base">Lo de la universidad y lo de tu día a día, también en vacaciones.</p>
+        </div>
         <div className="flex shrink-0 items-center gap-2 max-sm:w-full tight:shrink tight:flex-wrap">
           <div className="flex items-center gap-1 rounded-lg bg-muted p-1 max-sm:mr-auto" role="group" aria-label="Cómo ver la agenda">
             {([["list", "Lista"], ["calendar", "Calendario"]] as const).map(([v, label]) => (
               <button key={v} type="button" onClick={() => setViewMode(v)} aria-pressed={viewMode === v}
-                className={cn("flex h-9 items-center rounded-md px-3 text-sm font-medium transition-colors", viewMode === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors", viewMode === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
                 {label}
               </button>
             ))}
@@ -922,7 +927,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
           <div className="rounded-xl border border-dashed p-8 text-center">
             <ClipboardList aria-hidden className="mx-auto size-8 text-muted-foreground" />
             <p className="mt-3 font-semibold">{exams.length > 0 ? "Todas las materias están ocultas" : "Tu agenda está vacía"}</p>
-            <p className="mx-auto mt-1 max-w-sm text-muted-foreground">{exams.length > 0 ? "Muéstralas de nuevo abajo." : "Anota parciales, entregas y reuniones para que no se te pase ninguno."}</p>
+            <p className="mx-auto mt-1 max-w-sm text-muted-foreground">{exams.length > 0 ? "Muéstralas de nuevo abajo." : "Anota parciales y entregas, y también citas, salidas, viajes o cumpleaños. Sirve igual en vacaciones."}</p>
             {exams.length === 0 && <Button className="mt-4" onClick={() => openNew()}><Plus className="size-4" />Agregar el primer evento</Button>}
           </div>
         ) : (

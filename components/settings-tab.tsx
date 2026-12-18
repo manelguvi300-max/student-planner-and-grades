@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, Bell, CalendarDays, Check, ChevronRight, Ellipsis, LayoutGrid, LogOut, ListChecks, Loader2, Palette, ShieldCheck, type LucideIcon } from "lucide-react"
 import { ACCENTS, DEFAULT_SETTINGS, useSettings, type Settings } from "@/lib/settings"
-import { minutesToLabel } from "@/lib/horario-data"
+import { minutesToLabel, type Semester } from "@/lib/horario-data"
+import { diaMes, textoFechas } from "@/components/fechas-semestre"
 import { cn } from "@/lib/utils"
 import { ActualizarApp, DescargarApp } from "@/components/app-android"
 import { OtherApps } from "@/components/other-apps"
@@ -32,7 +33,7 @@ const rowPad = "px-4 py-4 sm:px-5"
 /** Una opción: qué es a la izquierda y su control a la derecha. Si la tarjeta es angosta el control baja; `inline` lo deja al lado (botones cortos). */
 function Row({ title, note, inline, children }: { title: string; note?: React.ReactNode; inline?: boolean; children?: React.ReactNode }) {
   return (
-    <div className={cn(rowPad, inline ? "flex items-center justify-between gap-4 tight:flex-wrap" : "grid gap-3 @xl:flex @xl:items-center @xl:justify-between @xl:gap-6")}>
+    <div className={cn(rowPad, inline ? "flex items-center justify-between gap-4 tight:flex-wrap" : "grid gap-3 @2xl:flex @2xl:items-center @2xl:justify-between @2xl:gap-6")}>
       <div className="min-w-0 flex-1">
         <p className="font-medium">{title}</p>
         {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
@@ -187,9 +188,12 @@ type Props = {
   /** El mismo selector de semestre del menú */
   semester: React.ReactNode
   semesterId: string
+  activeSemester?: Semester
+  /** Abre «¿Cuándo tienes clases?» */
+  onFechas: () => void
 }
 
-export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCount, onShowHidden, onPromedio, semester, semesterId }: Props) {
+export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCount, onShowHidden, onPromedio, semester, semesterId, activeSemester: sem, onFechas }: Props) {
   const toast = useToast()
   const [imgFailed, setImgFailed] = useState(false)
   const { settings, set, reset } = useSettings()
@@ -301,6 +305,12 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
       body: (
         <Group>
           <Row inline title="Semestre" note="Cada uno guarda aparte sus materias, notas, agenda y faltas.">{semester}</Row>
+          <Row inline title="Fechas de clases" note={textoFechas(sem) ? `Del ${diaMes(sem!.desde!)} al ${diaMes(sem!.hasta!)}. Fuera de esas fechas estás de vacaciones.` : "Sin fechas: tus clases salen todas las semanas."}>
+            <Button type="button" variant="outline" size="sm" onClick={onFechas}>{textoFechas(sem) ? "Cambiar" : "Poner"}</Button>
+          </Row>
+          <Row title="En vacaciones, Horario muestra" note={settings.vacaciones === "agenda" ? "Tu agenda y tus planes de la semana. El horario del semestre queda a un toque." : "Tu horario del semestre, como en clases. La agenda sigue en Agenda."}>
+            <Seg label="Qué muestra Horario en vacaciones" value={settings.vacaciones} onChange={(v) => set("vacaciones", v)} options={[{ value: "agenda", label: "Mi agenda" }, { value: "horario", label: "Mi horario" }]} />
+          </Row>
           <Row title="¿Qué se marca como hecho al pasar su hora?" note={{
             auto: "Todos, al pasar su hora. Si algo no lo hiciste, lo desmarcas.",
             eventos: "Al pasar su hora, menos las tareas y entregas: esas las marcas tú.",
@@ -346,7 +356,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
               <Button type="button" variant="outline" size="sm" onClick={() => setCalOpen(true)}>Abrir</Button>
             </Row>
           )}
-          {calOpen && <CalendarioDialog semester={semesterId} onClose={() => { setCalOpen(false); setConWidgets(widgetsConectados()) }} />}
+          {calOpen && <CalendarioDialog semester={semesterId} fechas={sem?.desde && sem.hasta ? { desde: sem.desde, hasta: sem.hasta } : undefined} onClose={() => { setCalOpen(false); setConWidgets(widgetsConectados()) }} />}
           {conWidgets && (
             <Row inline title="Dejar de mostrar mis datos" note="Los widgets y el calendario de este celular dejan de actualizarse.">
               <Button type="button" variant="outline" size="sm" onClick={() => desconectar().then(() => setConWidgets(false), () => toast("No se pudo desactivar. Revisa tu internet e intenta de nuevo."))}>Desactivar</Button>

@@ -309,6 +309,9 @@ export function usePlanner(initial: PlannerState, owner: string) {
   const updateMeta = (list: typeof semesters.list, archive = semesters.archive) =>
     setSubjectConfigs((prev) => withSemesters(prev, { list, activeId: semesters.activeId, archive }))
 
+  const setSemesterDates = (id: string, desde?: string, hasta?: string) =>
+    updateMeta(semesters.list.map((s) => (s.id === id ? { id: s.id, name: s.name, ...(desde && { desde }), ...(hasta && { hasta }) } : s)))
+
   const renameSemester = (id: string, name: string) => {
     const clean = name.trim()
     if (clean) updateMeta(semesters.list.map((s) => (s.id === id ? { ...s, name: clean } : s)))
@@ -323,7 +326,7 @@ export function usePlanner(initial: PlannerState, owner: string) {
 
   return {
     status, retry: () => flush.current(), conflict, resolveConflict,
-    semesters, switchSemester, createSemester, renameSemester, deleteSemester,
+    semesters, switchSemester, createSemester, renameSemester, deleteSemester, setSemesterDates,
     teachers, setTeachers,
     kinds, setKinds,
     subjects, setSubjects,

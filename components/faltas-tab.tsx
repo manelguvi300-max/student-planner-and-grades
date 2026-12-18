@@ -26,6 +26,7 @@ import {
   todayIndex,
   type Subject, type Absence, type ClassSession, type SubjectConfig, type AbsenceMode, type AbsenceUnit,
   GLOBAL_CONFIG_KEY, generalRule, hasOwnRule, absenceStatus, calcAbsenceLimit, fmtHours as fh, getSubject, minutesToLabel, DEFAULT_PERCENT, DEFAULT_BLOCK_HOURS,
+  activeSemester, enVacaciones, semestersFromConfigs,
 } from "@/lib/horario-data"
 
 type Props = {
@@ -292,7 +293,8 @@ export function FaltasTab({ subjects, absences, classes, setAbsences, subjectCon
   const nowMin = now ? now.getHours() * 60 + now.getMinutes() : 0
   const todayStr = now ? ymd(now) : ""
   const todayIdx = now ? todayIndex(now) : -1 // 0 = lunes … 6 = domingo
-  const todayAll = todayIdx >= 0
+  // en vacaciones (fuera de las fechas del semestre) hoy no hay clases que marcar
+  const todayAll = todayIdx >= 0 && !enVacaciones(activeSemester(semestersFromConfigs(subjectConfigs)), todayStr)
     ? classes.filter((c) => c.day === todayIdx && visible.some((s) => s.id === c.subjectId)).sort((x, y) => x.startTime - y.startTime)
     : []
   const seen: Record<string, number> = {}

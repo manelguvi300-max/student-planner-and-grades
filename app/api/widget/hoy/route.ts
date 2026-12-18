@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { user } from "@/lib/db/schema"
 import { loadPlanner } from "@/lib/planner-server"
-import { findKind, getSubject, kindsFromConfigs, minutesToTime, withTimes } from "@/lib/horario-data"
+import { activeSemester, enVacaciones, findKind, getSubject, kindsFromConfigs, minutesToTime, semestersFromConfigs, withTimes } from "@/lib/horario-data"
 
 // Ruta de solo lectura para el widget del celular: lo pendiente de hoy de UNA sola cuenta,
 // la que se pone en la variable de entorno WIDGET_EMAIL de Vercel. Ninguna otra cuenta se puede leer por aquí.
@@ -53,7 +53,7 @@ export async function GET(req: Request) {
   const color = (id: string) => getSubject(p.subjects, id)?.border ?? null
 
   // Clases de hoy, en orden
-  const clases = withTimes(p.classes)
+  const clases = withTimes(enVacaciones(activeSemester(semestersFromConfigs(p.subjectConfigs)), fecha) ? [] : p.classes)
     .filter((c) => c.day === dia && getSubject(p.subjects, c.subjectId))
     .sort((a, b) => a.startTime - b.startTime)
     .map((c) => ({ id: c.id, materia: nombre(c.subjectId), color: color(c.subjectId), inicio: minutesToTime(c.startTime), fin: minutesToTime(c.endTime), salon: c.room || "" }))

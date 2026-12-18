@@ -2,7 +2,8 @@
 
 import { useClock } from "@/lib/use-clock"
 import { useState } from "react"
-import { AlertTriangle, ArrowRight, BookCheck, Check, CheckCircle2, ChevronRight, CircleAlert, ClipboardList, FileUp, Flame, Play, Plus, Timer, UserX } from "lucide-react"
+import { diaMes } from "@/components/fechas-semestre"
+import { AlertTriangle, ArrowRight, BookCheck, CalendarDays, Check, CheckCircle2, ChevronRight, CircleAlert, ClipboardList, FileUp, Flame, Play, Plus, Timer, UserX } from "lucide-react"
 import { Ring } from "@/components/ui/ring"
 import { CountUp } from "@/components/ui/count-up"
 import { fmtMin } from "@/components/focus"
@@ -36,6 +37,7 @@ import {
   type Grade,
   type Subject,
   type SubjectConfig,
+  activeSemester, enVacaciones, semestersFromConfigs,
 } from "@/lib/horario-data"
 
 type Props = {
@@ -54,6 +56,8 @@ type Props = {
   /** Planes con amigos: van en la lista del día */
   plans: PlanView[]
   onOpenPlan: (p: Plan) => void
+  /** Abre «¿Cuándo tienes clases?» (fechas del semestre) */
+  onFechas: () => void
 }
 
 const fmtDur = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`)
@@ -83,7 +87,7 @@ const card = "surface overflow-hidden rounded-xl border bg-card"
 const row = "lift relative flex w-full items-center gap-3 px-4 py-3 text-left"
 const tile = "surface lift min-w-0 rounded-xl border bg-card p-4 text-left"
 
-export function HoyTab({ subjects, classes, grades, exams: savedExams, absences, subjectConfigs, hiddenNotas, onNavigate, onFocus, onPlan, plans, onOpenPlan }: Props) {
+export function HoyTab({ subjects, classes, grades, exams: savedExams, absences, subjectConfigs, hiddenNotas, onNavigate, onFocus, onPlan, plans, onOpenPlan, onFechas }: Props) {
   const { settings } = useSettings()
   const now = useClock() // el mismo reloj que la cabecera y Horario
   const [allAlerts, setAllAlerts] = useState(false)
@@ -95,7 +99,10 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const todayIdx = (now.getDay() + 6) % 7 // 0 = lunes … 6 = domingo
   const byStart = (a: ClassSession, b: ClassSession) => a.startTime - b.startTime
   const live = classes.filter((c) => getSubject(subjects, c.subjectId))
-  const todays = live.filter((c) => c.day === todayIdx).sort(byStart)
+  // fuera de las fechas del semestre (vacaciones) no hay clases: la agenda y los planes siguen igual
+  const sem = activeSemester(semestersFromConfigs(subjectConfigs))
+  const vac = enVacaciones(sem, ymd(now))
+  const todays = vac ? [] : live.filter((c) => c.day === todayIdx).sort(byStart)
   const current = todays.find((c) => c.startTime <= nowMin && nowMin < c.endTime)
   const next = todays.find((c) => c.startTime > nowMin)
   const clashes = clashesOf(live)
@@ -105,6 +112,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   if (!current && !next) {
     for (let off = 1; off <= 7 && !later; off++) {
       const d = (todayIdx + off) % 7
+      if (enVacaciones(sem, addDays(ymd(now), off))) continue
       const cls = live.filter((c) => c.day === d).sort(byStart)[0]
       if (cls) later = { day: d, off, cls }
     }
@@ -184,7 +192,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
   const heroCls = current ?? next ?? later?.cls
   const heroSubject = heroCls ? getSubject(subjects, heroCls.subjectId) : undefined
   const pct = current ? Math.round(((nowMin - current.startTime) / (current.endTime - current.startTime)) * 100) : 0
-  const heroLabel = current ? "Ahora" : next ? "Sigue" : later ? (later.off === 1 ? "Mañana" : `El ${dayName(later.day)}`) : todays.length ? "Por hoy terminaste las clases" : "Hoy no tienes clases"
+  const heroLabel = current ? "Ahora" : next ? "Sigue" : later ? (later.off === 1 ? "Próxima clase · mañana" : `Próxima clase · el ${dayName(later.day)}`) : vac ? "Vacaciones" : todays.length ? "Por hoy terminaste las clases" : "Hoy no tienes clases"
   const heroClash = heroCls ? clashes.get(heroCls.id) : undefined
 
   // ── El día: hoy completo (lo que ya pasó, atenuado); si hoy no hay nada, el siguiente día con clases ──
@@ -266,6 +274,25 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
             ) : null}
           </>
         ) : (
+          vac && sem ? (
+          <div className="mt-1">
+            <h2 id="h-ahora" className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+              {sem.desde && ymd(now) < sem.desde ? `Tus clases empiezan el ${diaMes(sem.desde)}` : `El semestre terminó el ${diaMes(sem.hasta!)}`}
+            </h2>
+            <p className="mt-1 text-muted-foreground">Tu agenda sigue abierta para planes, citas, viajes y lo que quieras.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => onNavigate("examenes")} className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+                <ClipboardList className="size-4" /> Abrir agenda
+              </button>
+              <button type="button" onClick={() => onNavigate("horario", "semestre")} className="inline-flex h-11 items-center gap-2 rounded-lg border border-input bg-card px-4 font-medium transition-colors hover:bg-muted">
+                <CalendarDays className="size-4" /> Ver mi horario
+              </button>
+              <button type="button" onClick={onFechas} className="inline-flex h-11 items-center px-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline">
+                Cambiar fechas
+              </button>
+            </div>
+          </div>
+          ) : (
           <div className="mt-1">
             <p id="h-ahora" className="text-muted-foreground">{live.length === 0 ? "Todavía no hay clases en tu horario." : "Nada más por hoy."}</p>
             {live.length === 0 && (
@@ -274,7 +301,7 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
               </button>
             )}
           </div>
-        )}
+        ))}
       </div>
 
       {/* En el teléfono, lo próximo de la agenda en la misma tarjeta */}
@@ -356,6 +383,13 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           </span>
           {gradeRisk > 0 && <span className="mt-1 flex items-center gap-1 text-xs font-medium text-warning"><AlertTriangle aria-hidden className="size-3.5" />{gradeRisk} {gradeRisk === 1 ? "materia" : "materias"} en riesgo</span>}
         </button>
+        <button type="button" onClick={() => onNavigate("faltas")} className={tile}>
+          <span className="flex items-center justify-between text-sm text-muted-foreground">Faltas <UserX aria-hidden className="size-4 text-brand" /></span>
+          <span className="mt-1 block text-2xl font-semibold"><CountUp value={absences.length} /></span>
+          <span className={cn("mt-1.5 flex items-center gap-1 text-xs", faltasTone !== "ok" ? cn("font-medium", faltasInk) : "text-muted-foreground")}>
+            {(faltasTone !== "ok" || absLimit) && <FaltasIcon aria-hidden className={cn("size-3.5 shrink-0", faltasTone === "ok" && "text-success")} />}{faltasText}
+          </span>
+        </button>
         <button type="button" onClick={onFocus} aria-label={`Estudio de hoy: ${fmtMin(studied)} de ${fmtMin(studyGoal)}. Abrir Enfoque`} className={tile}>
           <span className="flex items-center justify-between text-sm text-muted-foreground">Estudio de hoy <Timer aria-hidden className="size-4 text-brand" /></span>
           <span className="mt-1 flex items-center gap-2.5">
@@ -365,13 +399,6 @@ export function HoyTab({ subjects, classes, grades, exams: savedExams, absences,
           <span className="mt-1.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
             {goalMet ? "Meta cumplida" : `Meta: ${fmtMin(studyGoal)}`}
             {streak > 1 && <> · <Flame aria-hidden className="size-3.5 text-warning" />{streak} días</>}
-          </span>
-        </button>
-        <button type="button" onClick={() => onNavigate("faltas")} className={tile}>
-          <span className="flex items-center justify-between text-sm text-muted-foreground">Faltas <UserX aria-hidden className="size-4 text-brand" /></span>
-          <span className="mt-1 block text-2xl font-semibold"><CountUp value={absences.length} /></span>
-          <span className={cn("mt-1.5 flex items-center gap-1 text-xs", faltasTone !== "ok" ? cn("font-medium", faltasInk) : "text-muted-foreground")}>
-            {(faltasTone !== "ok" || absLimit) && <FaltasIcon aria-hidden className={cn("size-3.5 shrink-0", faltasTone === "ok" && "text-success")} />}{faltasText}
           </span>
         </button>
       </div>

@@ -33,6 +33,8 @@ type Props = {
   onPlan: (p: PlanView) => void
   onEvent: (e: Exam) => void
   onNew: () => void
+  /** Texto del botón para agregar (en vacaciones se anota en la agenda, no una clase) */
+  newLabel?: string
   onDay: (d: number) => void
 }
 
@@ -40,7 +42,7 @@ type Props = {
  * El día en el celular, como una línea de tiempo: la hora a la izquierda y cada clase en su bloque de color.
  * Lo que ya pasó se encoge, la clase de ahora crece (con su barra y lo que falta) y los ratos libres dicen cuánto duran.
  */
-export function HorarioDia({ day, date, now, classes, plans, events, subjects, kindName, clashes, teacherOf, timeLabel, durText, next, onClass, onPlan, onEvent, onNew, onDay }: Props) {
+export function HorarioDia({ day, date, now, classes, plans, events, subjects, kindName, clashes, teacherOf, timeLabel, durText, next, onClass, onPlan, onEvent, onNew, newLabel = "Agregar una clase este día", onDay }: Props) {
   const line = lineaDelDia(classes, plans, events, now)
 
   /** La hora en el margen: «10:00» y debajo «AM». */
@@ -171,7 +173,7 @@ export function HorarioDia({ day, date, now, classes, plans, events, subjects, k
               <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             </button>
           )}
-          {free && <Button variant="outline" onClick={onNew} className="h-11"><Plus className="mr-1.5 size-4" />Agregar una clase este día</Button>}
+          {free && <Button variant="outline" onClick={onNew} className="h-11"><Plus className="mr-1.5 size-4" />{newLabel}</Button>}
         </div>
       )}
     </section>

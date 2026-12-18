@@ -4,19 +4,20 @@ import { useClock } from "@/lib/use-clock"
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useDeferredValue, useSyncExternalStore, type ReactNode, type RefObject } from "react"
 import { useFocus, FocusTab, FocusOverlay, FocusNavBadge, FocusClock, FocusPill } from "@/components/focus"
 import { LogoMark } from "@/app/components/logo-mark"
-import { CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Contact, Users, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react"
+import { ArrowLeft, CalendarDays, ClipboardList, UserX, House, Settings, WifiOff, Timer, Check, Loader2, CloudOff, AlertCircle, BookCheck, BookOpen, Contact, Users, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react"
 import { clearOfflineCache } from "@/components/sw-register"
 import { useAvisos } from "@/lib/use-avisos"
 import { setTracking, trackStudy } from "@/lib/actividad"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { HoyTab } from "@/components/hoy-tab"
-import { COLORS_PALETTE, NO_HIDDEN, SETTINGS_ACCOUNT_KEY, addStudy, planFromConfigs, studyFromConfigs, withSettings, withStudy, withStudyGoal, type HiddenMap } from "@/lib/horario-data"
+import { COLORS_PALETTE, NO_HIDDEN, activeSemester, enVacaciones, SETTINGS_ACCOUNT_KEY, addStudy, planFromConfigs, studyFromConfigs, withSettings, withStudy, withStudyGoal, type HiddenMap } from "@/lib/horario-data"
 import dynamic from "next/dynamic"
 import type { PlannerState } from "@/app/actions/planner"
 import { SemesterSwitcher } from "@/components/semester-switcher"
+import { FechasSemestre } from "@/components/fechas-semestre"
 import { usePlanner, type SaveStatus } from "@/lib/use-planner"
 import { useSocial } from "@/lib/use-social"
-import { CODE_RE, mergeSchedule, type Social } from "@/lib/social"
+import { CODE_RE, mergeSchedule, ymd, type Social } from "@/lib/social"
 import { myBlocks } from "@/components/amigos-parts"
 import type { CodeWindow, ImportSchedule } from "@/components/codigos"
 import type { PlanWindow } from "@/components/plan-dialog"
@@ -181,7 +182,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   }, [])
   const {
     status, retry, conflict, resolveConflict,
-    semesters, switchSemester, createSemester, renameSemester, deleteSemester,
+    semesters, switchSemester, createSemester, renameSemester, deleteSemester, setSemesterDates,
     subjects, setSubjects,
     classes, setClasses,
     grades, setGrades,
@@ -226,6 +227,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   const focus = useFocus(logStudy)
   // «Armar horario» (desde el PDF de la universidad) vive dentro de Horario; se abre desde ahí o desde Hoy
   const [planning, setPlanning] = useState(false)
+  const [fechasOpen, setFechasOpen] = useState(false)
   const plan = planFromConfigs(subjectConfigs)
   const startPlanning = () => { setPlanning(true); go("horario") }
 
@@ -368,7 +370,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   if (!inSettings) beforeSettings.current = tab
   // en móvil/tablet «Materias» queda activo en Notas, Faltas, Profesores y Mis materias, y vuelve a la última que viste
   const inMaterias = MATERIAS_GROUP.includes(tab)
-  const lastMaterias = useRef("materias")
+  const lastMaterias = useRef("notas") // la primera vez abre Notas: lo que más se consulta; la lista de materias se arma una vez
   if (inMaterias) lastMaterias.current = tab
   const isActive = (value: string) => value === tab || (value === "notas" && inMaterias)
   // Al tocar una sección, la barra responde al instante y el contenido nuevo se arma justo después, sin
@@ -459,7 +461,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
         title={!compact && rail ? item.label : undefined}
         className={cn(
           compact
-            ? cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium leading-tight tracking-tight transition-colors md:w-[4.5rem] md:flex-none md:py-2", active && "tight:flex-[2]")
+            ? cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-medium leading-tight tracking-tight transition-colors md:w-[4.5rem] md:flex-none md:py-2", active && "tight:flex-[2]")
             : rowBtn,
           active ? "text-brand" : "text-muted-foreground hover:text-foreground"
         )}
@@ -519,11 +521,17 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
         {/* Móvil y tablet: barra superior fija y compacta (sección · enfoque en curso · semestre · cuenta) */}
         <div className="sticky top-0 z-30 -mx-4 mb-4 border-b bg-background px-4 pt-[env(safe-area-inset-top)] sm:-mx-6 sm:px-6 lg:hidden">
           <div className="flex h-14 items-center gap-2">
+            {inSettings && (
+              <button type="button" onClick={() => go(beforeSettings.current)} aria-label="Volver" className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full active:bg-muted">
+                <ArrowLeft className="size-5" />
+              </button>
+            )}
             <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight tight:text-base">{TITLES[tab] ?? "Mi semestre"}</p>
             {focus.run && tab !== "enfoque" && <FocusPill run={focus.run} onOpen={() => focus.setOpen(true)} />}
             {/* en el celular, mientras corre el enfoque su reloj ocupa el sitio del semestre */}
-            <div className={cn("contents", focus.run && tab !== "enfoque" && "max-sm:hidden")}>{semesterSwitcher()}</div>
-            <button type="button" onClick={() => go("amigos")} aria-current={tab === "amigos" ? "page" : undefined} aria-label={api.pending ? `Amigos, ${api.pending} por responder` : "Amigos"}
+            {/* en Ajustes sobran: el semestre tiene su fila ahí, y con la flecha de volver el título no cabría */}
+            <div className={cn("contents", (focus.run && tab !== "enfoque" || inSettings) && "max-sm:hidden")}>{semesterSwitcher()}</div>
+            <button type="button" onClick={() => go("amigos")} hidden={inSettings} aria-current={tab === "amigos" ? "page" : undefined} aria-label={api.pending ? `Amigos, ${api.pending} por responder` : "Amigos"}
               className={cn("relative grid size-11 shrink-0 place-items-center rounded-full border transition-colors active:bg-muted", tab === "amigos" ? "border-brand/50 bg-brand/15 text-brand" : "border-foreground/20 bg-muted text-foreground")}>
               <Users className="size-5" />
               {api.pending > 0 && <Count n={api.pending} className="absolute -right-0.5 top-0 ring-2 ring-background" />}
@@ -537,7 +545,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
             >
               {appVieja && !inSettings && <span aria-hidden className="absolute right-0.5 top-0.5 z-10 size-3 rounded-full bg-brand ring-2 ring-background" />}
               {/* el engranaje dice que tu foto abre Ajustes */}
-              <span aria-hidden className="absolute bottom-0 right-0 z-10 grid size-[18px] place-items-center rounded-full border bg-card text-foreground"><Settings className="size-3" /></span>
+              <span aria-hidden className="absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-full border bg-card text-foreground"><Settings className="size-3.5" /></span>
               <span className={cn("grid size-10 place-items-center overflow-hidden rounded-full text-sm font-semibold ring-2 transition", inSettings ? "ring-brand" : "ring-foreground/20")}>
                 {userImage && !imgFailed
                   // eslint-disable-next-line @next/next/no-img-element
@@ -591,7 +599,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
             {/* cada botón mide según su texto: los cuatro caben hasta en 320 px */}
             <div className="flex gap-0.5 rounded-xl bg-muted p-1 tight:flex-wrap" role="group" aria-label="Qué ver de tus materias">
               {/* solo texto: con la letra grande del teléfono, un icono al lado cortaría «Profesores» */}
-              {[{ v: "materias", label: "Materias" }, { v: "notas", label: "Notas" }, { v: "faltas", label: "Faltas" }, { v: "profesores", label: "Profesores" }].map(({ v, label }) => (
+              {[{ v: "notas", label: "Notas" }, { v: "faltas", label: "Faltas" }, { v: "materias", label: "Mis materias" }, { v: "profesores", label: "Profesores" }].map(({ v, label }) => (
                 <button key={v} type="button" aria-pressed={tab === v} onClick={() => go(v, true)}
                   className={cn("flex h-11 min-w-0 flex-auto items-center justify-center rounded-lg px-1 text-sm font-semibold transition-colors max-[359px]:px-0 max-[359px]:text-[13px] tight:px-3", tab === v ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}>
                   <span className="truncate">{label}</span>
@@ -616,6 +624,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               onOpenPlan={(plan) => openPlan({ plan })}
               onFocus={() => go("enfoque")}
               onPlan={startPlanning}
+              onFechas={() => setFechasOpen(true)}
             />
           </TabsContent>
           <TabsContent value="enfoque" className="animate-rise">
@@ -648,6 +657,7 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               hidden={hiddenSubjectsByTab}
               onToggleHidden={toggleHidden}
               onPromedio={openPromedio}
+              onFechas={() => setFechasOpen(true)}
             />
           </TabsContent>
           <TabsContent value="notas" className="animate-rise">
@@ -704,6 +714,8 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
               onPromedio={openPromedio}
               semester={semesterSwitcher()}
               semesterId={semesters.activeId}
+              activeSemester={activeSemester(semesters)}
+              onFechas={() => setFechasOpen(true)}
             />
           </TabsContent>
         </Tabs>
@@ -714,8 +726,9 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
 
         {android && <WidgetsAndroid />}
         {promedio !== null && <PromedioSheet open={promedio} onClose={() => setPromedio(false)} subjects={subjects} setSubjects={setSubjects} grades={grades} hiddenNotas={hiddenSubjectsByTab.notas} />}
+        {fechasOpen && activeSemester(semesters) && <FechasSemestre semester={activeSemester(semesters)!} onClose={() => setFechasOpen(false)} onSave={(d, h) => setSemesterDates(semesters.activeId, d, h)} />}
         {codeWin && <CodeDialogs open={codeWin.open} window={codeWin.w} onClose={closeCode} api={api} subjects={subjects} semesters={semesters} hasClasses={classes.length > 0} onImport={importSchedule} />}
-        {planWin && <PlanDialog open={planWin.open} window={planWin.w} api={api} mine={myBlocks(subjects, classes)} onClose={() => setPlanWin((p) => p && { ...p, open: false })} onToast={toast} />}
+        {planWin && <PlanDialog open={planWin.open} window={planWin.w} api={api} mine={myBlocks(subjects, enVacaciones(activeSemester(semesters), ymd(new Date())) ? [] : classes)} onClose={() => setPlanWin((p) => p && { ...p, open: false })} onToast={toast} />}
 
         <FocusOverlay focus={focus} subjects={subjects} subjectConfigs={subjectConfigs} />
       </main>

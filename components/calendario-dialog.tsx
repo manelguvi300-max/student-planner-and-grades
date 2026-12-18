@@ -16,16 +16,17 @@ const MAX = 52
 export type Rango = { desde: string; hasta: string }
 
 /** Lo último que se eligió para ese semestre en este equipo (el calendario también es de cada equipo); si no, 16 semanas desde hoy. */
-function guardado(key: string): Rango {
+function guardado(key: string, semestre?: Rango): Rango {
   const hoy = ymd(new Date())
   try {
     const r = JSON.parse(localStorage.getItem(key) ?? "") as Rango
     if (/^\d{4}-\d\d-\d\d$/.test(r.desde) && /^\d{4}-\d\d-\d\d$/.test(r.hasta) && r.hasta >= hoy && r.desde <= r.hasta) return r
   } catch { /* aún no hay */ }
+  if (semestre && semestre.hasta >= hoy) return semestre // las fechas de clases del semestre
   return { desde: hoy, hasta: addDays(hoy, 16 * 7 - 1) }
 }
 
-function Fecha({ id, value, min, max, onChange }: { id: string; value: string; min?: string; max?: string; onChange: (v: string) => void }) {
+export function Fecha({ id, value, min, max, onChange }: { id: string; value: string; min?: string; max?: string; onChange: (v: string) => void }) {
   return <>
     <span className="block truncate text-right font-medium">{value === ymd(new Date()) ? "Hoy · " : ""}{fmtDate(dateOf(value))} {value.slice(0, 4)}</span>
     <input id={id} type="date" value={value} min={min} max={max} onChange={(e) => { const v = e.target.value; if (v && (!min || v >= min) && (!max || v <= max)) onChange(v) }}
@@ -38,9 +39,9 @@ function Fecha({ id, value, min, max, onChange }: { id: string; value: string; m
  * Antes de llevar el horario al calendario: desde cuándo y hasta cuándo se repiten las clases. Las semanas y la fecha final son
  * lo mismo dicho de dos formas: al cambiar una, cambia la otra. En la app de Android sigue ella; en lo demás, `onFile` da el archivo.
  */
-export function CalendarioDialog({ semester, onClose, onFile }: { semester: string; onClose: () => void; onFile?: (r: Rango) => void }) {
+export function CalendarioDialog({ semester, fechas, onClose, onFile }: { semester: string; fechas?: Rango; onClose: () => void; onFile?: (r: Rango) => void }) {
   const toast = useToast(), key = `ms.calendario.${semester}`, native = calendarioNativo()
-  const [r, setR] = useState(() => guardado(key))
+  const [r, setR] = useState(() => guardado(key, fechas))
   const [busy, setBusy] = useState(false)
   useSheetBack(true, onClose)
   const weeks = weeksBetween(r.desde, r.hasta)

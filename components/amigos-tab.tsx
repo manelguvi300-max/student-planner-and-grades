@@ -14,7 +14,7 @@ import { IconTile } from "@/components/ui/icon-tile"
 import { Input } from "@/components/ui/input"
 import { Fab } from "@/components/fab"
 import { useToast } from "@/components/toast"
-import { DAYS, DAY_SHORT, hourLabel, minutesToLabel, visibleDays, type ClassSession, type SemestersMeta, type Subject } from "@/lib/horario-data"
+import { DAYS, DAY_SHORT, activeSemester, enVacaciones, hourLabel, minutesToLabel, visibleDays, type ClassSession, type SemestersMeta, type Subject } from "@/lib/horario-data"
 import { addDays, dateOf, FREE_FROM, freeSpans, mondayOf, occurrences, planPeople, planWith, statusNow, togetherCount, unanswered, weekdayOf, ymd, type Block, type Group, type Plan, type Social } from "@/lib/social"
 import type { SocialApi } from "@/lib/use-social"
 import type { Avisos } from "@/lib/use-avisos"
@@ -56,7 +56,8 @@ export function AmigosTab({ api, avisos, subjects, semesters, classes, onCode, o
   const [busy, setBusy] = useState(false)
   useEffect(() => watch(), [watch])
 
-  const mine = useMemo(() => myBlocks(subjects, classes), [subjects, classes])
+  // de vacaciones no tienes clases: para tus amigos sales libre
+  const mine = useMemo(() => myBlocks(subjects, enVacaciones(activeSemester(semesters), ymd(new Date())) ? [] : classes), [subjects, classes, semesters])
   const blocksOf = (id: string) => (id === s?.me ? mine : schedules?.[id] ?? [])
 
   async function act(action: () => Promise<Result>, ok?: string) {

@@ -45,7 +45,8 @@ export const TEACHERS_KEY = "__teachers"
  * Se comparten entre semestres la regla global de faltas, las categorías y el estudio; los profesores van con cada semestre. */
 export const SEMESTERS_KEY = "__semesters"
 
-export type Semester = { id: string; name: string }
+/** desde/hasta (AAAA-MM-DD): cuándo hay clases. Fuera de ese rango son vacaciones: las clases no salen, la agenda sí. */
+export type Semester = { id: string; name: string; desde?: string; hasta?: string }
 export type SemesterData = {
   subjects: Subject[]
   classes: ClassSession[]
@@ -62,6 +63,11 @@ export const DEFAULT_SEMESTER: Semester = { id: "2026-2", name: "2026-2" }
 
 export const semestersFromConfigs = (c: Record<string, SubjectConfig>): SemestersMeta =>
   c[SEMESTERS_KEY]?.semesters ?? { list: [DEFAULT_SEMESTER], activeId: DEFAULT_SEMESTER.id, archive: {} }
+
+export const activeSemester = (m: SemestersMeta): Semester | undefined => m.list.find((s) => s.id === m.activeId)
+
+/** ¿Ese día cae fuera de las fechas de clases? Sin fechas puestas, nunca (el horario vale siempre). */
+export const enVacaciones = (s: Semester | undefined, fecha: string) => !!s && ((!!s.desde && fecha < s.desde) || (!!s.hasta && fecha > s.hasta))
 
 export const withSemesters = (c: Record<string, SubjectConfig>, semesters: SemestersMeta): Record<string, SubjectConfig> => ({ ...c, [SEMESTERS_KEY]: { semesters } })
 
@@ -173,6 +179,8 @@ export const BUILTIN_KINDS: EventKind[] = [
   { id: "entrega", name: "Entrega", color: "orange", builtin: true },
   { id: "reunion", name: "Reunión", color: "sky", builtin: true },
   { id: "actividad", name: "Actividad", color: "emerald", builtin: true },
+  // lo de fuera de la universidad: citas, salidas, viajes, cumpleaños (también en vacaciones)
+  { id: "personal", name: "Personal", color: "slate", builtin: true },
 ]
 
 export const kindsFromConfigs = (c: Record<string, SubjectConfig>): EventKind[] => c[KINDS_KEY]?.kinds ?? []

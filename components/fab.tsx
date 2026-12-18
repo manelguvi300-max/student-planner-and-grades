@@ -33,9 +33,11 @@ export function Fab({ label, onClick, disabled }: { label: string; onClick: (/**
   }, []) // solo al abrir
   if (!mounted) return null
   return createPortal(
-    <button type="button" onClick={() => onClick()} disabled={disabled} aria-label={label}
-      className={`kb-hide fab float fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] right-4 z-30 grid size-14 animate-fade-in place-items-center rounded-xl bg-primary text-primary-foreground transition-[opacity,translate] duration-200 disabled:opacity-40 md:hidden ${away ? "pointer-events-none translate-y-6 opacity-0 focus-visible:pointer-events-auto focus-visible:translate-y-0 focus-visible:opacity-100" : ""}`}>
-      <Plus aria-hidden className="size-6" />
+    // con su texto a la vista: un «+» solo no dice si crea una clase, una nota o una falta
+    <button type="button" onClick={() => onClick()} disabled={disabled}
+      className={`kb-hide fab float fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] right-4 z-30 flex h-14 max-w-[calc(100vw-2rem)] animate-fade-in items-center gap-2 rounded-xl pl-4 pr-5 font-semibold bg-primary text-primary-foreground transition-[opacity,translate] duration-200 disabled:opacity-40 md:hidden ${away ? "pointer-events-none translate-y-6 opacity-0 focus-visible:pointer-events-auto focus-visible:translate-y-0 focus-visible:opacity-100" : ""}`}>
+      <Plus aria-hidden className="size-6 shrink-0" />
+      <span className="truncate">{label}</span>
     </button>,
     document.body
   )
