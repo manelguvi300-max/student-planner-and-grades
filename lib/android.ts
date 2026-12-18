@@ -5,7 +5,7 @@ export const ANDROID_ID = "app.vercel.misemestre"
 /** El instalador que se descarga de la web: copia de android/app/build/outputs/apk/release/app-release.apk */
 export const APK = "/mi-semestre.apk"
 /** La versión de ese instalador: la misma de android/app/build.gradle (lo comprueba lib/android.check.ts) */
-export const VERSION = { codigo: 8, nombre: "1.7" }
+export const VERSION = { codigo: 9, nombre: "1.8" }
 /** Con la versión en el nombre, el celular no lo confunde con uno que ya había bajado */
 export const ARCHIVO = `mi-semestre-${VERSION.nombre}.apk`
 /** Clase que esconde la descarga dentro de la app y en iPhone; la marca la pone app/layout.tsx antes de pintar */
@@ -41,6 +41,10 @@ export async function abrirCalendario(rango: { desde: string; hasta: string }) {
   abrir("calendario", { clave, ...rango }, "misemestrecalendario")
 }
 export const verWidgets = () => abrir("widgets")
+/** No molestar durante Enfoque existe desde la 1.8 (android/…/NoMolestar.java). */
+export const noMolestarNativo = () => { try { return enAndroid() && Number(localStorage.getItem("ms.app")) >= 9 } catch { return false } }
+/** Con la hora de terminar lo pone (la primera vez pide el permiso); sin ella lo quita. Solo al tocar algo: sin un toque, Chrome no abre la app. */
+export const noMolestar = (hasta: number | null) => abrir(hasta ? "poner" : "quitar", hasta ? { hasta: String(hasta) } : {}, "misemestresilencio")
 
 /** Al cerrar sesión o desde Ajustes: los widgets y el calendario de este celular dejan de recibir datos. */
 export async function desconectar() {

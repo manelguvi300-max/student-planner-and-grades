@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { SubjectPicker } from "@/components/subject-picker"
 import { dirtyGuards, useSheetBack } from "@/lib/use-sheet-back"
 import { cn } from "@/lib/utils"
+import { noMolestar, noMolestarNativo } from "@/lib/android"
 import { dailyGoalOf, focusStats, studyFromConfigs, type Subject, type SubjectConfig } from "@/lib/horario-data"
 
 /**
@@ -120,6 +121,23 @@ export function useFocus(onLog: (subjectId: string, minutes: number) => void) {
     return () => { clearTimeout(id); document.removeEventListener("visibilitychange", check) }
   }, [run, finish])
 
+  // Mientras la sesión de enfoque está en pantalla: en el celular, pantalla completa y (app de Android 1.8+) No molestar.
+  // Se piden al tocar (sin un toque el navegador no deja); al salir sin tocar (o al terminar) la app lo quita sola a la hora de terminar.
+  const callado = useRef(false)
+  const enfocar = (r: FocusRun | null) => {
+    const on = r?.kind === "focus"
+    const nativo = noMolestarNativo() && (on || callado.current)
+    if (nativo) { callado.current = on; noMolestar(on ? endAt(r) : null) }
+    if (on && matchMedia("(pointer: coarse)").matches && !document.fullscreenElement)
+      // la app de Android abre una ventanita encima: la pantalla completa va después (el toque vale unos segundos)
+      setTimeout(() => { document.documentElement.requestFullscreen?.().catch(() => {}) }, nativo ? 800 : 0)
+  }
+  useEffect(() => {
+    if (open && run) return
+    if (!run) callado.current = false
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  }, [open, run])
+
   // Pantalla encendida mientras la sesión está a la vista
   useEffect(() => {
     if (!open || !run || run.pausedAt) return
@@ -132,18 +150,20 @@ export function useFocus(onLog: (subjectId: string, minutes: number) => void) {
   const start = useCallback((subjectId: string, minutes: number, kind: FocusKind = "focus") => {
     const r: FocusRun = { kind, subjectId, minutes: clampMin(minutes), startedAt: Date.now(), pausedAt: null, pausedMs: 0 }
     save(r)
-    setDone(null); setOpen(true)
+    setDone(null); setOpen(true); enfocar(r)
     if (kind === "focus") { const p = { subjectId, minutes: r.minutes }; write(PREFS_KEY, p); setPrefs(p) }
   }, [])
 
   const pause = () => { if (run && !run.pausedAt) save({ ...run, pausedAt: Date.now() }) }
-  const resume = () => { if (run?.pausedAt) save({ ...run, pausedMs: run.pausedMs + (Date.now() - run.pausedAt), pausedAt: null }) }
-  const extend = (m: number) => { if (run) save({ ...run, minutes: Math.min(MAX_MIN, run.minutes + m) }) }
-  const stop = () => { if (run) finish(run, false) }
+  // la hora de terminar cambia: la app la vuelve a anotar
+  const resume = () => { if (run?.pausedAt) { const r = { ...run, pausedMs: run.pausedMs + (Date.now() - run.pausedAt), pausedAt: null }; save(r); if (callado.current) enfocar(r) } }
+  const extend = (m: number) => { if (run) { const r = { ...run, minutes: Math.min(MAX_MIN, run.minutes + m) }; save(r); if (callado.current) enfocar(r) } }
+  const stop = () => { if (run) { enfocar(null); finish(run, false) } }
   /** Termina sin registrar nada (p. ej. si la sesión no fue de estudio de verdad). */
-  const discard = () => { write(RUN_KEY, null); setRun(null); setDone(null); setOpen(false) }
+  const discard = () => { enfocar(null); write(RUN_KEY, null); setRun(null); setDone(null); setOpen(false) }
+  const show = (o: boolean) => { setOpen(o); enfocar(o ? run : null) }
 
-  return { run, done, open, setOpen, prefs, start, pause, resume, extend, stop, discard, clearDone: () => setDone(null) }
+  return { run, done, open, setOpen: show, prefs, start, pause, resume, extend, stop, discard, clearDone: () => setDone(null) }
 }
 
 /** Lo que falta de la sesión, redondeado a `unit` (1 s para el reloj, 1 min para las insignias). Lo usan solo las

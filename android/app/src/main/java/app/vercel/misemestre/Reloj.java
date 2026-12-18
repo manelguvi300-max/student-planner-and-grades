@@ -24,6 +24,7 @@ public class Reloj extends BroadcastReceiver {
             new Thread(() -> { try { if (!Datos.enviar(c)) Sincroniza.pronto(c); } finally { p.finish(); } }).start();
             return;
         }
+        if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) NoMolestar.revisar(c);
         if (!ACTUALIZAR.equals(i.getAction())) { Widget.todos(c); Sincroniza.cadaTanto(c); return; }
         if (cargando) return;
         cargando = true;

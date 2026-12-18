@@ -50,7 +50,7 @@ export function DescargarApp() {
   )
 }
 
-const NOVEDAD = `Versión ${VERSION.nombre} · El día de tus amigos en un widget, y el calendario ya se ve en Google Calendar`
+const NOVEDAD = `Versión ${VERSION.nombre} · En Enfoque, tu celular se pone en No molestar mientras estudias`
 
 /** Los tres toques para actualizar, a la vista mientras se descarga. */
 function Pasos({ open, onClose }: { open: boolean; onClose: () => void }) {

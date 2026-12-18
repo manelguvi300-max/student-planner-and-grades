@@ -9,6 +9,8 @@
     <!-- Cambiar el widget justo cuando empieza o termina una clase -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- No molestar durante Enfoque (NoMolestar.java): la persona lo permite en los ajustes -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- allowBackup=false: la clave de los widgets no sale del celular -->
     <application
@@ -65,6 +67,17 @@
         </activity>
 
         <!-- Tu semestre en el calendario del celular. Con esquema propio, como el de los avisos: existe desde la 1.6 -->
+        <!-- Enfoque: pone o quita No molestar (lo abre la web: lib/android.ts) -->
+        <activity android:name=".NoMolestar" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:configChanges="orientation|screenSize|uiMode" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="misemestresilencio" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".NoMolestar$Fin" android:exported="false" />
+
         <activity android:name=".Calendario" android:exported="true" android:theme="@style/Tema.Ventana">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
