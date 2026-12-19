@@ -63,7 +63,7 @@ export function HorarioDia({ day, date, now, classes, plans, events, subjects, k
     <li key={key} className="flex gap-3 tight:flex-col tight:gap-1">{margin}<div className="min-w-0 flex-1 space-y-1.5">{body}</div></li>
   )
 
-  const eventCard = (e: Exam) => {
+  const eventCard = (e: Exam, over?: string) => {
     const s = getSubject(subjects, e.subjectId), title = e.title || s?.name || kindName(e.kind)
     const end = e.time && e.end && e.end > e.time ? `Hasta las ${timeLabel(minutosDe(e.end)!)}` : ""
     return (
@@ -73,6 +73,7 @@ export function HorarioDia({ day, date, now, classes, plans, events, subjects, k
         <span className="min-w-0 flex-1">
           <span className={cn("line-clamp-2 font-medium", e.done && "text-muted-foreground")}>{title}</span>
           <span className="block truncate text-xs text-muted-foreground">{[e.done && "Hecho", end, kindName(e.kind), s && s.name !== title && s.name].filter(Boolean).join(" · ")}</span>
+          {over && !e.done && <span className="mt-0.5 flex items-start gap-1.5 text-sm font-medium text-warning"><AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />Se cruza con {getSubject(subjects, over)?.name ?? "una clase"}</span>}
         </span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </button>
@@ -121,7 +122,7 @@ export function HorarioDia({ day, date, now, classes, plans, events, subjects, k
         )}
       </button>
     )
-    return row(c.id, at(c.startTime, done ? "text-muted-foreground" : "text-foreground"), <>{body}{extra.map(eventCard)}</>)
+    return row(c.id, at(c.startTime, done ? "text-muted-foreground" : "text-foreground"), <>{body}{extra.map((e) => eventCard(e))}</>)
   }
 
   const free = classes.length === 0
@@ -138,7 +139,7 @@ export function HorarioDia({ day, date, now, classes, plans, events, subjects, k
           {line.map((it) => {
             switch (it.kind) {
               case "class": return classBlock(it.cls, it.events)
-              case "event": return row(it.event.id, at(minutosDe(it.event.time)), eventCard(it.event))
+              case "event": return row(it.event.id, at(minutosDe(it.event.time)), eventCard(it.event, it.over))
               case "gap": return (
                 // con «ahora» dentro, la línea roja de la hora actual, como en la vista Semana
                 <li key={`g${it.at}`} className="flex min-h-8 items-center gap-3">

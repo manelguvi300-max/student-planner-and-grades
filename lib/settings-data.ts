@@ -24,6 +24,8 @@ export type Settings = {
   eventDone: "auto" | "eventos" | "manual"
   /** Fuera de las fechas de clases, qué muestra Horario: la agenda de la semana o el horario del semestre igual */
   vacaciones: "agenda" | "horario"
+  /** En semestre, lo de la agenda también sale en la vista Semana de Horario (en vacaciones sale siempre) */
+  agendaSemana: "si" | "no"
   accent: Accent
   /** Promedio del semestre: "creditos" = cada materia pesa según sus créditos (sin créditos cuenta como 1); "simple" = todas igual */
   average: "creditos" | "simple"
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   startTab: "hoy",
   eventDone: "eventos",
   vacaciones: "agenda",
+  agendaSemana: "si",
   accent: "indigo",
   average: "creditos",
   activity: "off",

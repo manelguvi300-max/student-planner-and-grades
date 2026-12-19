@@ -290,6 +290,8 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
           <Row title="La semana empieza en">
             <Seg label="Inicio de semana" value={settings.weekStart} onChange={(v) => set("weekStart", v)} options={[{ value: "mon", label: "Lunes" }, { value: "sun", label: "Domingo" }]} />
           </Row>
+          <SwitchRow className={rowPad} title="Agenda en la semana" note="Lo que anotes sale entre tus clases en la vista Semana. Lo de una materia va en su clase."
+            checked={settings.agendaSemana === "si"} onChange={(on) => set("agendaSemana", on ? "si" : "no")} />
           <Row title="Altura de las filas" note={{
             compact: "Compacta: ves casi todo el día sin desplazarte; las clases cortas muestran solo el nombre.",
             normal: "Normal: el nombre, la hora y el salón de cada clase.",

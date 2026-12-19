@@ -2,7 +2,7 @@
 
 import { clockParts, useClock } from "@/lib/use-clock"
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
-import { Plus, CalendarPlus, FileText, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, Share2, AlertTriangle, Ticket, ChevronRight } from "lucide-react"
+import { Plus, CalendarPlus, FileText, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, Share2, AlertTriangle, Ticket, ChevronRight, ClipboardList } from "lucide-react"
 import { ArmarHorario, type PlanPick } from "./armar-horario"
 import { pickDefaultColor } from "./materias-tab"
 import { activeSemester, enVacaciones, nextSemesterName, shortName, withPlan, titleCase, type ColorSwatch } from "@/lib/horario-data"
@@ -50,6 +50,7 @@ import { Fab } from "@/components/fab"
 import { cn, fmt, revealFromUrl } from "@/lib/utils"
 import { useToast } from "@/components/toast"
 import { HorarioDia } from "./horario-dia"
+import { claseDe, finDe } from "@/lib/linea-dia"
 import { HorarioPrint } from "./horario-print"
 import { PlanTag, planTagText } from "@/components/amigos-parts"
 import type { CodeWindow } from "@/components/codigos"
@@ -134,6 +135,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     return { monday, plans: occurrences(plans, monday, addDays(monday, 6)).map((o) => ({ ...o.plan, id: `p:${o.plan.id}`, plan: o.plan as PlanView, day: weekdayOf(o.date), startTime: o.plan.start, endTime: o.plan.end })) }
   }, [today, classes, plans])
   type PlanBlock = NonNullable<typeof week>["plans"][number]
+  /** Algo de la agenda que va en una clase: de su materia, o de otra cosa que choca con ella (`cruce`) */
+  type Pegado = { e: Exam; cruce: boolean }
 
   // Vacaciones: fuera de las fechas del semestre las clases no salen y la semana muestra solo la agenda y los planes.
   // En Ajustes se puede pedir el horario igual; aquí, un botón cambia entre los dos (Hoy llega con ?ver=semestre).
@@ -145,11 +148,11 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const plano = vac && conHorario // el horario del semestre a secas, sin lo de esta semana
   const todayIdx = plano ? -1 : realTodayIdx // a secas no hay «hoy»: no son clases de esta semana
   const conAgenda = vac && !plano // la semana de vacaciones: en la cuadrícula va lo de la agenda
+  // en semestre, lo de la agenda sale entre las clases si así se eligió en Ajustes; en vacaciones, siempre
+  const agendaEnGrid = !plano && (vac || settings.agendaSemana === "si")
   const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
-  // sin hora de fin, un evento ocupa una hora
-  const evEnd = (e: Exam) => (e.end && e.end > e.time! ? toMin(e.end) : Math.min(toMin(e.time!) + 60, 24 * 60))
-  const eventEnd = conAgenda && week
-    ? Math.max(0, ...exams.filter((e) => e.time && e.date >= week.monday && e.date <= addDays(week.monday, 6)).map((e) => evEnd(e)))
+  const eventEnd = agendaEnGrid && week
+    ? Math.max(0, ...exams.filter((e) => e.time && e.date >= week.monday && e.date <= addDays(week.monday, 6)).map(finDe))
     : 0
   const shown = useMemo(() => classes.filter((c) => clasesEl(c.day)), [classes, week, conHorario, sem]) // eslint-disable-line react-hooks/exhaustive-deps
   const plansOn = (d: number) => (plano ? [] : week?.plans.filter((p) => p.day === d) ?? [])
@@ -304,49 +307,75 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   }
 
   /** Bloque de clase en la cuadrícula: color de la materia con borde completo; las que se cruzan van lado a lado. */
-  function block(c: ClassSession, mobile: boolean, pos = { col: 0, cols: 1 }, delay = 0, tight = false) {
+  function block(c: ClassSession, mobile: boolean, pos = { col: 0, cols: 1 }, delay = 0, tight = false, pegados: Pegado[] = []) {
     const subject = getSubject(subjects, c.subjectId)
     if (!subject) return null
     const st = stateOf(c)
     const h = Math.max(durationPx(c.startTime, c.endTime) - 3, tight ? 20 : 28)
+    // lo de la agenda que va en esta clase: con sitio, una etiqueta abajo que lo abre; si no, un punto (el detalle está en Día)
+    const tag = pegados.length > 0 && !tight && h >= 52
+    const aviso = pegados.some((p) => p.cruce && !p.e.done) // algo de otra cosa a la hora de esta clase
+    const hc = tag ? h - 24 : h // alto que le queda al nombre, la hora y el salón
     // estrecho: la semana del teléfono, o clases que se cruzan y van lado a lado. Ahí el nombre usa todo el alto
     // (la hora ya la dice la cuadrícula) en vez de cortarse en dos líneas
     const narrow = tight || pos.cols > 1
-    const compact = narrow || h < 44
+    const compact = narrow || hc < (tag ? 72 : 44) // con etiqueta, la hora solo si cabe entera
     const gap = tight ? 2 : 4 // margen a cada lado dentro de la columna del día
     const clash = clashes.has(c.id)
     const teacher = teacherOf(c)
     const time = `${timeLabel(c.startTime)}–${timeLabel(c.endTime)}`
+    // en la etiqueta va primero lo que choca y no ha pasado: el aviso es de eso
+    const first = pegados.find((p) => p.cruce && !p.e.done) ?? pegados[0]
     return (
-      <button
+      <div
         key={c.id}
-        type="button"
-        data-ver={mobile ? undefined : c.id}
-        onClick={(e) => { e.stopPropagation(); openEdit(c) }}
-        aria-label={[subject.name, `${DAYS[c.day]} de ${timeLabel(c.startTime)} a ${timeLabel(c.endTime)}`, c.room, st === "live" && "en curso", clash && `se cruza con ${clashNames(c)}`].filter(Boolean).join(", ")}
-        title={[subject.name, time, c.room, c.group && `Grupo ${c.group}`, teacher, clash && `Se cruza con ${clashNames(c)}`].filter(Boolean).join(" · ")}
         className={cn(
           // Al pasar el cursor: se levanta un poco (2 px, 3 % más grande, sombra de elemento flotante); al tocar, se hunde apenas
-          "subject-fill absolute animate-scale-in overflow-hidden rounded-md border text-left text-xs leading-tight transition-[filter,scale,translate,box-shadow] duration-200 ease-out",
-          "hover:z-20 hover:-translate-y-0.5 hover:scale-[1.03] hover:shadow-[var(--float-shadow)] hover:brightness-[0.98] dark:hover:brightness-110 active:translate-y-0 active:scale-[0.985]",
-          tight ? "hyphens-none px-1 py-1 [overflow-wrap:anywhere]" : narrow ? "hyphens-auto px-1.5 py-1 [overflow-wrap:anywhere]" : "px-2 py-1.5",
+          "absolute animate-scale-in rounded-md transition-[scale,translate,box-shadow] duration-200 ease-out",
+          "hover:z-20 hover:-translate-y-0.5 hover:scale-[1.03] hover:shadow-[var(--float-shadow)] active:translate-y-0 active:scale-[0.985]",
           st === "done" && "opacity-70",
-          st === "live" && "z-10 ring-2 ring-now ring-offset-1 ring-offset-card",
+          st === "live" && "z-10",
         )}
         style={{
           ...subjectVars(subject), top: minutesToPx(c.startTime) + 1, height: h, animationDelay: `${delay}ms`,
           left: `calc(${pos.col} * (100% - ${gap * 2}px) / ${pos.cols} + ${gap}px)`, width: `calc((100% - ${gap * 2}px) / ${pos.cols} - 2px)`,
         }}
       >
-        <span className={cn("block font-semibold", !narrow && (compact ? "line-clamp-1" : "line-clamp-2"))}
-          style={narrow ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.floor((h - 8) / 16)), overflow: "hidden" } : undefined}>
-          {/* semana del celular: nombre abreviado por palabras («Arq. Comp.») en vez de partirlo por sílabas; tocarla abre la ficha */}
-          {tight ? shortName(subject.name, 6) : subject.name}
-        </span>
-        {!compact && <span className="mt-0.5 block tabular-nums opacity-80">{time}</span>}
-        {!compact && c.room && h >= 90 && <span className="block truncate opacity-80">{c.room}</span>}
-        {!mobile && h >= 110 && teacher && <span className="block truncate opacity-80">{teacher}</span>}
-      </button>
+        <button
+          type="button"
+          data-ver={mobile ? undefined : c.id}
+          onClick={(e) => { e.stopPropagation(); openEdit(c) }}
+          aria-label={[subject.name, `${DAYS[c.day]} de ${timeLabel(c.startTime)} a ${timeLabel(c.endTime)}`, c.room, st === "live" && "en curso", clash && `se cruza con ${clashNames(c)}`, ...pegados.map(pegadoText)].filter(Boolean).join(", ")}
+          title={[subject.name, time, c.room, c.group && `Grupo ${c.group}`, teacher, clash && `Se cruza con ${clashNames(c)}`, ...pegados.map(pegadoText)].filter(Boolean).join(" · ")}
+          className={cn(
+            "subject-fill relative block size-full overflow-hidden rounded-md border text-left align-top text-xs leading-tight transition-[filter] duration-200 hover:brightness-[0.98] dark:hover:brightness-110",
+            tight ? "hyphens-none px-1 py-1 [overflow-wrap:anywhere]" : narrow ? "hyphens-auto px-1.5 py-1 [overflow-wrap:anywhere]" : "px-2 py-1.5",
+            st === "live" && "ring-2 ring-now ring-offset-1 ring-offset-card",
+          )}
+        >
+          <span className={cn("block font-semibold", !narrow && (compact ? "line-clamp-1" : "line-clamp-2"))}
+            style={narrow ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.floor((hc - 8) / 16)), overflow: "hidden" } : undefined}>
+            {/* semana del celular: nombre abreviado por palabras («Arq. Comp.») en vez de partirlo por sílabas; tocarla abre la ficha */}
+            {tight ? shortName(subject.name, 6) : subject.name}
+          </span>
+          {!compact && <span className="mt-0.5 block tabular-nums opacity-80">{time}</span>}
+          {!compact && c.room && hc >= 90 && <span className="block truncate opacity-80">{c.room}</span>}
+          {!mobile && hc >= 110 && teacher && <span className="block truncate opacity-80">{teacher}</span>}
+          {pegados.length > 0 && !tag && (
+            <span aria-hidden className={cn("absolute right-0.5 top-0.5 size-2 rounded-full ring-2 ring-card", aviso ? "bg-warning" : "bg-foreground")} />
+          )}
+        </button>
+        {tag && (
+          <button type="button" onClick={(ev) => { ev.stopPropagation(); onNavigate("examenes", first.e.id) }}
+            aria-label={`Abrir ${evName(first.e)} en Agenda`} title={pegados.map(pegadoText).join(" · ")}
+            className="absolute inset-x-1 bottom-1 flex h-5 items-center gap-1 rounded bg-card/90 px-1.5 text-left text-[11px] leading-none font-semibold text-foreground transition-colors hover:bg-card">
+            {aviso ? <AlertTriangle aria-hidden className="size-3 shrink-0 text-warning" /> : <ClipboardList aria-hidden className="size-3 shrink-0 opacity-70" />}
+            {/* el tipo, que cabe («Examen», «Tarea»); el título va en la vista Día y al pasar el cursor */}
+            <span className={cn("min-w-0 flex-1 truncate", first.e.done && "font-medium text-muted-foreground")}>{findKind(kinds, first.e.kind).name}</span>
+            {pegados.length > 1 && <span className="shrink-0 tabular-nums text-muted-foreground">+{pegados.length - 1}</span>}
+          </button>
+        )}
+      </div>
     )
   }
 
@@ -367,11 +396,24 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     )
   }
 
-  /** En vacaciones, lo de la agenda con hora, como bloques: el mismo estilo de una clase, con el color de su materia o de su tipo. */
-  const timedOn = (d: number) => (conAgenda ? eventsOn(d).filter((e) => e.time).map((e) => ({ id: `e:${e.id}`, startTime: toMin(e.time!), endTime: evEnd(e), e })) : [])
-  // lo que no tiene hora va arriba, en «Todo el día», no en la fila de las 6
-  const untimedOn = (d: number) => (conAgenda ? eventsOn(d).filter((e) => !e.time) : [])
-  const allDay = conAgenda && days.some((d) => untimedOn(d).length > 0)
+  /** Lo de la agenda de un día en la cuadrícula, con las mismas reglas que la vista Día (lib/linea-dia.ts):
+   *  pegado a una clase (el de su materia, o lo que choca con ella, con aviso), como bloque en su hora
+   *  con el color de su materia o de su tipo, o arriba en «Todo el día» si no tiene hora (no en la fila de las 6). */
+  function agendaOf(d: number) {
+    const on = new Map<string, Pegado[]>(), timed: { id: string; startTime: number; endTime: number; e: Exam }[] = [], untimed: Exam[] = []
+    if (!agendaEnGrid) return { on, timed, untimed }
+    const cls = classesForDay(d)
+    for (const e of eventsOn(d)) {
+      const { home, cruce } = claseDe(e, cls), c = home ?? cruce
+      if (c) on.set(c.id, [...(on.get(c.id) ?? []), { e, cruce: !home }])
+      else if (e.time) timed.push({ id: `e:${e.id}`, startTime: toMin(e.time), endTime: finDe(e), e })
+      else untimed.push(e)
+    }
+    return { on, timed, untimed }
+  }
+  const allDay = agendaEnGrid && days.some((d) => agendaOf(d).untimed.length > 0)
+  const evName = (e: Exam) => e.title || getSubject(subjects, e.subjectId)?.name || findKind(kinds, e.kind).name
+  const pegadoText = (p: Pegado) => (p.cruce ? `a esa hora tienes ${evName(p.e)}` : `${findKind(kinds, p.e.kind).name}: ${evName(p.e)}`)
   function eventLook(e: Exam) {
     const sub = getSubject(subjects, e.subjectId), k = findKind(kinds, e.kind)
     return {
@@ -380,7 +422,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       style: sub ? subjectVars(sub) : { background: `color-mix(in oklab, ${KIND_COLORS[k.color]} 20%, var(--card))`, borderColor: KIND_COLORS[k.color] },
     }
   }
-  function eventBlock(t: ReturnType<typeof timedOn>[number], pos = { col: 0, cols: 1 }, delay = 0, tight = false) {
+  function eventBlock(t: ReturnType<typeof agendaOf>["timed"][number], pos = { col: 0, cols: 1 }, delay = 0, tight = false) {
     const { e } = t, { k, name, cls, style } = eventLook(e)
     const h = Math.max(durationPx(t.startTime, t.endTime) - 3, tight ? 20 : 28), gap = tight ? 2 : 4
     const narrow = tight || pos.cols > 1
@@ -405,7 +447,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         <div className={cn("flex shrink-0 items-start justify-end pt-1.5 text-muted-foreground", tight ? "w-8 pr-1 text-[10px] leading-tight" : "w-[4.5rem] pr-3 text-xs")}>{tight ? "" : "Todo el día"}</div>
         {days.map((d) => (
           <div key={d} className={cn("min-w-0 flex-1 space-y-1 border-l border-border/70 py-1", tight ? "px-0.5" : "px-1")}>
-            {untimedOn(d).map((e) => {
+            {agendaOf(d).untimed.map((e) => {
               const { k, name, cls, style } = eventLook(e)
               return (
                 <button key={e.id} type="button" onClick={() => onNavigate("examenes", e.id)} aria-label={`${k.name}: ${name}, todo el día${e.done ? ", hecho" : ""}`} title={`${name} · ${k.name}`}
@@ -767,7 +809,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       ))}
                     </div>
                     {days.map((d) => {
-                      const list = classesForDay(d), withFriends = plansOn(d), timed = timedOn(d)
+                      const list = classesForDay(d), withFriends = plansOn(d), { on, timed } = agendaOf(d)
                       const cols = clashColumns([...list, ...withFriends, ...timed])
                       return (
                         <div key={d} className="relative min-w-0 flex-1 border-l border-border/70">
@@ -776,7 +818,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                             <div key={h} className="absolute inset-x-0 border-t border-dashed border-border/60" style={{ top: minutesToPx(h * 60) }} />
                           ))}
                           {nowLine(d)}
-                          {list.map((c, i) => block(c, true, cols.get(c.id), Math.min(d * 40 + i * 30, 320), true))}
+                          {list.map((c, i) => block(c, true, cols.get(c.id), Math.min(d * 40 + i * 30, 320), true, on.get(c.id)))}
                           {withFriends.map((p) => planBlock(p, cols.get(p.id), Math.min(d * 40 + 60, 320), true))}
                           {timed.map((t, i) => eventBlock(t, cols.get(t.id), Math.min(d * 40 + i * 30, 320), true))}
                         </div>
@@ -827,7 +869,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                 </div>
 
                 {days.map((d) => {
-                  const list = classesForDay(d), withFriends = plansOn(d), timed = timedOn(d)
+                  const list = classesForDay(d), withFriends = plansOn(d), { on, timed } = agendaOf(d)
                   const cols = clashColumns([...list, ...withFriends, ...timed])
                   return (
                     <div
@@ -853,7 +895,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                           <span className="num flex items-center gap-1"><Plus className="size-3.5" />{timeLabel(ghost.min)}</span>
                         </div>
                       )}
-                      {list.map((c, i) => block(c, false, cols.get(c.id), Math.min(d * 45 + i * 30, 360)))}
+                      {list.map((c, i) => block(c, false, cols.get(c.id), Math.min(d * 45 + i * 30, 360), false, on.get(c.id)))}
                       {withFriends.map((p) => planBlock(p, cols.get(p.id), Math.min(d * 45 + 60, 360)))}
                       {timed.map((t, i) => eventBlock(t, cols.get(t.id), Math.min(d * 45 + i * 30, 360)))}
                     </div>
