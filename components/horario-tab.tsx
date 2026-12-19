@@ -126,14 +126,20 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const touchStartX = useRef<number | null>(null)
   const touchStartY = useRef<number | null>(null)
 
-  // La semana en curso; si hoy es fin de semana y no hay nada, la que viene
+  // La semana en curso; si hoy es fin de semana y no queda nada en ella (clases, planes o, si la agenda va en la semana o se
+  // está de vacaciones, algo de la agenda), la que viene
   const today = mounted ? ymd(new Date()) : null
+  const sigue = (hoy: string) => {
+    const t = weekdayOf(hoy), sunday = addDays(mondayOf(hoy), 6)
+    const agenda = settings.agendaSemana === "si" || enVacaciones(activeSemester(semesters), hoy)
+    return t < 5 || settings.semana === "7" || classes.some((c) => c.day >= t) || occurrences(plans, hoy, sunday).length > 0
+      || (agenda && exams.some((e) => e.date >= hoy && e.date <= sunday && !hidden.examenes.includes(e.subjectId)))
+  }
   const week = useMemo(() => {
     if (!today) return null
-    const t = weekdayOf(today)
-    const monday = addDays(mondayOf(today), t < 5 || settings.semana === "7" || classes.some((c) => c.day === t) || occurrences(plans, today, today).length ? 0 : 7)
+    const monday = addDays(mondayOf(today), sigue(today) ? 0 : 7)
     return { monday, plans: occurrences(plans, monday, addDays(monday, 6)).map((o) => ({ ...o.plan, id: `p:${o.plan.id}`, plan: o.plan as PlanView, day: weekdayOf(o.date), startTime: o.plan.start, endTime: o.plan.end })) }
-  }, [today, classes, plans, settings.semana])
+  }, [today, classes, plans, exams, hidden.examenes, semesters, settings.semana, settings.agendaSemana]) // eslint-disable-line react-hooks/exhaustive-deps
   type PlanBlock = NonNullable<typeof week>["plans"][number]
   /** Algo de la agenda que va en una clase: de su materia, o de otra cosa que choca con ella (`cruce`) */
   type Pegado = { e: Exam; cruce: boolean }
@@ -181,8 +187,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     if (params.get("ver") === "semestre") { setModo("horario"); revealFromUrl() }
     const target = classes.find((c) => c.id === params.get("ver"))
     const t = todayIndex()
-    const now = ymd(new Date())
-    setSelectedMobileDay(target ? target.day : t < 5 || classes.some((c) => c.day === t) || occurrences(plans, now, now).length ? t : 0)
+    setSelectedMobileDay(target ? target.day : sigue(ymd(new Date())) ? t : 0)
     if (target) revealFromUrl()
   }, []) // solo al abrir Horario
 
