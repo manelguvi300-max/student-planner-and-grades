@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { CalendarDays, ChevronRight, List, MapPin } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useSettings } from "@/lib/settings"
 import { DAYS, DAY_SHORT, visibleDays, initials, subjectsOf, type Subject, type Teacher } from "@/lib/horario-data"
 
 type Entry = { color: { bg: string; border: string }; subjectNames: string; teacherId: string; name: string; office?: string; day: number; start: number; end: number; id: string }
@@ -50,7 +51,8 @@ function WeekGrid({ entries, nowMin, todayIdx, timeLabel, onOpen }: Omit<Props, 
   for (let h = from / 60; h <= to / 60; h++) hours.push(h)
   const top = (m: number) => ((m - from) / 60) * PX_HOUR
   const height = ((to - from) / 60) * PX_HOUR
-  const days = visibleDays(entries.map((e) => e.day)) // sábado y domingo solo si hay asesorías
+  const { settings } = useSettings()
+  const days = visibleDays(entries.map((e) => e.day), settings.semana === "7") // sábado y domingo solo si hay asesorías (o los siete, si así se eligió)
 
   return (
     <div className="animate-fade-in overflow-hidden rounded-xl border bg-card">

@@ -343,8 +343,9 @@ export function shortName(name: string, keep = 7): string {
 export const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 export const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 
-/** Lunes a viernes siempre; el sábado si tiene algo o si lo tiene el domingo (la semana no salta del viernes al domingo). */
-export const visibleDays = (used: number[]) => [0, 1, 2, 3, 4, ...(used.includes(5) || used.includes(6) ? [5] : []), ...(used.includes(6) ? [6] : [])]
+/** Lunes a viernes siempre; el sábado si tiene algo o si lo tiene el domingo (la semana no salta del viernes al domingo).
+ *  Con «siete» (Ajustes → Horario → Días de la semana), los siete días siempre. */
+export const visibleDays = (used: number[], siete = false) => (siete ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, ...(used.includes(5) || used.includes(6) ? [5] : []), ...(used.includes(6) ? [6] : [])])
 
 /** Día de la semana como lo guarda la app: 0 = lunes … 6 = domingo. */
 export const todayIndex = (d = new Date()) => (d.getDay() + 6) % 7

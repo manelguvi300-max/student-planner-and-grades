@@ -26,6 +26,10 @@ export type Settings = {
   vacaciones: "agenda" | "horario"
   /** En semestre, lo de la agenda también sale en la vista Semana de Horario (en vacaciones sale siempre) */
   agendaSemana: "si" | "no"
+  /** Días de la vista Semana: "auto" = lunes a viernes, y el fin de semana si tiene algo; "7" = siempre los siete */
+  semana: "auto" | "7"
+  /** Si ya se preguntó (cuenta nueva) o se avisó (cuenta de antes) lo de los días de la semana: una sola vez por cuenta */
+  semanaPreguntada: "no" | "si"
   accent: Accent
   /** Promedio del semestre: "creditos" = cada materia pesa según sus créditos (sin créditos cuenta como 1); "simple" = todas igual */
   average: "creditos" | "simple"
@@ -46,6 +50,8 @@ export const DEFAULT_SETTINGS: Settings = {
   eventDone: "eventos",
   vacaciones: "agenda",
   agendaSemana: "si",
+  semana: "auto",
+  semanaPreguntada: "no",
   accent: "indigo",
   average: "creditos",
   activity: "off",

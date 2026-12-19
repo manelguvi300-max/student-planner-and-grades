@@ -11,7 +11,7 @@ const warn = { width: "2.8mm", height: "2.8mm", verticalAlign: "-0.4mm", marginR
  * Versión imprimible del horario. Vive en <body> (portal) y solo se ve al imprimir:
  * ver `#print-root` en globals.css. Usa colores fijos (siempre sobre blanco, aunque la app esté en oscuro).
  */
-export function HorarioPrint({ subjects, classes, format }: { subjects: Subject[]; classes: ClassSession[]; format: TimeFormat }) {
+export function HorarioPrint({ subjects, classes, format, siete }: { subjects: Subject[]; classes: ClassSession[]; format: TimeFormat; siete: boolean }) {
   const list = classes.filter((c) => getSubject(subjects, c.subjectId)).sort((a, b) => a.startTime - b.startTime)
   if (list.length === 0 || typeof document === "undefined") return null
 
@@ -23,7 +23,7 @@ export function HorarioPrint({ subjects, classes, format }: { subjects: Subject[
   const mm = (min: number) => (min / span) * GRID_MM
   const totalH = list.reduce((n, c) => n + (c.endTime - c.startTime), 0) / 60
   const used = subjects.filter((s) => list.some((c) => c.subjectId === s.id))
-  const days = visibleDays(list.map((c) => c.day))
+  const days = visibleDays(list.map((c) => c.day), siete)
   const clashes = clashesOf(list)
 
   return createPortal(

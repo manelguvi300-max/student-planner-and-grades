@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { COLORS_PALETTE, DAY_SHORT, subjectVars, titleCase, type ClassSession, type ColorSwatch, type Subject } from "@/lib/horario-data"
 import { DEFAULT_PREFS, MIN_GAP, clash, isBuilt, optionsOf, pdfImages, readPdf, solve, type FreeDay, type Opt, type Proposal, type PCourse, type PlanPrefs, type SavedPlan, type WeightKey } from "@/lib/schedule-planner"
 import { cn, fmt } from "@/lib/utils"
+import { useSettings } from "@/lib/settings"
 
 const SHORT = DAY_SHORT
 const FREE: [FreeDay, string][] = [["mon", "Lunes"], ["fri", "Viernes"], ["any", "Lun o vie"], ["none", "Me da igual"]]
@@ -348,7 +349,8 @@ function Planner({ plan, subjects, onChange, onApply, onFile, crops, reading, er
     return [...m]
   }, [courses, q, onlySel, sel])
 
-  const sat = shown.some((c) => c.groups.some((g) => g.ses.some((s) => s.d === 5)))
+  const { settings } = useSettings()
+  const nd = settings.semana === "7" ? 7 : shown.some((c) => c.groups.some((g) => g.ses.some((s) => s.d === 5))) ? 6 : 5
   const newCount = shown.filter((c) => !subjects.some((s) => s.id === plan.links[c.code] || norm(s.name) === norm(c.name))).length
 
   // ── Móvil y tablet: dos pasos (elegir materias → ver propuestas); en escritorio se ve todo a la vez ──
@@ -554,10 +556,10 @@ function Planner({ plan, subjects, onChange, onApply, onFile, crops, reading, er
             {/* una sola tarjeta: qué propuesta es, sus datos clave, las demás en miniatura y la semana */}
             <div className="overflow-hidden rounded-xl border bg-card">
               <ProposalHeader result={result} idx={idx} go={go} prefs={prefs} timeLabel={timeLabel} onApply={apply} slow={slow} built={built} />
-              {result.list.length > 1 && <Strip result={result} idx={idx} go={go} chosen={shown} colors={colors} sat={sat} timeLabel={timeLabel} />}
+              {result.list.length > 1 && <Strip result={result} idx={idx} go={go} chosen={shown} colors={colors} nd={nd} timeLabel={timeLabel} />}
               <div {...swipe} className="touch-pan-y border-t">
                 <div ref={weekRef}>
-                  <Week pick={cur.pick} chosen={shown} colors={colors} prefs={prefs} sat={sat} lit={lit ?? sheet} setLit={setLit} onPick={setSheet} timeLabel={timeLabel} />
+                  <Week pick={cur.pick} chosen={shown} colors={colors} prefs={prefs} nd={nd} lit={lit ?? sheet} setLit={setLit} onPick={setSheet} timeLabel={timeLabel} />
                 </div>
               </div>
             </div>
@@ -859,15 +861,14 @@ function ProposalHeader({ result, idx, go, prefs, timeLabel, onApply, slow, buil
  * Móvil: fila deslizable con «imán» (scroll-snap) y tarjetas un poco más grandes para el dedo.
  * PC: la misma fila, más compacta; la actual siempre queda a la vista. */
 
-function Strip({ result, idx, go, chosen, colors, sat, timeLabel }: {
-  result: ReturnType<typeof solve>; idx: number; go: (i: number) => void; chosen: PCourse[]; colors: Record<string, ColorSwatch>; sat: boolean; timeLabel: (m: number) => string
+function Strip({ result, idx, go, chosen, colors, nd, timeLabel }: {
+  result: ReturnType<typeof solve>; idx: number; go: (i: number) => void; chosen: PCourse[]; colors: Record<string, ColorSwatch>; nd: number; timeLabel: (m: number) => string
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const strip = ref.current, el = strip?.querySelector<HTMLElement>("[aria-selected=true]")
     if (strip && el) strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: "smooth" })
   }, [idx])
-  const nd = sat ? 6 : 5
   // la miniatura usa el mismo rango de horas que la semana: así las clases llenan el recuadro
   const all = chosen.flatMap((c) => c.groups.flatMap((g) => g.ses))
   const h0 = Math.min(...all.map((s) => Math.floor(s.s / 60)), 7), h1 = Math.max(...all.map((s) => Math.ceil(s.e / 60)), h0 + 6)
@@ -896,15 +897,14 @@ function Strip({ result, idx, go, chosen, colors, sat, timeLabel }: {
 
 /* ───────────── Vista previa de la semana ───────────── */
 
-function Week({ pick, chosen, colors, prefs, sat, lit, setLit, onPick, timeLabel }: {
-  pick: Opt[]; chosen: PCourse[]; colors: Record<string, ColorSwatch>; prefs: PlanPrefs; sat: boolean; lit: number | null; setLit: (i: number | null) => void
+function Week({ pick, chosen, colors, prefs, nd, lit, setLit, onPick, timeLabel }: {
+  pick: Opt[]; chosen: PCourse[]; colors: Record<string, ColorSwatch>; prefs: PlanPrefs; nd: number; lit: number | null; setLit: (i: number | null) => void
   onPick: (ci: number) => void; timeLabel: (m: number) => string
 }) {
   // rango fijo según todas las opciones elegibles: al pasar de propuesta la cuadrícula no «salta»
   const all = chosen.flatMap((c) => c.groups.flatMap((g) => g.ses))
   const h0 = Math.min(...all.map((s) => Math.floor(s.s / 60)), 7)
   const h1 = Math.max(...all.map((s) => Math.ceil(s.e / 60)), h0 + 6)
-  const nd = sat ? 6 : 5
   const y = (min: number) => ((min - h0 * 60) / 60) * PX
   // en el teléfono el eje de horas es mínimo («7», «1p») para dejarle el ancho a las clases
   const twelve = /M$/.test(timeLabel(0))

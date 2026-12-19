@@ -513,9 +513,9 @@ function Detail({ id, api, mine, now, busy, act, onBack, onCode, onPlan, onEditG
   const plansHere = s.plans.filter((p) => (group ? p.groupId === id : !p.groupId && (p.withId === id || p.by === id)))
   const going = plansHere.filter((p) => p.answers[s.me] !== "no") // a lo que no vas no te ocupa esas horas
   const planToday = occurrences(going, today, today).length > 0
-  const monday = addDays(mondayOf(today), wd > 4 && !usedDays.includes(wd) && !planToday ? 7 : 0)
+  const monday = addDays(mondayOf(today), wd > 4 && settings.semana !== "7" && !usedDays.includes(wd) && !planToday ? 7 : 0)
   const week = occurrences(going, monday, addDays(monday, 6))
-  const days = visibleDays([...usedDays, ...week.map((o) => weekdayOf(o.date))])
+  const days = visibleDays([...usedDays, ...week.map((o) => weekdayOf(o.date))], settings.semana === "7")
 
   const [chosen, pickDay] = useState<number | null>(null) // celular: día elegido · PC: un solo día en grande
   const [push, setPush] = useState("0px") // el día nuevo entra por el lado hacia el que se fue

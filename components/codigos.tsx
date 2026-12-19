@@ -55,7 +55,7 @@ function WeekPreview({ pack, name }: { pack: SchedulePack; name: string }) {
   const [picked, setPicked] = useState<string | null>(null)
   const subject = new Map(pack.subjects.map((s) => [s.id, s]))
   const classes = [...pack.classes].sort((a, b) => a.startTime - b.startTime)
-  const days = visibleDays(classes.map((c) => c.day))
+  const days = visibleDays(classes.map((c) => c.day), settings.semana === "7")
   const from = Math.floor(classes[0].startTime / 60), to = Math.ceil(Math.max(...classes.map((c) => c.endTime)) / 60)
   const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i)
   const top = (m: number) => (m / 60 - from) * PX + 10

@@ -131,9 +131,9 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const week = useMemo(() => {
     if (!today) return null
     const t = weekdayOf(today)
-    const monday = addDays(mondayOf(today), t < 5 || classes.some((c) => c.day === t) || occurrences(plans, today, today).length ? 0 : 7)
+    const monday = addDays(mondayOf(today), t < 5 || settings.semana === "7" || classes.some((c) => c.day === t) || occurrences(plans, today, today).length ? 0 : 7)
     return { monday, plans: occurrences(plans, monday, addDays(monday, 6)).map((o) => ({ ...o.plan, id: `p:${o.plan.id}`, plan: o.plan as PlanView, day: weekdayOf(o.date), startTime: o.plan.start, endTime: o.plan.end })) }
-  }, [today, classes, plans])
+  }, [today, classes, plans, settings.semana])
   type PlanBlock = NonNullable<typeof week>["plans"][number]
   /** Algo de la agenda que va en una clase: de su materia, o de otra cosa que choca con ella (`cruce`) */
   type Pegado = { e: Exam; cruce: boolean }
@@ -146,7 +146,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const conHorario = (modo ?? settings.vacaciones) === "horario"
   const clasesEl = (d: number) => conHorario || !week || !enVacaciones(sem, addDays(week.monday, d))
   const plano = vac && conHorario // el horario del semestre a secas, sin lo de esta semana
-  const todayIdx = plano ? -1 : realTodayIdx // a secas no hay «hoy»: no son clases de esta semana
+  // a secas no hay «hoy»: no son clases de esta semana; tampoco si el fin de semana ya se muestra la que viene
+  const todayIdx = plano || (today && week && week.monday !== mondayOf(today)) ? -1 : realTodayIdx
   const conAgenda = vac && !plano // la semana de vacaciones: en la cuadrícula va lo de la agenda
   // en semestre, lo de la agenda sale entre las clases si así se eligió en Ajustes; en vacaciones, siempre
   const agendaEnGrid = !plano && (vac || settings.agendaSemana === "si")
@@ -163,8 +164,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     const date = addDays(week.monday, d)
     return resolveDone(exams.filter((e) => e.date === date && !hidden.examenes.includes(e.subjectId)), settings.eventDone, new Date())
   }
-  // sábado y domingo salen si ese día hay clases, planes o algo en la agenda (en vacaciones, lo de la agenda es lo que hay)
-  const days = visibleDays([...[...shown, ...(week?.plans ?? [])].map((c) => c.day), ...[5, 6].filter((d) => eventsOn(d).length)])
+  // sábado y domingo salen si ese día hay clases, planes o, cuando la agenda va en la semana (o en vacaciones), algo en la agenda
+  const days = visibleDays([...[...shown, ...(week?.plans ?? [])].map((c) => c.day), ...[5, 6].filter((d) => agendaEnGrid && eventsOn(d).length)], settings.semana === "7")
   const day = days.includes(selectedMobileDay) ? selectedMobileDay : 0
   const pickDay = (d: number) => { setSlide(Math.sign(d - day)); setSelectedMobileDay(d) }
   const clashes = useMemo(() => clashesOf(classes), [classes])
@@ -543,7 +544,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
 
   return (
     <div className="space-y-5 pb-16 animate-fade-in md:pb-0">
-      {mounted && <HorarioPrint subjects={subjects} classes={classes} format={settings.timeFormat} />}
+      {mounted && <HorarioPrint subjects={subjects} classes={classes} format={settings.timeFormat} siete={settings.semana === "7"} />}
       <Dialog open={!!exportOpen} onOpenChange={setExportOpen}>
         <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto sm:max-w-sm">
           <DialogHeader>

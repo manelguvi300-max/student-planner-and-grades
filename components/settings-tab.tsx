@@ -276,7 +276,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
       ),
     },
     {
-      id: "horario", title: "Horario", Icon: CalendarDays, now: `${settings.timeFormat === "24h" ? "24 horas" : "12 horas"} · Desde el ${settings.weekStart === "mon" ? "lunes" : "domingo"}`,
+      id: "horario", title: "Horario", Icon: CalendarDays, now: `${settings.timeFormat === "24h" ? "24 horas" : "12 horas"} · ${settings.semana === "7" ? "Los 7 días" : `Desde el ${settings.weekStart === "mon" ? "lunes" : "domingo"}`}`,
       body: (
         <Group>
           <Row title="Formato de hora" note={`Así se ven: ${[7 * 60, 14 * 60 + 30, 21 * 60].map(t).join(" · ")}`}>
@@ -289,6 +289,11 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
           </div>
           <Row title="La semana empieza en">
             <Seg label="Inicio de semana" value={settings.weekStart} onChange={(v) => set("weekStart", v)} options={[{ value: "mon", label: "Lunes" }, { value: "sun", label: "Domingo" }]} />
+          </Row>
+          <Row title="Días en la semana" note={settings.semana === "7"
+            ? "Siempre de lunes a domingo, aunque el fin de semana esté vacío."
+            : "De lunes a viernes. El sábado y el domingo salen cuando tienen clases o algo de tu agenda en la semana."}>
+            <Seg label="Días en la semana" value={settings.semana} onChange={(v) => set("semana", v)} options={[{ value: "auto", label: "Según clases" }, { value: "7", label: "Los 7 días" }]} />
           </Row>
           <SwitchRow className={rowPad} title="Agenda en la semana" note="Lo que anotes sale entre tus clases en la vista Semana. Lo de una materia va en su clase."
             checked={settings.agendaSemana === "si"} onChange={(on) => set("agendaSemana", on ? "si" : "no")} />

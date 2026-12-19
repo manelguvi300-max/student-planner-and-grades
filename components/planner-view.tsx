@@ -22,6 +22,7 @@ import { myBlocks } from "@/components/amigos-parts"
 import type { CodeWindow, ImportSchedule } from "@/components/codigos"
 import type { PlanWindow } from "@/components/plan-dialog"
 import { ToastProvider, useToast } from "@/components/toast"
+import { PreguntaSemana } from "@/components/pregunta-semana"
 import { Button } from "@/components/ui/button"
 import { normalizeSettings, useSettings } from "@/lib/settings"
 import { useKeyboard } from "@/lib/use-keyboard"
@@ -163,7 +164,7 @@ export function PlannerView(props: PlannerProps) {
 }
 
 function Planner({ initial, social: initialSocial, userName, userEmail, userImage }: PlannerProps) {
-  const { settings, loaded, replace: replaceSettings } = useSettings()
+  const { settings, loaded, replace: replaceSettings, set: setSetting } = useSettings()
   useKeyboard()
   const [tab, setTab] = useState<string>("hoy")
   // Cada vista vive en la dirección (?tab=…): Atrás y Adelante del navegador o del teléfono funcionan, y se puede recargar o compartir
@@ -238,6 +239,25 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
   const avisos = useAvisos(api.social?.me) // si Amigos no cargó al abrir, se activa cuando cargue
   const me = api.social?.me
   const { toggle: toggleAvisos } = avisos
+
+  // Días de la semana del horario: a una cuenta sin materias se le pregunta al entrar; a las que ya las tienen, un aviso
+  // que no estorba. Una sola vez por cuenta (el ajuste se guarda en ella), en el dispositivo que sea
+  const [preguntaSemana, setPreguntaSemana] = useState(false)
+  const avisoSemana = useRef(false)
+  useEffect(() => {
+    if (!loaded || !accountSettings || avisoSemana.current) return
+    if (settings.semanaPreguntada === "si" || normalizeSettings(accountSettings).semanaPreguntada === "si") return
+    avisoSemana.current = true
+    if (!subjects.length) { setPreguntaSemana(true); return }
+    setSetting("semanaPreguntada", "si")
+    toast("Ahora puedes ver tu semana con los 7 días siempre, o solo los que tienen clases.", () => {
+      // directo a Ajustes → Horario: la dirección de una vez y el cambio de pestaña como si fuera «Atrás»
+      const url = new URL(window.location.origin + window.location.pathname)
+      url.searchParams.set("tab", "ajustes"); url.searchParams.set("ajuste", "horario")
+      window.history.pushState(null, "", url)
+      window.dispatchEvent(new PopStateEvent("popstate"))
+    }, "Revisar")
+  }, [loaded, accountSettings, settings.semanaPreguntada, subjects.length, setSetting, toast])
   useEffect(() => {
     const url = new URL(window.location.href), a = url.searchParams.get("avisos") // de vuelta de la app de Android (lib/android.ts)
     if (!a || !me || !loaded) return
@@ -739,6 +759,10 @@ function Planner({ initial, social: initialSocial, userName, userEmail, userImag
 
         {android && <WidgetsAndroid />}
         {promedio !== null && <PromedioSheet open={promedio} onClose={() => setPromedio(false)} subjects={subjects} setSubjects={setSubjects} grades={grades} hiddenNotas={hiddenSubjectsByTab.notas} />}
+        <PreguntaSemana open={preguntaSemana} onPick={(v) => {
+          setPreguntaSemana(false)
+          replaceSettings({ ...settings, ...(v && { semana: v }), semanaPreguntada: "si" })
+        }} />
         {fechasOpen && activeSemester(semesters) && <FechasSemestre semester={activeSemester(semesters)!} onClose={() => setFechasOpen(false)} onSave={guardarFechas} />}
         {codeWin && <CodeDialogs open={codeWin.open} window={codeWin.w} onClose={closeCode} api={api} subjects={subjects} semesters={semesters} hasClasses={classes.length > 0} onImport={importSchedule} />}
         {planWin && <PlanDialog open={planWin.open} window={planWin.w} api={api} mine={myBlocks(subjects, enVacaciones(activeSemester(semesters), ymd(new Date())) ? [] : classes)} onClose={() => setPlanWin((p) => p && { ...p, open: false })} onToast={toast} />}
