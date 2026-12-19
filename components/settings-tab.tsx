@@ -309,7 +309,7 @@ export function SettingsTab({ userName, userEmail, userImage, avisos, hiddenCoun
             <Button type="button" variant="outline" size="sm" onClick={onFechas}>{textoFechas(sem) ? "Cambiar" : "Poner"}</Button>
           </Row>
           <Row title="En vacaciones, Horario muestra" note={settings.vacaciones === "agenda" ? "Lo que anotaste en la agenda y tus planes, día por día. Las clases del semestre quedan a un toque." : "Tus clases del semestre, como siempre. Lo anotado sigue en Agenda."}>
-            <Seg label="Qué muestra Horario en vacaciones" value={settings.vacaciones} onChange={(v) => set("vacaciones", v)} options={[{ value: "agenda", label: "Tu semana" }, { value: "horario", label: "Tus clases" }]} />
+            <Seg label="Qué muestra Horario en vacaciones" value={settings.vacaciones} onChange={(v) => set("vacaciones", v)} options={[{ value: "agenda", label: "Tu agenda" }, { value: "horario", label: "Tus clases" }]} />
           </Row>
           <Row title="¿Qué se marca como hecho al pasar su hora?" note={{
             auto: "Todos, al pasar su hora. Si algo no lo hiciste, lo desmarcas.",

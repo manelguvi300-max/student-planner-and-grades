@@ -5,6 +5,7 @@ import {
   Plus, Trash2, Users, User, FileText, Presentation, Handshake, Puzzle, ListChecks, PackageCheck, Tag, StickyNote, ChevronDown,
   ChevronLeft, ChevronRight, Pencil, Check, CircleAlert,
   ClipboardList, Shapes, SlidersHorizontal, X, CalendarPlus, CalendarDays, Clock, BookOpen, Type, Percent, Repeat,
+  GraduationCap, Coffee, CalendarClock, PartyPopper, Plane, Cake, Briefcase, Dumbbell,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -47,6 +48,7 @@ const DAY_NAMES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
 
 const KIND_ICON: Record<string, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {
   examen: FileText, presentacion: Presentation, tarea: ListChecks, entrega: PackageCheck, reunion: Handshake, actividad: Puzzle, [PLAN_KIND.id]: Users,
+  personal: Coffee, cita: CalendarClock, salida: PartyPopper, viaje: Plane, cumple: Cake, trabajo: Briefcase, deporte: Dumbbell,
 }
 const tint = (c: KindColor, pct = 14) => `color-mix(in oklab, ${KIND_COLORS[c]} ${pct}%, transparent)`
 const ink = (c: KindColor) => `color-mix(in oklab, ${KIND_COLORS[c]} 75%, var(--foreground))`
@@ -54,7 +56,8 @@ const ink = (c: KindColor) => `color-mix(in oklab, ${KIND_COLORS[c]} 75%, var(--
 const NONE = "__none" // en los filtros: eventos sin materia
 /** Ejemplo de título según el tipo elegido */
 const TITLE_EXAMPLE: Record<string, string> = {
-  examen: "Parcial 1", presentacion: "Exposición del tema 2", tarea: "Taller 3", entrega: "Proyecto final", reunion: "Reunión de grupo", actividad: "Salida de campo", personal: "Cita médica",
+  examen: "Parcial 1", presentacion: "Exposición del tema 2", tarea: "Taller 3", entrega: "Proyecto final", reunion: "Reunión de grupo", actividad: "Salida de campo",
+  personal: "Almuerzo en familia", cita: "Cita médica", salida: "Cine con amigos", viaje: "Viaje a la costa", cumple: "Cumpleaños de mamá", trabajo: "Turno", deporte: "Partido de fútbol",
 }
 
 /** Colores de un evento: los de su materia o, si no tiene, los de su categoría. */
@@ -65,7 +68,7 @@ function eventTone(subject: Subject | undefined, kind: EventKind) {
 
 type KindsApi = {
   kinds: EventKind[]
-  create: (name: string, color: KindColor) => string
+  create: (name: string, color: KindColor, personal: boolean) => string
   update: (id: string, name: string, color: KindColor) => void
   remove: (id: string) => void
   /** Cuántos eventos hay de cada tipo */
@@ -143,8 +146,9 @@ const COLOR_NAMES: Record<KindColor, string> = {
  * Tipo: una fila más del formulario. Al crear, los tipos salen abiertos en dos columnas, primero los que más usas; al elegir, se
  * recogen en la fila. Los propios se pueden renombrar, recolorear o borrar desde aquí mismo.
  */
-function KindPicker({ value, onChange, api, startOpen }: { value: string; onChange: (id: string) => void; api: KindsApi; startOpen: boolean }) {
-  const list = allKinds(api.kinds).sort((a, b) => (api.uses[b.id] ?? 0) - (api.uses[a.id] ?? 0))
+function KindPicker({ value, onChange, api, startOpen, personal }: { value: string; onChange: (id: string) => void; api: KindsApi; startOpen: boolean; personal: boolean }) {
+  // solo los tipos de lo que se está anotando: lo de la U o lo personal
+  const list = allKinds(api.kinds).filter((k) => !!k.personal === personal).sort((a, b) => (api.uses[b.id] ?? 0) - (api.uses[a.id] ?? 0))
   const [unfolded, setUnfolded] = useState(startOpen)
   const head = useRef<HTMLButtonElement>(null)
   const uid = useId()
@@ -168,7 +172,7 @@ function KindPicker({ value, onChange, api, startOpen }: { value: string; onChan
     if (!n) return setError("Ponle un nombre.")
     if (list.some((k) => k.id !== (panel === "edit" ? value : "") && k.name.toLowerCase() === n.toLowerCase())) return setError("Ya existe una con ese nombre.")
     if (panel === "edit") api.update(value, n, color)
-    else onChange(api.create(n, color))
+    else onChange(api.create(n, color, personal))
     fold()
   }
 
@@ -216,7 +220,7 @@ function KindPicker({ value, onChange, api, startOpen }: { value: string; onChan
       {panel && (
         <div className="space-y-3 border-t bg-muted/40 p-3">
           <p className="text-sm font-medium">{panel === "new" ? "Nuevo tipo de evento" : "Editar tipo"}</p>
-          <Input value={name} onChange={(e) => { setName(e.target.value); setError("") }} maxLength={20} autoFocus={autoFocusText()} placeholder="Laboratorio, Asesoría, Quiz…" aria-label="Nombre del tipo" aria-invalid={Boolean(error)}
+          <Input value={name} onChange={(e) => { setName(e.target.value); setError("") }} maxLength={20} autoFocus={autoFocusText()} placeholder={personal ? "Familia, Médico, Concierto…" : "Laboratorio, Asesoría, Quiz…"} aria-label="Nombre del tipo" aria-invalid={Boolean(error)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); apply() } }} />
           {error && <p className="-mt-1.5 text-sm text-destructive">{error}</p>}
           <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-2">
@@ -230,9 +234,9 @@ function KindPicker({ value, onChange, api, startOpen }: { value: string; onChan
           </div>
           {confirming ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-auto text-sm text-muted-foreground">Sus eventos pasan a «Actividad».</span>
+              <span className="mr-auto text-sm text-muted-foreground">Sus eventos pasan a «{personal ? "Personal" : "Actividad"}».</span>
               <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(false)}>Cancelar</Button>
-              <Button type="button" size="sm" variant="destructive" onClick={() => { api.remove(value); onChange("actividad"); fold() }}>Eliminar tipo</Button>
+              <Button type="button" size="sm" variant="destructive" onClick={() => { api.remove(value); onChange(personal ? "personal" : "actividad"); fold() }}>Eliminar tipo</Button>
             </div>
           ) : (
             <div className="flex items-center gap-2">
@@ -269,33 +273,42 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind,  onSa
   const [title, setTitle] = useState(initial?.title ?? "")
   const [date, setDate] = useState(initial?.date ?? defaultDate ?? ymd(new Date()))
   const [time, setTime] = useState(initial?.time ?? "")
+  const [end, setEnd] = useState(initial?.end ?? "")
+  const [endOpen, setEndOpen] = useState(!!initial?.end) // la hora de fin es opcional: se despliega si la quieres
   const [kind, setKind] = useState<string>(initial?.kind ?? defaultKind ?? "examen")
+  // De la U o personal: lo personal no lleva materia, ni nota, ni «solo / en grupo»
+  const [personal, setPersonal] = useState(!!findKind(kindsApi.kinds, initial?.kind ?? defaultKind ?? "examen").personal)
+  const changeArea = (p: boolean) => { if (p === personal) return; setPersonal(p); setKind(p ? "personal" : "examen") }
   const [group, setGroup] = useState<Exam["group"]>(initial?.group ?? "individual")
   const [weight, setWeight] = useState(initial?.weight ? String(initial.weight) : "")
   const [notes, setNotes] = useState(initial?.notes ?? "")
   const [tried, setTried] = useState(false)
   const { settings } = useSettings()
 
-  const snap = JSON.stringify([subjectId, title.trim(), date, time, kind, group, weight.trim(), notes.trim()])
+  const snap = JSON.stringify([subjectId, title.trim(), date, time, end, kind, group, weight.trim(), notes.trim()])
   const [initialSnap] = useState(snap)
   useDirty(snap !== initialSnap)
 
   const w = weight.trim() === "" ? 0 : Number(weight.replace(",", "."))
   const weightBad = Number.isNaN(w) || w < 0 || w > 100
   const dateBad = !date
-  const subjectBad = subjectId !== "" && !getSubject(subjects, subjectId)
+  const subjectBad = !personal && subjectId !== "" && !getSubject(subjects, subjectId)
+  const endBad = !!time && !!end && end <= time
+  const noGrade = personal || kind === "reunion" // ni lo personal ni una reunión valen nota
 
   function submit(ev: React.FormEvent) {
     ev.preventDefault()
     setTried(true)
-    if (weightBad && kind !== "reunion") return
-    if (dateBad || subjectBad) return
+    if (weightBad && !noGrade) return
+    if (dateBad || subjectBad || endBad) return
     onSave({
       id: initial?.id,
-      subjectId, date, kind, group,
-      weight: kind === "reunion" ? 0 : w, // una reunión no vale nota
+      subjectId: personal ? "" : subjectId, date, kind,
+      group: personal ? "individual" : group,
+      weight: noGrade ? 0 : w,
       title: title.trim() || undefined,
       time: time || undefined,
+      end: time && end ? end : undefined,
       notes: notes.trim() || undefined,
     })
   }
@@ -304,15 +317,22 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind,  onSa
   const sub = getSubject(subjects, subjectId)
   return (
     <form onSubmit={submit} className="space-y-4">
+      {/* Primero, de qué es: cambia lo que se pregunta abajo */}
+      <Seg label="Es algo" value={personal ? "personal" : "u"} onChange={(v) => changeArea(v === "personal")} options={[
+        { value: "u", label: "De la U", icon: GraduationCap },
+        { value: "personal", label: "Personal", icon: Coffee },
+      ]} />
       {/* Lo esencial, en una sola tarjeta: qué es, de qué materia y cuándo */}
       <FieldGroup>
-        <KindPicker value={kind} onChange={setKind} api={kindsApi} startOpen={!initial && !defaultKind} />
+        <KindPicker key={personal ? "p" : "u"} value={kind} onChange={setKind} api={kindsApi} personal={personal} startOpen={!initial && !defaultKind} />
         <FieldRow icon={<Type />}>
           <Input id="exam-title" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Título" placeholder={`Título, p. ej. «${TITLE_EXAMPLE[kind] ?? findKind(kindsApi.kinds, kind).name}»`} maxLength={60} className={BARE} />
         </FieldRow>
-        <FieldRow icon={sub ? <span className="size-3.5 rounded-full" style={{ backgroundColor: sub.bg, boxShadow: `0 0 0 1.5px ${sub.border}` }} /> : <BookOpen />}>
-          <SubjectPicker bare id="exam-subject" subjects={subjects} value={subjectId} onChange={setSubjectId} invalid={tried && subjectBad} noneLabel="Sin materia" />
-        </FieldRow>
+        {!personal && (
+          <FieldRow icon={sub ? <span className="size-3.5 rounded-full" style={{ backgroundColor: sub.bg, boxShadow: `0 0 0 1.5px ${sub.border}` }} /> : <BookOpen />}>
+            <SubjectPicker bare id="exam-subject" subjects={subjects} value={subjectId} onChange={setSubjectId} invalid={tried && subjectBad} noneLabel="Sin materia" />
+          </FieldRow>
+        )}
         {/* La fecha se ve en palabras («Viernes · 11 dic»); tocar la fila abre el calendario del sistema */}
         <FieldRow icon={<CalendarDays />} label="Fecha" htmlFor="exam-date" className="cursor-pointer">
           <span className={cn("block truncate text-right font-medium", tried && dateBad && "text-destructive")}>{when ? `${when.title} · ${when.sub}` : "Elige una fecha"}</span>
@@ -322,19 +342,33 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind,  onSa
         </FieldRow>
         <FieldRow icon={<Clock />} label="Hora" htmlFor="exam-time">
           <ClockField id="exam-time" value={time ? timeToMinutes(time) : null} onChange={(m) => setTime(minutesToTime(m))}
-            label={(m) => minutesToLabel(m, settings.timeFormat)} empty={{ text: "Sin hora", onClear: () => setTime("") }} />
+            label={(m) => minutesToLabel(m, settings.timeFormat)} empty={{ text: "Sin hora", onClear: () => { setTime(""); setEnd(""); setEndOpen(false) } }} />
         </FieldRow>
+        {time && (endOpen ? (
+          <FieldRow icon={<span aria-hidden />} label="Termina" htmlFor="exam-end">
+            <ClockField id="exam-end" value={end ? timeToMinutes(end) : null} onChange={(m) => setEnd(minutesToTime(m))}
+              label={(m) => minutesToLabel(m, settings.timeFormat)} empty={{ text: "Sin hora de fin", onClear: () => { setEnd(""); setEndOpen(false) } }} />
+          </FieldRow>
+        ) : (
+          <button type="button" onClick={() => { setEndOpen(true); setEnd(minutesToTime(Math.min(timeToMinutes(time) + 60, 23 * 60 + 59))) }}
+            className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm font-medium text-brand transition-colors hover:bg-muted/50">
+            <span aria-hidden className="grid w-5 shrink-0 place-items-center"><Plus className="size-4" /></span>Hora de fin
+          </button>
+        ))}
       </FieldGroup>
+      {tried && endBad && <p role="alert" className="-mt-2 px-1 text-sm text-destructive">La hora de fin va después de la de inicio.</p>}
 
       {/* Cómo se hace, cuánto vale y notas: a la vista, sin pasos extra */}
       <FieldGroup>
+          {!personal && (
           <FieldRow icon={group === "grupal" ? <Users /> : <User />} label="Se hace">
             <Seg label="Se hace" value={group} onChange={setGroup} options={[
               { value: "individual", label: "Solo", icon: User },
               { value: "grupal", label: "En grupo", icon: Users },
             ]} />
           </FieldRow>
-          {kind !== "reunion" && (
+          )}
+          {!noGrade && (
             <FieldRow icon={<Percent />} label="Vale" htmlFor="exam-weight">
               <span className="flex items-center gap-1.5">
                 <Input id="exam-weight" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="0" inputMode="decimal" aria-invalid={tried && weightBad} aria-describedby="exam-weight-hint"
@@ -348,7 +382,7 @@ function ExamForm({ subjects, kindsApi, initial, defaultDate, defaultKind,  onSa
           )}
           <FieldRow icon={<StickyNote />} className="items-start [&>span:first-child]:mt-4">
             <textarea id="exam-note" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} aria-label="Notas o temas"
-              placeholder="Notas: temas, materiales, salón, enlace…" className="w-full resize-none bg-transparent py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:shadow-none" />
+              placeholder={personal ? "Notas: lugar, con quién, qué llevar…" : "Notas: temas, materiales, salón, enlace…"} className="w-full resize-none bg-transparent py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:shadow-none" />
           </FieldRow>
         </FieldGroup>
 
@@ -390,6 +424,7 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
   const Icon = KIND_ICON[kind.id] ?? Tag
   const title = exam.title || subject?.name || kind.name
   const time = exam.time ? minutesToLabel(timeToMinutes(exam.time), settings.timeFormat) : ""
+  const end = exam.time && exam.end ? minutesToLabel(timeToMinutes(exam.end), settings.timeFormat) : ""
   const what = exam.plan ? exam.plan.who : [kind.name, exam.title && subject ? subject.name : ""].filter(Boolean).join(" · ")
   // en el celular la tarjeta es corta: el grupo y el valor se ven al abrir el evento
   const extras = exam.plan ? [] : [exam.group === "grupal" ? "En grupo" : "", exam.weight > 0 ? `vale ${exam.weight} %` : ""].filter(Boolean)
@@ -400,9 +435,9 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
     <div className={cn("flex [contain-intrinsic-block-size:auto_4.65rem] [content-visibility:auto] bg-card transition-opacity sm:overflow-hidden sm:rounded-xl sm:border sm:shadow-[var(--card-shadow)]", exam.done && "opacity-75")}>
       <button type="button" onClick={onEdit} data-ver={exam.id} aria-label={`${exam.plan ? "Ver plan" : "Editar"}: ${title}${overdue ? " (atrasado)" : ""}`}
         className="lift relative flex min-w-0 flex-1 items-stretch gap-3 py-3 pl-3 pr-1 text-left lg:gap-4 lg:pl-4">
-        <span className="flex w-12 shrink-0 justify-center pt-0.5 whitespace-nowrap max-sm:hidden lg:w-14 h12:w-20">
+        <span className="flex w-12 shrink-0 flex-col items-center pt-0.5 whitespace-nowrap max-sm:hidden lg:w-14 h12:w-20">
           {time
-            ? <span className="num text-sm font-semibold">{time}</span>
+            ? <><span className="num text-sm font-semibold">{time}</span>{end && <span className="num text-xs text-muted-foreground">{end}</span>}</>
             : <span aria-hidden className="grid size-8 place-items-center rounded-md" style={{ background: tint(kind.color, 18), color: KIND_COLORS[kind.color] }}><Icon className="size-4" /></span>}
         </span>
         <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: subject?.border ?? KIND_COLORS[kind.color] }} />
@@ -411,7 +446,7 @@ function ExamCard({ exam, subject, kind, showDate, overdue, onToggleDone, onEdit
           <span className="mt-0.5 block text-sm text-muted-foreground">
             {overdue && <span className="text-destructive">venció el {fmtDate(dateOf(exam.date))} · </span>}
             {showDate && !overdue && <span className="text-foreground/80">{fmtDate(dateOf(exam.date))} · </span>}
-            {time && !overdue && <span className="num text-foreground/80 sm:hidden">{time} · </span>}
+            {time && !overdue && <span className="num text-foreground/80 sm:hidden">{end ? `${time}–${end}` : time} · </span>}
             {what}
             {extras.length > 0 && <span className="max-sm:hidden"> · {extras.join(" · ")}</span>}
             {exam.notes?.trim() && <StickyNote className="ml-1.5 inline size-3.5 -translate-y-px" aria-label="Tiene notas" />}
@@ -707,9 +742,12 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
   const kindsApi: KindsApi = {
     kinds,
     uses: savedExams.reduce<Record<string, number>>((n, e) => ({ ...n, [e.kind]: (n[e.kind] ?? 0) + 1 }), {}),
-    create: (name, color) => { const id = `k_${crypto.randomUUID().slice(0, 8)}`; setKinds((p) => [...p, { id, name, color }]); return id },
+    create: (name, color, personal) => { const id = `k_${crypto.randomUUID().slice(0, 8)}`; setKinds((p) => [...p, { id, name, color, ...(personal && { personal }) }]); return id },
     update: (id, name, color) => setKinds((p) => p.map((k) => (k.id === id ? { ...k, name, color } : k))),
-    remove: (id) => { setKinds((p) => p.filter((k) => k.id !== id)); setExams((p) => p.map((e) => (e.kind === id ? { ...e, kind: "actividad" } : e))) },
+    remove: (id) => {
+      const to = findKind(kinds, id).personal ? "personal" : "actividad"
+      setKinds((p) => p.filter((k) => k.id !== id)); setExams((p) => p.map((e) => (e.kind === id ? { ...e, kind: to } : e)))
+    },
   }
   /** Borra un evento y deja deshacerlo unos segundos. */
   function remove(exam: Exam) {
@@ -816,7 +854,7 @@ export function ExamenesTab({ subjects, exams: savedExams, setExams, plans, onOp
     const subject = getSubject(subjects, e.subjectId)
     const kind = findKind(kinds, e.kind)
     return {
-      uid: e.id, date: e.date, startMin: e.time ? timeToMinutes(e.time) : undefined, alarm: true,
+      uid: e.id, date: e.date, startMin: e.time ? timeToMinutes(e.time) : undefined, endMin: e.time && e.end ? timeToMinutes(e.end) : undefined, alarm: true,
       title: e.title ? (subject ? `${e.title} (${subject.name})` : e.title) : `${kind.name}${subject ? ` · ${subject.name}` : ""}`,
       description: [e.weight > 0 ? `Vale ${e.weight}%` : "", e.group === "grupal" ? "Trabajo en grupo" : "", e.notes?.trim() ?? ""].filter(Boolean).join("\n") || undefined,
     }

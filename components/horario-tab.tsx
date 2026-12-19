@@ -2,7 +2,6 @@
 
 import { clockParts, useClock } from "@/lib/use-clock"
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
-import { Seg } from "@/components/ui/seg"
 import { Plus, CalendarPlus, FileText, Share, FileUp, CalendarCog, ArrowLeft, RotateCcw, Share2, AlertTriangle, Ticket, ChevronRight } from "lucide-react"
 import { ArmarHorario, type PlanPick } from "./armar-horario"
 import { pickDefaultColor } from "./materias-tab"
@@ -147,8 +146,10 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
   const todayIdx = plano ? -1 : realTodayIdx // a secas no hay «hoy»: no son clases de esta semana
   const conAgenda = vac && !plano // la semana de vacaciones: en la cuadrícula va lo de la agenda
   const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+  // sin hora de fin, un evento ocupa una hora
+  const evEnd = (e: Exam) => (e.end && e.end > e.time! ? toMin(e.end) : Math.min(toMin(e.time!) + 60, 24 * 60))
   const eventEnd = conAgenda && week
-    ? Math.max(0, ...exams.filter((e) => e.time && e.date >= week.monday && e.date <= addDays(week.monday, 6)).map((e) => toMin(e.time!) + 60))
+    ? Math.max(0, ...exams.filter((e) => e.time && e.date >= week.monday && e.date <= addDays(week.monday, 6)).map((e) => evEnd(e)))
     : 0
   const shown = useMemo(() => classes.filter((c) => clasesEl(c.day)), [classes, week, conHorario, sem]) // eslint-disable-line react-hooks/exhaustive-deps
   const plansOn = (d: number) => (plano ? [] : week?.plans.filter((p) => p.day === d) ?? [])
@@ -366,23 +367,57 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
     )
   }
 
-  /** En vacaciones, lo de la agenda en la cuadrícula: a su hora (1 h de alto) o, sin hora, arriba del día. Lleva a la Agenda. */
-  function eventBlocks(d: number, tight = false) {
-    if (!conAgenda) return null
-    let sinHora = 0
-    return eventsOn(d).map((e) => {
-      const t = e.time ? toMin(e.time) : null, k = findKind(kinds, e.kind)
-      const name = e.title || getSubject(subjects, e.subjectId)?.name || k.name
-      return (
-        <button key={e.id} type="button" onClick={(ev) => { ev.stopPropagation(); onNavigate("examenes", e.id) }}
-          aria-label={`${k.name}: ${name}${e.time ? `, a las ${timeLabel(t!)}` : ""}`} title={`${name} · ${k.name}${e.time ? ` · ${timeLabel(t!)}` : ""}`}
-          className={cn("absolute inset-x-0.5 z-[6] flex animate-scale-in items-start gap-1.5 overflow-hidden rounded-md border bg-background text-left text-xs leading-tight transition-[filter] hover:z-20 hover:brightness-125", tight ? "px-1 py-1" : "px-2 py-1.5", e.done && "opacity-60")}
-          style={{ top: t === null ? minutesToPx(gridStartMin) + 2 + 26 * sinHora++ : minutesToPx(t) + 1, height: t === null ? 24 : Math.max(PX_PER_HOUR - 3, 28) }}>
-          {!tight && <span aria-hidden className="mt-1 size-2 shrink-0 rounded-full" style={{ background: KIND_COLORS[k.color] }} />}
-          <span className={cn("min-w-0 font-semibold [overflow-wrap:anywhere]", t !== null && PX_PER_HOUR >= 47 ? "line-clamp-2" : "line-clamp-1")}>{name}</span>
-        </button>
-      )
-    })
+  /** En vacaciones, lo de la agenda con hora, como bloques: el mismo estilo de una clase, con el color de su materia o de su tipo. */
+  const timedOn = (d: number) => (conAgenda ? eventsOn(d).filter((e) => e.time).map((e) => ({ id: `e:${e.id}`, startTime: toMin(e.time!), endTime: evEnd(e), e })) : [])
+  // lo que no tiene hora va arriba, en «Todo el día», no en la fila de las 6
+  const untimedOn = (d: number) => (conAgenda ? eventsOn(d).filter((e) => !e.time) : [])
+  const allDay = conAgenda && days.some((d) => untimedOn(d).length > 0)
+  function eventLook(e: Exam) {
+    const sub = getSubject(subjects, e.subjectId), k = findKind(kinds, e.kind)
+    return {
+      k, name: e.title || sub?.name || k.name,
+      cls: sub ? "subject-fill" : "text-foreground",
+      style: sub ? subjectVars(sub) : { background: `color-mix(in oklab, ${KIND_COLORS[k.color]} 20%, var(--card))`, borderColor: KIND_COLORS[k.color] },
+    }
+  }
+  function eventBlock(t: ReturnType<typeof timedOn>[number], pos = { col: 0, cols: 1 }, delay = 0, tight = false) {
+    const { e } = t, { k, name, cls, style } = eventLook(e)
+    const h = Math.max(durationPx(t.startTime, t.endTime) - 3, tight ? 20 : 28), gap = tight ? 2 : 4
+    const narrow = tight || pos.cols > 1
+    const time = `${timeLabel(t.startTime)}–${timeLabel(t.endTime)}`
+    return (
+      <button key={t.id} type="button" onClick={(ev) => { ev.stopPropagation(); onNavigate("examenes", e.id) }}
+        aria-label={`${k.name}: ${name}, de ${timeLabel(t.startTime)} a ${timeLabel(t.endTime)}${e.done ? ", hecho" : ""}`} title={`${name} · ${k.name} · ${time}`}
+        className={cn("absolute z-[6] animate-scale-in overflow-hidden rounded-md border text-left text-xs leading-tight transition-[filter,scale] duration-200 hover:z-20 hover:brightness-110",
+          tight ? "hyphens-none px-1 py-1 [overflow-wrap:anywhere]" : narrow ? "hyphens-auto px-1.5 py-1 [overflow-wrap:anywhere]" : "px-2 py-1.5", cls, e.done && "opacity-60")}
+        style={{ ...style, top: minutesToPx(t.startTime) + 1, height: h, animationDelay: `${delay}ms`, left: `calc(${pos.col} * (100% - ${gap * 2}px) / ${pos.cols} + ${gap}px)`, width: `calc((100% - ${gap * 2}px) / ${pos.cols} - 2px)` }}>
+        <span className="block font-semibold" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.max(1, Math.floor((h - 8) / 16) - (!narrow && h >= 44 ? 1 : 0)), overflow: "hidden" }}>{tight ? shortName(name, 6) : name}</span>
+        {!narrow && h >= 44 && <span className="mt-0.5 block truncate tabular-nums opacity-80">{time}</span>}
+        {!narrow && h >= 64 && <span className="block truncate opacity-80">{k.name}</span>}
+      </button>
+    )
+  }
+  /** Fila «Todo el día»: lo que no tiene hora, como chips del mismo color, bajo los días. */
+  function allDayRow(tight: boolean) {
+    if (!allDay) return null
+    return (
+      <div className="flex border-t">
+        <div className={cn("flex shrink-0 items-start justify-end pt-1.5 text-muted-foreground", tight ? "w-8 pr-1 text-[10px] leading-tight" : "w-[4.5rem] pr-3 text-xs")}>{tight ? "" : "Todo el día"}</div>
+        {days.map((d) => (
+          <div key={d} className={cn("min-w-0 flex-1 space-y-1 border-l border-border/70 py-1", tight ? "px-0.5" : "px-1")}>
+            {untimedOn(d).map((e) => {
+              const { k, name, cls, style } = eventLook(e)
+              return (
+                <button key={e.id} type="button" onClick={() => onNavigate("examenes", e.id)} aria-label={`${k.name}: ${name}, todo el día${e.done ? ", hecho" : ""}`} title={`${name} · ${k.name}`}
+                  className={cn("block w-full truncate rounded-md border text-left text-xs font-semibold transition-[filter] hover:brightness-110", tight ? "px-1 py-0.5" : "px-2 py-1", cls, e.done && "line-through opacity-60")} style={style}>
+                  {name}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+    )
   }
 
   /** Abre el diálogo de impresión con solo el horario (ahí eliges "Guardar como PDF"). */
@@ -496,7 +531,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
       {/* Cabecera */}
       <header className={cn("flex items-end justify-between gap-3 max-sm:gap-0", view !== "semana" && "max-md:sr-only")}>
         <div className="min-w-0">
-          <h2 className={cn("text-xl font-semibold tracking-tight", "max-lg:sr-only")}>{view === "semana" ? (conAgenda ? "Tu semana" : "Mi horario") : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
+          <h2 className={cn("text-xl font-semibold tracking-tight", "max-lg:sr-only")}>{view === "semana" ? (conAgenda ? "Tu agenda" : "Mi horario") : view === "materias" ? "Mis materias" : "Mis profesores"}</h2>
           {/* en Materias la cuenta ya es el título de la lista */}
           <p className={cn("hidden tabular-nums text-muted-foreground", view !== "materias" && "md:block")}>
             {view === "profesores"
@@ -643,20 +678,19 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
         </div>
       )}
 
-      {/* Vacaciones: qué se está viendo y cómo pasar a lo otro, con las mismas dos palabras que en Ajustes */}
+      {/* Vacaciones: qué se está viendo y un enlace a lo otro. Un enlace y no otra fila de botones: junto a «Día / Semana» se confundían */}
       {classes.length > 0 && vac && sem && (
-        <section aria-label="Vacaciones" className="mb-3 space-y-3 rounded-xl border bg-card p-4 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            {/* las fechas son tocables (en el computador ya están bajo el título) */}
-            <p className="min-w-0 text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">Estás de vacaciones.</span> <span className="md:hidden">Clases: {fechasLink}</span>
-            </p>
-            <div className="w-full sm:w-auto">
-              <Seg label="Qué ver" value={plano ? "horario" : "agenda"} onChange={setModo} options={[{ value: "agenda", label: "Tu semana" }, { value: "horario", label: "Tus clases" }]} />
-            </div>
-          </div>
+        <section aria-label="Vacaciones" className="mb-3 rounded-xl border bg-card px-4 pt-3 sm:px-5">
+          {/* las fechas son tocables (en el computador ya están bajo el título) */}
+          <p className="min-w-0 text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">{plano ? "Tu horario de clases." : "Estás de vacaciones."}</span> <span className="md:hidden">Clases: {fechasLink}</span>
+          </p>
+          <button type="button" onClick={() => setModo(plano ? "agenda" : "horario")} className="flex min-h-11 w-full items-center gap-2 text-start text-sm font-medium text-brand">
+            <span className="min-w-0 flex-1">{plano ? "Volver a tu agenda" : "Ver tu horario de clases"}</span>
+            <ChevronRight aria-hidden className="size-4 shrink-0" />
+          </button>
           {sem.hasta && today! > sem.hasta && (
-            <button type="button" onClick={onNuevoSemestre} className="flex min-h-11 w-full items-center gap-2 border-t pt-3 text-start text-sm">
+            <button type="button" onClick={onNuevoSemestre} className="flex min-h-11 w-full items-center gap-2 border-t py-2 text-start text-sm">
               <span className="min-w-0 flex-1"><span className="font-medium">¿Ya viene el próximo semestre?</span> <span className="text-muted-foreground">Empieza {nextSemesterName(sem.name)}; tus planes personales pasan contigo.</span></span>
               <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             </button>
@@ -697,7 +731,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                   </button>
                 )
               })}
-            </div> : (
+            </div> : !vac && (
               <p className="tabular-nums text-muted-foreground" aria-live="polite">{conAgenda ? <>Vacaciones · clases del {fechasLink}</> : <>{plural(classes.length, "clase", "clases")} · {hoursText(totalHours)}{" "}h por semana · {fechasLink}</>}</p>
             )}
 
@@ -705,7 +739,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
               onTouchStart={mobileView === "lista" ? handleTouchStart : undefined} onTouchEnd={mobileView === "lista" ? handleTouchEnd : undefined}>
               {mobileView === "lista" ? (
                 <HorarioDia day={day} date={weekDates?.[day]} now={day === todayIdx ? nowMin : null} classes={classesForDay(day)} plans={plansOn(day)} events={eventsOn(day)}
-                  subjects={subjects} kindName={(id) => findKind(kinds, id).name} clashes={clashes} teacherOf={teacherOf} timeLabel={timeLabel} durText={durText}
+                  subjects={subjects} kindName={(id) => findKind(kinds, id).name} kindColor={(id) => KIND_COLORS[findKind(kinds, id).color]} clashes={clashes} teacherOf={teacherOf} timeLabel={timeLabel} durText={durText}
                   next={[1, 2, 3, 4, 5, 6].flatMap((n) => classesForDay((day + n) % 7))[0]}
                   onClass={openEdit} onPlan={onOpenPlan} onEvent={(e) => onNavigate("examenes", e.id)} onDay={pickDay}
                   {...(conAgenda ? { onNew: () => {}, newLabel: "", resumen: vacResumen(eventsOn(day).length) } : { onNew: () => openNew() })} />
@@ -723,7 +757,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       </button>
                     ))}
                   </div>
-                  <div className="flex" style={{ height: gridHeight }}>
+                  {allDayRow(true)}
+                  <div className={cn("flex", allDay && "border-t")} style={{ height: gridHeight }}>
                     <div className="relative w-8 shrink-0">
                       {hours.map((h) => (
                         <span key={h} className="num absolute right-1.5 text-xs text-muted-foreground" style={{ top: minutesToPx(h * 60) - 8 }}>
@@ -732,8 +767,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       ))}
                     </div>
                     {days.map((d) => {
-                      const list = classesForDay(d), withFriends = plansOn(d)
-                      const cols = clashColumns([...list, ...withFriends])
+                      const list = classesForDay(d), withFriends = plansOn(d), timed = timedOn(d)
+                      const cols = clashColumns([...list, ...withFriends, ...timed])
                       return (
                         <div key={d} className="relative min-w-0 flex-1 border-l border-border/70">
                           {d === todayIdx && <div aria-hidden className="pointer-events-none absolute inset-0 bg-foreground/[0.04]" />}
@@ -743,7 +778,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                           {nowLine(d)}
                           {list.map((c, i) => block(c, true, cols.get(c.id), Math.min(d * 40 + i * 30, 320), true))}
                           {withFriends.map((p) => planBlock(p, cols.get(p.id), Math.min(d * 40 + 60, 320), true))}
-                          {eventBlocks(d, true)}
+                          {timed.map((t, i) => eventBlock(t, cols.get(t.id), Math.min(d * 40 + i * 30, 320), true))}
                         </div>
                       )
                     })}
@@ -771,6 +806,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                 ))}
               </div>
 
+              {allDayRow(false)}
               {/* Cuadrícula */}
               <div className="flex overflow-hidden border-t" style={{ height: gridHeight }}>
                 <div className="relative w-[4.5rem] shrink-0">
@@ -791,8 +827,8 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                 </div>
 
                 {days.map((d) => {
-                  const list = classesForDay(d), withFriends = plansOn(d)
-                  const cols = clashColumns([...list, ...withFriends])
+                  const list = classesForDay(d), withFriends = plansOn(d), timed = timedOn(d)
+                  const cols = clashColumns([...list, ...withFriends, ...timed])
                   return (
                     <div
                       key={d}
@@ -819,7 +855,7 @@ export function HorarioTab({ subjects, setSubjects, classes, setClasses, setGrad
                       )}
                       {list.map((c, i) => block(c, false, cols.get(c.id), Math.min(d * 45 + i * 30, 360)))}
                       {withFriends.map((p) => planBlock(p, cols.get(p.id), Math.min(d * 45 + 60, 360)))}
-                      {eventBlocks(d)}
+                      {timed.map((t, i) => eventBlock(t, cols.get(t.id), Math.min(d * 45 + i * 30, 360)))}
                     </div>
                   )
                 })}

@@ -157,6 +157,7 @@ export type Exam = {
   notes?: string
   title?: string  // ej: "Parcial 1"
   time?: string   // "HH:MM"
+  end?: string    // "HH:MM" hora de fin (opcional; sin ella dura una hora en el calendario)
   done?: boolean  // ya lo presenté / ya lo entregué
 }
 
@@ -172,7 +173,8 @@ export const KIND_COLORS = {
 } as const
 export type KindColor = keyof typeof KIND_COLORS
 
-export type EventKind = { id: string; name: string; color: KindColor; builtin?: boolean }
+/** personal = lo de fuera de la universidad: no va con materia ni vale nota */
+export type EventKind = { id: string; name: string; color: KindColor; builtin?: boolean; personal?: boolean }
 
 export const BUILTIN_KINDS: EventKind[] = [
   { id: "examen", name: "Examen", color: "rose", builtin: true },
@@ -181,8 +183,14 @@ export const BUILTIN_KINDS: EventKind[] = [
   { id: "entrega", name: "Entrega", color: "orange", builtin: true },
   { id: "reunion", name: "Reunión", color: "sky", builtin: true },
   { id: "actividad", name: "Actividad", color: "emerald", builtin: true },
-  // lo de fuera de la universidad: citas, salidas, viajes, cumpleaños (también en vacaciones)
-  { id: "personal", name: "Personal", color: "slate", builtin: true },
+  // lo de fuera de la universidad (también en vacaciones): sin materia ni nota
+  { id: "personal", name: "Personal", color: "slate", builtin: true, personal: true },
+  { id: "cita", name: "Cita", color: "sky", builtin: true, personal: true },
+  { id: "salida", name: "Salida", color: "emerald", builtin: true, personal: true },
+  { id: "viaje", name: "Viaje", color: "indigo", builtin: true, personal: true },
+  { id: "cumple", name: "Cumpleaños", color: "rose", builtin: true, personal: true },
+  { id: "trabajo", name: "Trabajo", color: "amber", builtin: true, personal: true },
+  { id: "deporte", name: "Deporte", color: "orange", builtin: true, personal: true },
 ]
 
 export const kindsFromConfigs = (c: Record<string, SubjectConfig>): EventKind[] => c[KINDS_KEY]?.kinds ?? []
@@ -210,7 +218,8 @@ export function resolveDone(exams: Exam[], mode: "auto" | "eventos" | "manual", 
   if (mode === "manual") return exams
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
   const nowMin = now.getHours() * 60 + now.getMinutes()
-  const passed = (e: Exam) => e.date < today || (e.date === today && !!e.time && Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3, 5)) <= nowMin)
+  // con hora de fin, pasa cuando termina
+  const passed = (e: Exam, t = e.end && e.time && e.end > e.time ? e.end : e.time) => e.date < today || (e.date === today && !!t && Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) <= nowMin)
   return exams.map((e) => (e.done === undefined && passed(e) && (mode === "auto" || !TODO_KINDS.includes(e.kind)) ? { ...e, done: true } : e))
 }
 

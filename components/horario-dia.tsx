@@ -23,6 +23,8 @@ type Props = {
   events: Exam[]
   subjects: Subject[]
   kindName: (id: string) => string
+  /** Color del tipo de evento (sin materia) */
+  kindColor?: (id: string) => string
   clashes: Map<string, ClassSession[]>
   teacherOf: (c: ClassSession) => string | undefined
   timeLabel: (minutes: number) => string
@@ -44,7 +46,7 @@ type Props = {
  * El día en el celular, como una línea de tiempo: la hora a la izquierda y cada clase en su bloque de color.
  * Lo que ya pasó se encoge, la clase de ahora crece (con su barra y lo que falta) y los ratos libres dicen cuánto duran.
  */
-export function HorarioDia({ day, date, now, classes, plans, events, subjects, kindName, clashes, teacherOf, timeLabel, durText, next, onClass, onPlan, onEvent, onNew, newLabel = "Agregar una clase este día", resumen, onDay }: Props) {
+export function HorarioDia({ day, date, now, classes, plans, events, subjects, kindName, kindColor, clashes, teacherOf, timeLabel, durText, next, onClass, onPlan, onEvent, onNew, newLabel = "Agregar una clase este día", resumen, onDay }: Props) {
   const line = lineaDelDia(classes, plans, events, now)
 
   /** La hora en el margen: «10:00» y debajo «AM». */
@@ -63,12 +65,14 @@ export function HorarioDia({ day, date, now, classes, plans, events, subjects, k
 
   const eventCard = (e: Exam) => {
     const s = getSubject(subjects, e.subjectId), title = e.title || s?.name || kindName(e.kind)
+    const end = e.time && e.end && e.end > e.time ? `Hasta las ${timeLabel(minutosDe(e.end)!)}` : ""
     return (
       <button key={e.id} type="button" onClick={() => onEvent(e)} className="lift flex min-h-12 w-full items-center gap-2.5 rounded-lg border bg-card px-3 py-2 text-left">
-        {e.done ? <Check aria-hidden className="size-4 shrink-0 text-success" /> : <ClipboardList aria-hidden className="size-4 shrink-0 text-brand" />}
+        {/* el color de su materia o de su tipo, como en la semana */}
+        {e.done ? <Check aria-hidden className="size-4 shrink-0 text-success" /> : <ClipboardList aria-hidden className="size-4 shrink-0" style={{ color: s?.border ?? kindColor?.(e.kind) ?? "var(--brand)" }} />}
         <span className="min-w-0 flex-1">
           <span className={cn("line-clamp-2 font-medium", e.done && "text-muted-foreground")}>{title}</span>
-          <span className="block truncate text-xs text-muted-foreground">{[e.done && "Hecho", kindName(e.kind), s && s.name !== title && s.name].filter(Boolean).join(" · ")}</span>
+          <span className="block truncate text-xs text-muted-foreground">{[e.done && "Hecho", end, kindName(e.kind), s && s.name !== title && s.name].filter(Boolean).join(" · ")}</span>
         </span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </button>
