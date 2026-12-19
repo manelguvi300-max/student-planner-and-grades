@@ -66,4 +66,40 @@ assert.deepEqual(sum.map((x: { groups: { ses: { d: number }[] }[] }) => x.groups
 // 7. un PDF que el lector de siempre ya entiende se sigue leyendo con ese
 const items = [days.map(({ t, x0, x1, y, h }) => ({ t, x0, x1, y, h }))]
 assert.deepEqual(parsePdf(items), parseSchedule(items))
+// 8. horario armado de un portal (semana con fichas): las horas las da la fila, el día la columna; columnas de ancho distinto
+// (sábado y domingo angostos, a veces sin título legible o con la fecha: «Lun 1/02»), y fichas con fecha, código, dirección y docente
+const portal = (heads: [string, number][], sat = true, labelAt = 25) => {
+  const w: W[] = [], put = (t: string, px: number, py: number) => w.push({ t, x0: px * 0.8, x1: (px + t.length * 6.2) * 0.8, y: 1000 - py * 0.8, h: 9, q: 1 })
+  put("Hora", 60, 20); heads.forEach(([t, x]) => put(t, x, 20))
+  for (let h = 6; h <= 23; h++) put(`${h}:00`, 60, 50 + (h - 6) * 80 + labelAt)
+  const card = (x: number, h0: number, lines: string[], lh = 15) => lines.forEach((t, i) => put(t, x, 50 + (h0 - 6) * 80 + 8 + i * lh))
+  const robledo = ["ROBLEDO-CALLE 73 No. 76 A 354 - Vía al", "Volador"], frat = ["FRATERNIDAD MEDELLÍN-CALLE 54A N°", "30 01", "BLOQUE N"]
+  card(117, 14, ["01/02/2027 – 06/06/2027", "XRMB03", "MATEMÁTICAS BÁSICAS", ...robledo, "BLOQUE C", "Aula: 409", "Docente por asignar"])
+  card(863, 14, ["01/02/2027 – 06/06/2027", "XRMB03", "MATEMÁTICAS BÁSICAS", ...robledo, "BLOQUE C", "Aula: 409", "Docente por asignar"])
+  card(369, 18, ["01/02/2027 – 06/06/2027", "Alternante", "XRGV03", "GEOMETRÍA VECTORIAL Y", "ANALÍTICA", ...robledo, "BLOQUE Virtual", "Aula: TEAMS 64", "Docente: Ana Ruiz"])
+  card(1115, 18, ["01/02/2027 – 06/06/2027", "280202006", "PRINCIPIOS DE LEGISLACIÓN", "LABORAL", ...frat, "Aula: 201", "Docente por asignar"])
+  card(1115, 20, ["01/02/2027 – 06/06/2027", "280304005", "ORGANIZACIONES", ...frat, "Aula: 211", "Docente por asignar"])
+  if (sat) card(1374, 8, ["01/02/", "2027 –", "06/06/", "2027", "XRIN01", "INGLÉS I", "BLOQUE", "C", "Aula: 302"], 13)
+  return w
+}
+const WEEK: [string, number][] = [["Lunes", 214], ["Martes", 462], ["Miércoles", 700], ["Jueves", 955], ["Viernes", 1210], ["Sábado", 1380], ["Domingo", 1452]]
+const summary = (l: ReturnType<typeof parsePhotos>) => l.map((c: { code: string; name: string; groups: { ses: { d: number; s: number; e: number }[] }[] }) => `${c.code} ${c.name}: ${c.groups[0].ses.map((x) => `${x.d} ${x.s / 60}-${x.e / 60}`).join(", ")}`)
+const want = ["XRMB03 Matemáticas Básicas: 0 14-16, 3 14-16", "XRGV03 Geometría Vectorial y Analítica: 1 18-20", "280202006 Principios de Legislación Laboral: 4 18-20", "280304005 Organizaciones: 4 20-22", "XRIN01 Inglés I: 5 8-10"]
+for (const heads of [WEEK, WEEK.slice(0, 5), WEEK.map(([t, x], i): [string, number] => [`${t.slice(0, 3)} ${i + 1}/02`, x])]) {
+  assert.deepEqual(summary(parsePhotos([{ id: "s", words: portal(heads) }])).sort(), [...want].sort())
+  assert.deepEqual(summary(parsePdf([portal(heads).map(({ t, x0, x1, y, h }) => ({ t, x0, x1, y, h }))])).sort(), [...want].sort())
+}
+assert.deepEqual(summary(parsePhotos([{ id: "s", words: portal(WEEK, true, 2) }])).sort(), [...want].sort()) // la hora arriba de la fila
+assert.deepEqual(summary(parsePhotos([{ id: "s", words: portal(WEEK.slice(0, 5), false) }])).sort(), want.slice(0, 4).sort()) // sin sábado no se inventa
+const geo = parsePhotos([{ id: "s", words: portal(WEEK) }]).find((c: { code: string }) => c.code === "XRGV03")!.groups[0]
+assert.equal(geo.teacher, "Ana Ruiz")
+assert.equal(geo.ses[0].room, "BLOQUE Virtual, Aula TEAMS 64")
+assert.equal(parsePhotos([{ id: "s", words: portal(WEEK) }]).find((c: { code: string }) => c.code === "XRIN01")!.groups[0].ses[0].room, "BLOQUE C, Aula 302")
+
+// 9. semana clásica: nombre y salón por ficha, dos fichas pegadas en la misma columna
+const classic = sheet([
+  [["Hora", 0], ["Lunes", 60], ["Martes", 140], ["Miércoles", 220]],
+  [["7:00", 0], ["Cálculo", 60]], [["", 0], ["B-201", 60]], [["8:00", 0]], [], [["9:00", 0], ["Física", 60], ["Química", 140]], [["", 0], ["Lab 1", 60], ["C-3", 140]], [["10:00", 0]], [], [["11:00", 0]],
+].map((r) => r.filter(([t]) => t)) as [string, number][][])
+assert.deepEqual(summary(parsePhotos([{ id: "k", words: classic }])).map((t: string) => t.replace(/^\S+ /, "")).sort(), ["Cálculo: 0 7-8", "Física: 0 9-10", "Química: 1 9-10"])
 console.log("OK")

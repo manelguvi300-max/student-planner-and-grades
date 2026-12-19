@@ -96,6 +96,7 @@ const HEADS: [RegExp, Kind, number][] = [
 ]
 const HEAD_WORDS = ["codigo", "nombre", "asignatura", "materia", "curso", "grupo", "seccion", "docente", "profesor", "horario", "salon", "lugar", "aula", "modalidad", "creditos", "cupos", "inicio", "hasta", "desde", "paralelo", "departamento", "actividad", "facultad", "periodo"]
 function headKind(text: string): { kind: Kind; rank: number; d?: number } | null {
+  text = text.replace(/^(\p{L}{2,9}\.?),?\s+\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?$/u, "$1") // «Lun 1/02»: el día, sin la fecha
   if (text.length > 42 || clock(text).some((k) => k.s !== undefined)) return null
   // una letra mal leída («Asignatuna») se entiende igual
   const b = bare(fixCell(text.replace(/(?<=\p{L})[01](?=\p{L}|$)/gu, (c) => TO_LETTER[c]))).replace(/[*:()]/g, " ").replace(/\s+/g, " ").trim().replace(/\p{L}{5,}/gu, (w) => (HEAD_WORDS.includes(w) ? w : HEAD_WORDS.find((h) => h.length > 4 && edits(w, h) === 1) ?? w))
@@ -525,11 +526,65 @@ function hoursOf(list: { y: number; t: string }[]): Hour[] {
   return h.filter((x) => x.s >= 300 && x.e <= 1439 && x.e > x.s)
 }
 
+/** Dónde cortar entre dos columnas: donde menos texto atraviesa (si hay una raya de la tabla cerca, ahí). Las columnas no tienen
+ *  por qué medir lo mismo: muchos portales dejan angostos el sábado y el domingo. */
+function cutIn(cells: Cell[], vs: number[], a: number, b: number): number {
+  if (b <= a) return (a + b) / 2
+  const line = vs.filter((v) => v > a && v < b)
+  if (line.length) return line.reduce((p, q) => (Math.abs(q - (a + b) / 2) < Math.abs(p - (a + b) / 2) ? q : p))
+  let best = (a + b) / 2, n = Infinity
+  for (let x = a; x <= b; x += 1) { const k = cells.filter((c) => c.x0 < x && c.x1 > x).length; if (k < n || (k === n && Math.abs(x - (a + b) / 2) < Math.abs(best - (a + b) / 2))) { n = k; best = x } }
+  return best
+}
+
+const DATE_LINE = /\d{1,2}\/\d{1,2}\/\d{2,4}/
+const TAG = /^\W{0,3}(alternante|presencial|virtual|remot[oa]|h[ií]brid[oa]|semipresencial|sincr[oó]nic[oa]|asincr[oó]nic[oa])\W{0,3}$/i
+const TEACHER = /^(docente|profesor(a)?|instructor(a)?|tutor(a)?)\b\s*:?\s*/i
+const ROOM_WORD = /\b(aula|sal[oó]n|bloque|edificio|lab|laboratorio|auditorio|piso)\b/i
+const PLACE = /\b(calle|carrera|cra|cll|avenida|av|diagonal|transversal|v[ií]a|sede|campus|km|kil[oó]metro)\b|\bn[oº°]\.?\s*\d|#\s*\d/i
+/** Lo que trae la ficha de una clase, renglón por renglón: fechas y etiquetas («Alternante») se saltan, el código abre el nombre,
+ *  y la dirección, el bloque, el aula o el docente lo cierran. */
+function readCard(lines: string[]) {
+  let code = "", teacher = "", closed = false, place = false
+  const rooms: string[] = [], name: string[] = []
+  for (const t of lines.map((l) => l.trim()).filter(Boolean)) {
+    if ((DATE_LINE.test(t) && letters(t) < 4) || TAG.test(t)) continue
+    if (TEACHER.test(t)) { closed = true; place = false; if (!/por asignar|sin asignar|no asignad/i.test(t)) teacher = t.replace(TEACHER, ""); continue }
+    if (!code && !name.length && !/\s/.test(t) && looksCode(t)) { code = t; continue }
+    if (PLACE.test(t)) { closed = place = true; continue }
+    const kw = ROOM_WORD.test(t)
+    if (place && !kw) continue // la dirección sigue en el renglón de abajo («Volador», «30 01»)
+    place = false
+    if (ROOM.test(t)) { closed = true; rooms.push(t.replace(/\s*:\s*/g, " ")); continue }
+    if (rooms.length && t.length <= 3) { rooms[rooms.length - 1] += " " + t; continue } // «BLOQUE» / «C» en una columna angosta
+    if (!closed) name.push(t)
+  }
+  return { code, teacher, room: rooms.join(", "), name: unwrap(name) }
+}
+
 /** Las horas van en la primera columna y la materia dentro de cada celda. */
 function readWeek(page: PhotoPage, rows: Cell[][], head: Header, vs: number[]): PCourse[] {
-  const days = head.cols.filter((c) => c.d !== undefined), body = rows.flat().filter((c) => c.y < head.y - 1), wide = days[1].x - days[0].x, edge = (x: number) => vs.find((v) => Math.abs(v - x) < wide * 0.2) ?? x
-  const cuts = [edge(days[0].x - wide / 2), ...days.slice(1).map((d, i) => edge((days[i].x + d.x) / 2)), edge(days.at(-1)!.x + wide / 2)], left = Math.min(...body.map((c) => c.x0)) - 3
-  const bounds = days.map((d, i): Col => ({ ...d, a: cuts[i], b: cuts[i + 1] })), hourCol: Col = { kind: "time", rank: 0, x: (left + cuts[0]) / 2, x0: left, x1: cuts[0], a: left, b: cuts[0] }
+  const days = head.cols.filter((c) => c.d !== undefined && c.d < 6), body = rows.flat().filter((c) => c.y < head.y - 1), wide = days[1].x - days[0].x
+  const hoursAt = Math.min(...body.map((c) => c.x0)) - 3, inner = body.filter((c) => c.x0 > days[0].x0 - wide * 0.6)
+  const cuts = [cutIn(inner, vs, Math.max(hoursAt + 4, days[0].x0 - wide * 0.6), days[0].x0), ...days.slice(1).map((d, i) => cutIn(inner, vs, days[i].x1, d.x0))]
+  // después de la última columna con nombre puede haber más días cuyo título no se leyó (el sábado angosto, en letra pequeña): cada
+  // bloque de texto más a la derecha, separado por un hueco, es el día siguiente
+  let last = days.at(-1)!.d!
+  const extra: Head[] = [], right = (x: number) => body.filter((c) => c.x0 > x)
+  let from = days.at(-1)!.x + Math.max(wide * 0.35, (days.at(-1)!.x1 - days.at(-1)!.x0) / 2)
+  while (last < 5 && right(from).length) {
+    const rest = right(from), x0 = Math.min(...rest.map((c) => c.x0)), end = cutIn(body, vs, x0 - (from - x0 > 0 ? 0 : Math.min(wide * 0.3, x0 - from)), x0)
+    const prev = extra.at(-1) ?? days.at(-1)!
+    if (body.some((c) => c.x0 < end && c.x1 > end + 2 && c.x0 > prev.x0 - 2)) break // un texto atraviesa: es la misma columna
+    cuts.push(end)
+    const mine = rest.filter((c) => c.x0 >= end), stop = Math.min(...mine.map((c) => c.x1))
+    const col: Head = { kind: "day", rank: 3, d: ++last, x: (x0 + stop) / 2, x0, x1: stop }
+    extra.push(col)
+    from = Math.max(...mine.filter((c) => c.x0 < stop + wide * 0.2).map((c) => c.x1)) + 1
+  }
+  cuts.push(Math.max(...body.map((c) => c.x1)) + 1)
+  const all = [...days, ...extra], left = hoursAt
+  const bounds = all.map((d, i): Col => ({ ...d, a: cuts[i], b: cuts[i + 1] })), hourCol: Col = { kind: "time", rank: 0, x: (left + cuts[0]) / 2, x0: left, x1: cuts[0], a: left, b: cuts[0] }
   const cells = body.flatMap((c) => splitAt(c, cuts)), slices = page.sheet ? slicesByLines(cells, [hourCol, ...bounds], page.sheet, head.y - 4) : [], byBlock = new Map<string, { y: number; t: string }>()
   for (const s of slices) { const b = s.at.get(hourCol)!; if (b.lines.length) byBlock.set(b.id, { y: (b.y0 + b.y1) / 2, t: unwrap(b.lines.map((l) => l.t)) }) }
   const lined = hoursOf([...byBlock.values()]), loose = hoursOf(asLines(cells.filter((c) => inCol(c, hourCol)))), boxed = lined.length >= Math.max(3, loose.length * 0.7), hours = boxed ? lined : loose
@@ -541,29 +596,46 @@ function readWeek(page: PhotoPage, rows: Cell[][], head: Header, vs: number[]): 
     seen.add(b.id)
     found.push({ d: d.d!, s: on[0].s, e: on.at(-1)!.e, lines: b.lines, odd: false, y0: b.y0, y1: b.y1 })
   }
-  else for (const d of bounds) {
-    let cur: Cell[] = []
-    const flush = () => {
-      if (!cur.length) return
-      const y = (cur[0].y + cur.at(-1)!.y) / 2, near = [...hours].sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y)), off = Math.abs(near[0].y - y) / pitch > 0.36
-      found.push({ d: d.d!, s: off ? Math.min(near[0].s, near[1].s) : near[0].s, e: off ? Math.max(near[0].e, near[1].e) : near[0].e, lines: cur, odd: off, y0: cur.at(-1)!.y - 8, y1: cur[0].y + 8 }); cur = []
+  else {
+    // cada ficha, de arriba abajo: la abre un hueco, una fecha («01/02/2027 – 06/06/2027») o, si las fichas no traen fecha, la cierra el salón
+    const blocks: { d: number; lines: Cell[] }[] = []
+    for (const d of bounds) {
+      const ls = asLines(cells.filter((c) => inCol(c, d))), dated = ls.some((l) => DATE_LINE.test(l.t) && letters(l.t) < 4)
+      let cur: Cell[] = [], roomed = false
+      const flush = () => { if (cur.length) blocks.push({ d: d.d!, lines: cur }); cur = []; roomed = false }
+      for (const c of ls) {
+        const opens = dated && DATE_LINE.test(c.t) && letters(c.t) < 4 && cur.some((l) => !DATE_LINE.test(l.t))
+        // tras el salón la ficha termina, salvo que siga el salón mismo («BLOQUE» / «C» / «Aula: 302» en una columna angosta) o el docente
+        const more = ROOM.test(c.t) || ROOM_WORD.test(c.t) || TEACHER.test(c.t) || c.t.length <= 3
+        if (cur.length && (cur.at(-1)!.y - c.y > 13 || opens || (roomed && !more))) flush()
+        cur.push(c)
+        if (!dated && ROOM.test(c.t) && cur.length > 1) roomed = true
+      }
+      flush()
     }
-    // dos materias seguidas sin espacio entre ellas: el salón cierra cada bloque
-    for (const c of asLines(cells.filter((c) => inCol(c, d)))) { if (cur.length && cur.at(-1)!.y - c.y > 13) flush(); cur.push(c); if (ROOM.test(c.t) && cur.length > 1) flush() }
-    flush()
+    // la hora de cada renglón: la fila en la que cae. Unos portales ponen la hora en medio de la fila y otros arriba; se sabe por
+    // dónde empiezan las fichas respecto a su hora
+    const nearest = (y: number, shift = 0) => hours.reduce((p, q) => (Math.abs(q.y + shift - y) < Math.abs(p.y + shift - y) ? q : p))
+    const o = Math.max(-0.5, Math.min(0.5, med(blocks.map((b) => (b.lines[0].y - nearest(b.lines[0].y).y) / pitch)))), shift = (o - 0.4) * pitch
+    for (const b of blocks) {
+      const top = b.lines[0].y, bottom = b.lines.at(-1)!.y, h0 = nearest(top, shift), h1 = nearest(bottom, shift)
+      const s = Math.min(h0.s, h1.s), e = Math.max(h0.e, h1.e)
+      found.push({ d: b.d, s, e, lines: b.lines, odd: Math.abs(top - h0.y - shift) / pitch > 0.75, y0: bottom - 8, y1: top + 8 })
+    }
   }
   const title = rows.flat().filter((c) => c.y >= head.y).map((c) => c.t).join(" "), G = /grupo\s*:?\s*([A-Z]?\d{1,3}[A-Z]?)/i.exec(title)?.[1] ?? "1", out: PCourse[] = []
   const label = (l: string) => /^(?:grupo|gr|g|sec|secci[oó]n)\.?\s*:?\s*([A-Z]?\d{1,3}[A-Z]?)$/i.exec(l.trim())?.[1]
   for (const b of found) {
-    const room = b.lines.find((l) => ROOM.test(l.t) && !label(l.t)), g = b.lines.map((l) => label(l.t)).find(Boolean) ?? G, name = unwrap(b.lines.filter((l) => l !== room && !label(l.t)).map((l) => l.t))
+    const card = readCard(b.lines.filter((l) => !label(l.t)).map((l) => l.t)), g = b.lines.map((l) => label(l.t)).find(Boolean) ?? G, name = card.name, room = card.room
     if (letters(name) < 3 || /^(descanso|almuerzo|receso|libre)$/i.test(name)) continue
-    let c = out.find((c) => edits(bare(c.name), bare(name)) <= Math.floor(name.length / 8))
-    if (!c) out.push((c = { code: name, name, groups: [] }))
+    let c = out.find((c) => (card.code ? c.code === card.code : edits(bare(c.name), bare(name)) <= Math.floor(name.length / 8)))
+    if (!c) out.push((c = { code: card.code || name, name, groups: [] }))
     let o = c.groups.find((x) => x.g === g)
     if (!o) c.groups.push((o = { g, ses: [], src: [page.id, frac(page, b.y1), frac(page, b.y0)] }))
     else o.src = [page.id, Math.min(o.src![1], frac(page, b.y1)), Math.max(o.src![2], frac(page, b.y0))]
+    if (card.teacher) o.teacher = card.teacher
     const prev = o.ses.find((x) => x.d === b.d && x.e === b.s)
-    if (prev) prev.e = b.e; else if (!o.ses.some((x) => x.d === b.d && x.s === b.s)) o.ses.push({ d: b.d, s: b.s, e: b.e, ...(room ? { room: room.t } : {}) })
+    if (prev) prev.e = b.e; else if (!o.ses.some((x) => x.d === b.d && x.s === b.s)) o.ses.push({ d: b.d, s: b.s, e: b.e, ...(room ? { room } : {}) })
     if (b.odd || Math.min(...b.lines.map((l) => l.q)) < 0.5) o.check = true
   }
   return out
