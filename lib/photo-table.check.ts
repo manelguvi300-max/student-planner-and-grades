@@ -102,4 +102,91 @@ const classic = sheet([
   [["7:00", 0], ["Cálculo", 60]], [["", 0], ["B-201", 60]], [["8:00", 0]], [], [["9:00", 0], ["Física", 60], ["Química", 140]], [["", 0], ["Lab 1", 60], ["C-3", 140]], [["10:00", 0]], [], [["11:00", 0]],
 ].map((r) => r.filter(([t]) => t)) as [string, number][][])
 assert.deepEqual(summary(parsePhotos([{ id: "k", words: classic }])).map((t: string) => t.replace(/^\S+ /, "")).sort(), ["Cálculo: 0 7-8", "Física: 0 9-10", "Química: 1 9-10"])
+// 10. el mismo portal en un pantallazo real que no alcanzó la fila de los días: solo la columna de horas y las fichas (lo que leyó
+// el OCR de la app, con sus errores: «XRGVO3», «BLOQUEC», el icono ⇄ leído «2»; sin los datos del estudiante)
+const REAL = `13:00|-356|-335|172
+01/02/2027-06/06/2027|-324|-251|152
+01/02/2027 -06/06/2027|-200|-128|152
+01/02/2027-06/06/2027|43|115|152
+14:00|-356|-334|144
+XRMB03|-327|-302|144
+XRFA02|-202|-180|144
+XRMB03|41|65|144
+MATEMÁTICAS BÁSICAS|-327|-240|137
+FUNDAMENTACIÓN AMBIENTAL|-203|-87|137
+MATEMÁTICAS BÁSICAS|40|126|137
+ROBLEDO-CALLE 73 No. 76 A 354 - Via al|-327|-213|129
+ROBLEDO-CALLE 73 No.76 A 354 - Via al|-202|-90|129
+ROBLEDO-CALLE 73 No. 76 A 354 - Via al|40|152|129
+Volador|-327|-302|123
+Volador|-202|-177|123
+Voladior|40|64|123
+BLOQUEC|-326|-293|115
+BLOQUE D|-202|-169|115
+BLOQUEC|40|73|115
+15:00|-355|-334|109
+Aula: 409|-327|-297|109
+Aula: 509|-202|-174|109
+Aula: 409|40|69|109
+Docente por asignar|-327|-266|101
+Docente por asignar|-202|-142|101
+Docente por asignar|40|100|101
+16:00|-355|-334|81
+17:00|-354|-334|53
+01/02/2027-06/06/2027|-199|-127|33
+01/02/2027-06/06/2027|43|114|33
+01/02/2027-06/06/2027|166|237|33
+2 Alternante|-199|-161|25
+2 Alternante|42|82|25
+280202006|163|193|25
+18:00|-354|-333|18
+XRGVO3|-201|-178|18
+XRGV03|40|64|18
+PRINCIPIOS DE LEGISLACIÓN|163|268|18
+GEOMETRÍAVECTORIAL Y|-201|-108|10
+GEOMETRÍA VECTORIAL Y|40|134|10
+LABORAL|163|199|10
+ANALÍTICA|-201|-161|2
+ANALÍTICA|40|81|2
+FRATERNIDAD MEDELLÍN-CALLE 54A N° 30|163|284|2
+ROBLEDO-CALLE 73 No.76 A 354 - Via al|-201|-90|-5
+ROBLEDO-CALLE 73 No. 76 A 354 - Via al|40|152|-5
+01|164|172|-5
+Volador|-201|-177|-12
+Volador|41|65|-12
+BLOQUEN|163|196|-12
+19:00|-353|-333|-19
+BLOQUE Virtual|-201|-155|-19
+BLOQUE Virtual|41|87|-19
+Aula: 201|163|190|-19
+Aula: TEAMS 64|-201|-156|-26
+Aula: TEAMS 64|40|85|-26
+Docente por asignar|163|222|-26
+Docente por asignar|-201|-142|-34
+Docente por asignar|40|99|-34
+01/02/2027-06/06/2027|-75|-5|-45
+01/02/2027-06/06/2027|165|236|-45
+280304005|-77|-48|-52
+280304005|163|193|-52
+20:00|-353|-331|-56
+ORGANIZACIONES|-77|-10|-61
+ORGANIZACIONES|163|230|-61
+FRATERNIDAD MEDELLÍN-CALLE 54A N°|-78|36|-68
+FRATERNIDAD MEDELLÍN-CALLE 54A N°30|162|284|-68
+3001|-77|-60|-75
+01|164|171|-75
+BLOQUE N|-77|-44|-81
+BLOQUEN|163|196|-81
+21:00|-352|-332|-88
+Aula: 211|-77|-52|-88
+Aula: 211|163|188|-88
+Docente por asignar|-78|-19|-96
+Docente por asignar|163|222|-96
+22:00|-352|-331|-117
+23:00|-352|-330|-144
+Créditos seleccionados|-358|-287|-189
+0|243|251|-189
+Finalizar Matrícula Ahora|251|351|-189
+13/13 cr|-359|-325|-197`.split("\n").map((l) => { const [t, x0, x1, y] = l.split("|"); return { t, x0: +x0, x1: +x1, y: +y, h: 9, q: 1 } })
+assert.deepEqual(summary(parsePhotos([{ id: "r", words: REAL }])).sort(), ["280202006 Principios de Legislación Laboral: 4 18-20", "280304005 Organizaciones: 2 20-22, 4 20-22", "XRFA02 Fundamentación Ambiental: 1 14-16", "XRGV03 Geometría Vectorial y Analítica: 1 18-20, 3 18-20", "XRMB03 Matemáticas Básicas: 0 14-16, 3 14-16"])
 console.log("OK")
